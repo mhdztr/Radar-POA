@@ -438,6 +438,7 @@
   function _viewTitle(id) {
     if (id === 'profil-kapal') return 'Profil Kapal';
     if (id === 'kapal-terbaik') return 'Kapal Terbaik';
+    if (id === 'rincian') return 'Rincian Data';
     var item = _navItem(id);
     return item ? item.label : '—';
   }
@@ -1454,6 +1455,7 @@
     // Rute khusus — bukan tab dock utama (dibuka dari Master Data / kartu Ikhtisar)
     if (viewId === 'profil-kapal') { _routeProfil(); return; }
     if (viewId === 'kapal-terbaik') { _routeKapalTerbaik(); return; }
+    if (viewId === 'rincian') { _routeRincian(); return; }
 
     var item = _navItem(viewId);
     // Jika view tidak ada atau tidak bisa diakses → ke overview
@@ -1523,6 +1525,10 @@
   // ── PAGE HEADER ───────────────────────────────────────────
   function _renderPageHeader(viewId) {
     _setPageFinding('');
+    if (viewId === 'rincian') {
+      _renderRincianHeader();
+      return;
+    }
     if (viewId === 'profil-kapal') {
       var backView = APP.prevView && APP.prevView !== 'profil-kapal' ? APP.prevView : 'overview';
       var titleFallback = APP.profilKapalId || 'Profil Kapal';
@@ -1658,6 +1664,7 @@
     if (viewId === 'kegiatan') { _renderKegiatan(el); return; }
     if (viewId === 'profil-kapal') { _renderProfilKapal(el); return; }
     if (viewId === 'kapal-terbaik') { _renderKapalTerbaik(el); return; }
+    if (viewId === 'rincian') { _renderRincian(el); return; }
     el.innerHTML = _moduleStub(_viewTitle(viewId));
   }
 
@@ -1721,6 +1728,14 @@
       '</div>' +
       '</div>';
 
+    var canDrill = (typeof _rcCanAccess === 'function' && _rcCanAccess());
+    var realDrillBtn = canDrill
+      ? '<button type="button" class="btn-row-subtle rc-drill-btn" data-no-ico onclick="_openRincian(\'anggaran\')">Rincian &rsaquo;</button>'
+      : '';
+    var aknDrillBtn = canDrill
+      ? '<button type="button" class="btn-row-subtle rc-drill-btn" data-no-ico onclick="_openRincian(\'awak\')">Rincian &rsaquo;</button>'
+      : '';
+
     // ── 4. Momen 2: Analitik Asimetris 65/35 (SIKAP & Nakhoda) ──
     html +=
       '<div class="content-section">' +
@@ -1728,9 +1743,12 @@
       '<div class="chart-cell">' +
       '<div class="chart-cell-hd">' +
       '<div class="chart-cell-title">Realisasi Anggaran</div>' +
+      '<div class="ov-card-hd-right">' +
       '<div class="chart-cell-chips" id="ov-chart-real-chips">' +
       '<span class="chart-chip"><i style="background:var(--sat-sikap);"></i>SP2D</span>' +
       '<span class="chart-chip"><i class="is-dashed"></i>Akrual</span>' +
+      '</div>' +
+      realDrillBtn +
       '</div>' +
       '</div>' +
       '<div class="chart-box ov-chart-real-box"><canvas id="ov-chart-real"></canvas></div>' +
@@ -1738,6 +1756,7 @@
       '<div class="chart-cell">' +
       '<div class="chart-cell-hd">' +
       '<div class="chart-cell-title">Postur Awak Kapal</div>' +
+      aknDrillBtn +
       '</div>' +
       '<div class="ov-akn-panel" id="ov-akn-panel"><div class="chart-empty">Memuat postur awak kapal&hellip;</div></div>' +
       '</div>' +
@@ -1760,8 +1779,9 @@
       '<th>Indikator</th>' +
       '<th>Capaian</th>' +
       '<th>Status</th>' +
+      '<th class="ov-exec-chev-th" aria-label="Rincian"></th>' +
       '</tr></thead>' +
-      '<tbody id="ov-exec-body"><tr><td colspan="5" class="hist-empty">Memuat ringkasan satelit&hellip;</td></tr></tbody>' +
+      '<tbody id="ov-exec-body"><tr><td colspan="6" class="hist-empty">Memuat ringkasan satelit&hellip;</td></tr></tbody>' +
       '</table>' +
       '</div>' +
       '</div>' +
@@ -1912,6 +1932,7 @@
             true
           );
 
+      var canDrillOv = (typeof _rcCanAccess === 'function' && _rcCanAccess());
       _chartLine('ov-chart-real', labels, [
         { label: 'SP2D', data: sp2dArr, color: _CHART_COLORS.sikap, fill: true, fillColor: 'rgba(15, 118, 110, 0.07)', borderWidth: 2.5 },
         { label: 'Akrual', data: akruArr, color: '#64748B', dashed: true, fill: false, borderWidth: 2 }
@@ -1920,7 +1941,10 @@
         formatMonths: true,
         fmt: _chartCompact,
         yFmt: _chartYBillions,
-        emptyMsg: { html: realEmptyHtml }
+        emptyMsg: { html: realEmptyHtml },
+        onClick: canDrillOv ? function (idx) {
+          if (labels[idx]) _openRincian('anggaran', { section: 'bulanan', highlight: labels[idx] });
+        } : null
       });
     }
 
@@ -1950,21 +1974,28 @@
       } else {
         var sijil = (d.nakhoda && d.nakhoda.sijil) || {};
         var komp = (d.nakhoda && d.nakhoda.kompetensi) || {};
+        var canDrillAkn = (typeof _rcCanAccess === 'function' && _rcCanAccess());
         var rowsHtml = lbls.map(function (lb, i) {
           var totV = Number(kesArr[i]) || 0;
           var poaV = Number(poaArr[i]) || 0;
           var wAll = Math.round((totV / maxAll) * 100);
           var wPoa = Math.round((poaV / maxAll) * 100);
-          return '<div class="ov-akn-item">' +
+          var fltKat = lb === 'P3K Paruh' ? 'P3K Paruh Waktu' : lb;
+          var tagOpen = canDrillAkn
+            ? '<button type="button" class="ov-akn-item is-drill" data-no-ico onclick="_openRincian(\'awak\', { section: \'direktori\', filters: { kategori: \'' + _esc(fltKat) + '\' } })" aria-label="Lihat rincian awak ' + _esc(fltKat) + '">'
+            : '<div class="ov-akn-item">';
+          var tagClose = canDrillAkn ? '</button>' : '</div>';
+          var chevHtml = canDrillAkn ? '<span class="drill-chev" aria-hidden="true">&rsaquo;</span>' : '';
+          return tagOpen +
             '<div class="ov-akn-top">' +
             '<span class="ov-akn-lbl">' + _esc(lb) + '</span>' +
-            '<span class="ov-akn-num table-num"><strong>' + _idNum(poaV) + '</strong> <span class="ov-akn-all">/ ' + _idNum(totV) + '</span></span>' +
+            '<span class="ov-akn-num table-num"><strong>' + _idNum(poaV) + '</strong> <span class="ov-akn-all">/ ' + _idNum(totV) + '</span>' + chevHtml + '</span>' +
             '</div>' +
             '<div class="ov-akn-track">' +
             '<div class="ov-akn-fill-all" style="width:' + wAll + '%;"></div>' +
             '<div class="ov-akn-fill-poa" style="width:' + wPoa + '%;"></div>' +
             '</div>' +
-            '</div>';
+            tagClose;
         }).join('');
         aknPanel.innerHTML =
           '<div class="ov-akn-list">' + rowsHtml + '</div>' +
@@ -1981,18 +2012,28 @@
     var execBody = document.getElementById('ov-exec-body');
     if (execBody) {
       var gridRows = d.executiveGrid || [];
+      var canDrillExec = (typeof _rcCanAccess === 'function' && _rcCanAccess());
       if (!gridRows.length) {
-        execBody.innerHTML = '<tr><td colspan="5" class="hist-empty">Belum ada ringkasan satelit pada rentang terpilih</td></tr>';
+        execBody.innerHTML = '<tr><td colspan="6" class="hist-empty">Belum ada ringkasan satelit pada rentang terpilih</td></tr>';
       } else {
         execBody.innerHTML = gridRows.map(function (r) {
           var badgeCls = r.statusTone === 'ok' ? 'badge-ok' : (r.statusTone === 'warn' ? 'badge-warn' : 'badge-neutral');
           var dotCls = r.satTone === 'sikap' ? 'dot-sikap' : (r.satTone === 'nakhoda' ? 'dot-nakhoda' : (r.satTone === 'pusat' ? 'dot-pusat' : 'dot-neut'));
-          return '<tr class="' + (r.connected ? '' : 'ov-exec-row-muted') + '">' +
+          var canClick = !!(r.drill && canDrillExec);
+          var trCls = (r.connected ? '' : 'ov-exec-row-muted') + (canClick ? ' is-drill' : '');
+          var trAttr = canClick
+            ? ' tabindex="0" role="button" aria-label="Buka rincian ' + _esc(r.unit) + '" onclick="_openRincian(\'' + _esc(r.drill) + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();_openRincian(\'' + _esc(r.drill) + '\');}"'
+            : '';
+          var chevTd = canClick
+            ? '<td class="ov-exec-chev"><span class="drill-chev" aria-hidden="true">&rsaquo;</span></td>'
+            : '<td class="ov-exec-chev"></td>';
+          return '<tr class="' + trCls.trim() + '"' + trAttr + '>' +
             '<td class="ov-exec-unit">' + _esc(r.unit) + '</td>' +
             '<td><span class="ov-sat-cell"><i class="ov-sat-dot ' + dotCls + '"></i>' + _esc(r.satelit) + '</span></td>' +
             '<td>' + _esc(r.indikatorKunci) + '</td>' +
             '<td><div class="ov-exec-val">' + _esc(r.capaian) + '</div><div class="ov-exec-sub">' + _esc(r.pembanding) + '</div></td>' +
             '<td><span class="badge ' + badgeCls + '">' + _esc(r.statusTeks) + '</span></td>' +
+            chevTd +
             '</tr>';
         }).join('');
       }
@@ -2713,9 +2754,12 @@
       }
     }
 
+    var canDrillKpi = !!(opt.drill && typeof _rcCanAccess === 'function' && _rcCanAccess());
+    var chevSpan = canDrillKpi ? '<span class="drill-chev" aria-hidden="true">&rsaquo;</span>' : '';
+
     var sourceHtml = opt.source
-      ? '<div class="kpi-source-row"><span class="kpi-src"><i class="kpi-src-dot dot-' + _esc(opt.sourceTone || 'radar') + '"></i>' + _esc(opt.source) + '</span></div>'
-      : '';
+      ? '<div class="kpi-source-row"><span class="kpi-src"><i class="kpi-src-dot dot-' + _esc(opt.sourceTone || 'radar') + '"></i>' + _esc(opt.source) + '</span>' + chevSpan + '</div>'
+      : (chevSpan ? '<div class="kpi-source-row">' + chevSpan + '</div>' : '');
 
     var progressHtml = '';
     if (opt.progress && hasData && !isNaN(Number(opt.progress.pct))) {
@@ -2724,7 +2768,12 @@
       progressHtml = '<div class="kpi-micro-track"><div class="kpi-micro-fill' + pToneCls + '" style="width:' + pPct + '%;"></div></div>';
     }
 
-    return '<div class="kpi-card">' +
+    var tagStart = canDrillKpi
+      ? '<button type="button" class="kpi-card is-drill" data-no-ico onclick="_openRincian(\'' + _esc(opt.drill) + '\')" aria-label="Lihat rincian ' + _esc(label) + '">'
+      : '<div class="kpi-card">';
+    var tagEnd = canDrillKpi ? '</button>' : '</div>';
+
+    return tagStart +
       sourceHtml +
       '<div class="kpi-head">' +
       '<div class="kpi-label" title="' + _esc(label) + '">' + _esc(label) + '</div>' +
@@ -2735,7 +2784,7 @@
       '</div>' +
       progressHtml +
       footHtml +
-      '</div>';
+      tagEnd;
   }
 
   // ── Visual mini KPI (SVG inline; palet token tema, tanpa axis) ──
@@ -3548,6 +3597,16 @@
     var pctOp = Math.round((op / total) * 100);
     var pctSiap = Math.round((siap / total) * 100);
     var pctGal = Math.max(0, 100 - pctOp - pctSiap);
+    var canDrill = (typeof _rcCanAccess === 'function' && _rcCanAccess());
+    var mkRow = function (dotCls, lbl, fltVal, cnt, pct) {
+      if (canDrill) {
+        return '<button type="button" class="ov-armada-row is-drill" data-no-ico onclick="_openRincian(\'armada\', { section: \'kapal\', filters: { statusText: \'' + _esc(fltVal) + '\' } })">' +
+          '<i class="ov-status-dot ' + dotCls + '"></i><span class="ov-armada-lbl">' + lbl + '</span>' +
+          '<span class="ov-armada-val">' + cnt + '</span><span class="ov-armada-pct">' + pct + '%</span>' +
+          '<span class="drill-chev" aria-hidden="true">&rsaquo;</span></button>';
+      }
+      return '<div class="ov-armada-row"><i class="ov-status-dot ' + dotCls + '"></i><span class="ov-armada-lbl">' + lbl + '</span><span class="ov-armada-val">' + cnt + '</span><span class="ov-armada-pct">' + pct + '%</span></div>';
+    };
     host.innerHTML =
       '<div class="ov-armada-hd">Status Armada (' + fleet.length + ')</div>' +
       '<div class="ov-armada-bar">' +
@@ -3556,9 +3615,9 @@
       '<div class="ov-armada-seg is-gal" style="width:' + (gal / total * 100).toFixed(1) + '%;"></div>' +
       '</div>' +
       '<div class="ov-armada-rows">' +
-      '<div class="ov-armada-row"><i class="ov-status-dot is-op"></i><span class="ov-armada-lbl">Operasional</span><span class="ov-armada-val">' + op + '</span><span class="ov-armada-pct">' + pctOp + '%</span></div>' +
-      '<div class="ov-armada-row"><i class="ov-status-dot is-siap"></i><span class="ov-armada-lbl">Siap Pangkalan</span><span class="ov-armada-val">' + siap + '</span><span class="ov-armada-pct">' + pctSiap + '%</span></div>' +
-      '<div class="ov-armada-row"><i class="ov-status-dot is-gal"></i><span class="ov-armada-lbl">Galangan</span><span class="ov-armada-val">' + gal + '</span><span class="ov-armada-pct">' + pctGal + '%</span></div>' +
+      mkRow('is-op', 'Operasional', 'Operasional di Laut', op, pctOp) +
+      mkRow('is-siap', 'Siap Pangkalan', 'Siap di Pangkalan', siap, pctSiap) +
+      mkRow('is-gal', 'Galangan', 'Pemeliharaan Galangan', gal, pctGal) +
       '</div>';
   }
 
@@ -3574,16 +3633,19 @@
       return { kode: k, nama: rows[k].nama || ('WPP ' + k), val: Number(rows[k][_OV_MAP.metric]) || 0 };
     }).sort(function (a, b) { return b.val - a.val; }).slice(0, 5);
     var max = list.length ? list[0].val : 0;
+    var canDrill = (typeof _rcCanAccess === 'function' && _rcCanAccess());
 
     var hd = '<div class="ov-map-rank-hd">5 WPP Teratas</div>';
     hd += '<div class="ov-map-rank-list">' + list.map(function (r, i) {
       var w = max > 0 ? Math.max(4, Math.round(r.val / max * 100)) : 0;
-      return '<div class="ov-map-rank-row" data-ov-kode="' + r.kode + '" tabindex="0" role="button" ' +
+      return '<div class="ov-map-rank-row' + (canDrill ? ' is-drill' : '') + '" data-ov-kode="' + r.kode + '" data-ov-nama="' + _esc(r.nama) + '" tabindex="0" role="button" ' +
         'aria-label="' + r.nama + ', ' + r.val + ' kapal">' +
         '<span class="ov-map-rank-no">' + (i + 1) + '</span>' +
         '<span class="ov-map-rank-nm">' + r.nama + '</span>' +
         '<span class="ov-map-rank-bar"><i style="width:' + w + '%"></i></span>' +
-        '<span class="ov-map-rank-val">' + r.val + '</span></div>';
+        '<span class="ov-map-rank-val">' + r.val + '</span>' +
+        (canDrill ? '<span class="drill-chev" aria-hidden="true">&rsaquo;</span>' : '') +
+        '</div>';
     }).join('') + '</div>';
 
     var tw = _OV_MAP.data.tanpaWpp;
@@ -3594,12 +3656,20 @@
 
     host.querySelectorAll('[data-ov-kode]').forEach(function (el) {
       var kode = el.getAttribute('data-ov-kode');
+      var wppNama = el.getAttribute('data-ov-nama');
       var focus = function () { _ovMapFocus(kode); };
+      var activate = function () {
+        if (canDrill) {
+          _openRincian('armada', { section: 'kapal', filters: { wpp: wppNama } });
+        } else {
+          _ovMapZoom(kode);
+        }
+      };
       el.addEventListener('mouseenter', focus);
       el.addEventListener('focus', focus);
-      el.addEventListener('click', function () { _ovMapZoom(kode); });
+      el.addEventListener('click', activate);
       el.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _ovMapZoom(kode); }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); }
       });
     });
   }
@@ -5769,6 +5839,10 @@
       if (typeof _riwLoad === 'function') _riwLoad(true);
     },
 
+    'rincian': function () {
+      if (typeof _rcLoad === 'function') _rcLoad(true, true);
+    },
+
     'master-data': function () {
       _mdReloadActiveTab(true);
     },
@@ -6918,7 +6992,10 @@
     if (body) body.innerHTML = rows || '<tr><td colspan="2" class="hd-empty-note">Tidak ada detail tambahan.</td></tr>';
     var manageEl = document.getElementById('hd-evidence-manage');
     if (manageEl) manageEl.innerHTML = d.manage ? '<button class="btn-mini" onclick="' + d.manage + '">Kelola</button>' : '';
-    _hdLoadEvidence(d.refSheet, d.rowId);
+    var evList = document.getElementById('hd-evidence');
+    var evSec = evList ? evList.closest('.content-section') : null;
+    if (evSec) evSec.classList.toggle('n-hidden', !d.refSheet);
+    if (d.refSheet) _hdLoadEvidence(d.refSheet, d.rowId);
     var m = document.getElementById('modal-hd');
     if (m) m.classList.remove('n-hidden');
   }

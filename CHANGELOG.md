@@ -1,5 +1,17 @@
 # CHANGELOG.md
 
+## [Fase 8 — Rincian Data (Drill-Down Pimpinan)] — 30 Nov 2026
+**Status:** Selesai
+
+**Pencapaian:**
+- Menambahkan backend `services/RincianService.js` (`rincian_get(token, domain, filter)`) dan konstanta `RC_DOMAINS`, `RC_THRESHOLD`, serta `RC_LABEL` di `utils/Constants.js` dengan RBAC eksklusif pimpinan (`SUPERADMIN`, `DIREKTUR`, `KADIV`), cache berpotongan (`90.000` karakter per chunk, TTL 15 menit), serialisasi tanggal aman `yyyy-MM-dd`, humanisasi seluruh enum teknis, dan penyaringan ketat data pribadi.
+- Membangun 7 domain analitik rinci (`Anggaran`, `Pengadaan`, `Aset BMN`, `Awak Kapal`, `Armada`, `Kegiatan`, `Kepatuhan Lapor`) lengkap dengan **Temuan Kunci** otomatis berbasis ambang kebijakan, grafik interaktif (`opts.onClick`, `opts.stacked`), serta riwayat progres dan tautan bukti.
+- Membangun controller & mesin tabel client-side di `html/Script_Rincian.html` dengan gaya `.rc-*` dan `@media print` di `html/Style.html`: pencarian instan, filter dropdown, kolom dapat diurutkan, paginasi 25 baris, detail baris via `#modal-hd`, ekspor CSV pemisah `;` ber-BOM `\uFEFF`, dan tombol **Cetak A4**.
+- Menghubungkan titik masuk drill-down dari `Ikhtisar` (`services/DashboardService.js` & `html/Script_Main.html`): KPI headline, tombol `Rincian ›` kartu analitik, klik titik grafik, baris kategori AKN, status & peringkat WPP peta, serta baris `Ringkasan Satelit` (tersembunyi untuk `STAF`).
+- Menambahkan fixture (`tests/fixtures/rincian_fixtures.js`), 11 unit test (`tests/rincian.test.js`), serta skenario E2E & audit Playwright lintas viewport (`tests/visual_audit.js`).
+
+---
+
 ## [Fase R0 — Penyelarasan Dokumentasi & Kontrak Redesign UI v2.0] — 23 Nov 2026
 **Status:** Selesai
 

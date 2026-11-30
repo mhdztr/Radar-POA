@@ -92,6 +92,13 @@ Frontend **dilarang** menampilkan token huruf besar/underscore database langsung
 - `BAIK` → `Baik` · `RUSAK_RINGAN` → `Rusak Ringan` · `RUSAK_BERAT` → `Rusak Berat`
 - `P3K_PARUH_WAKTU` → `P3K Paruh Waktu` *(atau `P3K Paruh` pada sumbu grafik)*
 - `ACTIVE` → `Aktif` · `SUPERSEDED` → `Ditimpa (Digantikan revisi)` · `VOID` → `Dianulir`
+- **Tahap & Jenis Pengadaan (`RincianService.js`):** `PERSIAPAN` → `Persiapan`, `PEMILIHAN` → `Pemilihan Penyedia`, `KONTRAK` → `Kontrak`, `PELAKSANAAN` → `Pelaksanaan`, `BAST` → `Serah Terima`, `SELESAI` → `Selesai`; `JASA_LAINNYA` → `Jasa Lainnya`.
+- **BMN, Penghapusan, & Kepegawaian (`RC_LABEL`):** `DALAM_PENGHAPUSAN` → `Dalam Penghapusan`, `DRAFT_USULAN` → `Draf Usulan`, `SURAT_USULAN` → `Surat Usulan`, `PERSETUJUAN_KEMENKEU` → `Persetujuan Kemenkeu`, `SK_PENGHAPUSAN` → `SK Penghapusan`, `PENJUALAN_LELANG` → `Penjualan Lelang`; `PUSAT_POA` → `Organik Pusat`, `DIPERBANTUKAN_UPT` → `Diperbantukan UPT`; `PELATIHAN_TEKNIS` → `Pelatihan Teknis`, `SERTIFIKASI_LAUT` → `Sertifikasi Laut`, `PENYEGARAN_TAKTIK` → `Penyegaran Taktik`, `PEMBINAAN_DISIPLIN` → `Pembinaan Disiplin`.
+
+### Kolom Satelit yang Dikonsumsi Rincian Data (`RincianService.js`)
+- **SIKAP (`TX_TataUsaha`, `Master_Paket`, `TX_Paket_Progres`, `TX_BMN_Aset`, `TX_BMN_Penghapusan`, `Master_Pegawai_POA`):** realisasi mingguan Reguler/ABT, revisi pagu & `CatatanRevisiPagu`, progres fisik/keuangan/kendala & bukti paket, inventaris fisik BMN, verifikasi fisik, berkas penghapusan Kemenkeu, pajak/STNK `NoPolisi`, serta status `DISPARITAS_NAKHODA`.
+- **Nakhoda (`TX_Pengawakan_AKN`, `Master_Awak`, `TX_Pelatihan_Awak`, `TX_Penugasan_Kapal`, `Master_SafeManning`, `TX_Pengawakan_Kegiatan`, `TX_Konfirmasi_Mingguan`):** tren snapshot AKN, direktori awak (**tanpa** menarik/mengirim `NIP`, `NomorIdentitas`, `UkuranBaju`, `UkuranSepatu`), masa berlaku sertifikat, perbandingan pos sijil minimum, batas akhir kontrak, dan kegiatan pembinaan.
+- **Pusat (`TX_KegiatanDirektorat`, `TX_Evidence`):** notula kegiatan & hitungan lampiran aktif.
 
 ---
 

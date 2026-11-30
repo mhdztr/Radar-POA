@@ -27,6 +27,7 @@ ROADMAP PENGEMBANGAN RADAR POA v2.0
 ├── [Fase 5]  Selesai [x] — Pengujian E2E Siklus Kegiatan Direktorat (Submit -> Revisi SUPERSEDED -> Anulir VOID) & Multi-Evidence Drive
 ├── [Fase 6]  Selesai [x] — Pipeline Data Mart Looker Studio (LookerMartService.js), applyFormalSheetFormatting(), & Scheduled Trigger
 ├── [Fase 7]  Selesai [x] — Admin Konektor Satelit, Linter Otomatis (lint_ui.js 10 Gates), & Automated Test Suite (tests/*.test.js)
+└── [Fase 8]  Selesai [x] — Rincian Data (Drill-Down Pimpinan): Halaman Penuh #rincian 7 Domain, CSV + Cetak A4, & Titik Klik Ikhtisar
 ```
 
 ---
@@ -188,6 +189,20 @@ ROADMAP PENGEMBANGAN RADAR POA v2.0
   - [x] `node lint_ui.js` lulus **10 / 10 PASS (0 errors)**.
   - [x] `node --test tests/*.test.js` lulus **100% PASS**.
   - [x] `node -c Code.js services/*.js utils/*.js data/*.js lint_ui.js` lulus **0 syntax errors**.
+
+---
+
+### Fase 8: Rincian Data (Drill-Down Pimpinan)
+- **Status:** **Selesai (`[x]`)**
+- **Tujuan Utama:** Memberikan akses pimpinan (`SUPERADMIN`, `DIREKTUR`, `KADIV`) untuk menelusuri setiap angka agregasi di `Ikhtisar` sampai tingkat baris melalui halaman penuh `#rincian` dengan 7 tab domain (`Anggaran`, `Pengadaan`, `Aset BMN`, `Awak Kapal`, `Armada`, `Kegiatan`, `Kepatuhan Lapor`).
+- **Komponen yang Dikerjakan:**
+  - [x] **8.0 Fondasi & Konstanta (`utils/Constants.js`, `services/RincianService.js`):** Menambahkan `RC_DOMAINS`, `RC_THRESHOLD`, `RC_LABEL`, RBAC khusus pimpinan, kontekstualisasi periode, cache berpotongan (`_RC_CACHE_CHUNK_LEN = 90000` char), dan konversi tanggal `yyyy-MM-dd` bebas objek `Date`.
+  - [x] **8.1 Kerangka UI (`html/Script_Rincian.html`, `html/Style.html`, `html/Index.html`, `lint_ui.js`):** Halaman penuh `#rincian` dengan tab domain, strip ringkasan, daftar temuan otomatis, grafik analitik, serta mesin tabel client-side (cari dengan debounce 200 ms, filter dropdown, sortir `aria-sort`, paginasi 25 baris, dan modal detail via `#modal-hd`).
+  - [x] **8.2–8.5 Builder 7 Domain (`services/RincianService.js`):** Kalkulasi server-side untuk `_rcAnggaran`, `_rcPengadaan`, `_rcBmn`, `_rcAwak` (tanpa PII `NIP`/`NomorIdentitas`/`UkuranBaju`/`UkuranSepatu`), `_rcArmada`, `_rcKegiatan`, dan `_rcKepatuhan` (matriks 7 divisi × 8 minggu).
+  - [x] **8.6 Ekspor CSV & Cetak A4 (`html/Script_Rincian.html`, `html/Script_Charts.html`, `html/Style.html`):** Ekspor CSV pemisah `;` + BOM `\uFEFF` dengan fallback clipboard TSV, tombol `Cetak A4` (`@media print` mencetak seluruh baris terfilter), serta dukungan klik titik grafik (`opts.onClick`) & bar bertumpuk (`opts.stacked`).
+  - [x] **8.7 Titik Masuk Drill-Down di `Ikhtisar` (`services/DashboardService.js`, `html/Script_Main.html`):** Menambahkan `drill` pada KPI headline dan `executiveGrid`, tombol `Rincian ›` pada kartu Realisasi & Postur Awak, klik baris AKN/Status Armada/5 WPP Teratas/Ringkasan Satelit (disembunyikan penuh untuk peran `STAF`).
+  - [x] **8.8 Verifikasi QA & Visual Self-Judgment (`tests/fixtures/rincian_fixtures.js`, `tests/rincian.test.js`, `tests/visual_audit.js`):** 11 unit test Node VM + 23 skenario screenshot Playwright lintas `1440×900`, `1024×768`, dan `390×844` serta inspeksi langsung `read_file`.
+  - [x] **8.9 Dokumentasi:** Pembaruan `PHASES.md`, `ARCHITECTURE.md`, `DESIGN.md`, `DATA_SCHEMA.md`, dan `CHANGELOG.md`.
 
 ---
 

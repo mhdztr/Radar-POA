@@ -12,6 +12,7 @@ const { chromium } = require('/home/pinefeast/node_modules/playwright');
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT_DIR = path.resolve(__dirname, 'screenshots');
+const { buildRincianSheets } = require('./fixtures/rincian_fixtures');
 
 function buildCompiledHtml() {
   let html = fs.readFileSync(path.join(ROOT, 'html/Index.html'), 'utf8');
@@ -172,13 +173,81 @@ function buildBackendFixture() {
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'utils/Constants.js'), 'utf8'), ctx);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'services/DashboardService.js'), 'utf8'), ctx);
 
+  // Build Fase 8 Rincian fixtures in an isolated VM context so live Date/sheets don't collide
+  function buildRincianMap(disconnected) {
+    const fixedNow = new Date('2026-06-14T09:00:00+07:00').getTime();
+    const RealDate = Date;
+    function FixedDate(...args) { return args.length === 0 ? new RealDate(fixedNow) : new RealDate(...args); }
+    FixedDate.prototype = RealDate.prototype;
+    FixedDate.now = () => fixedNow;
+    FixedDate.parse = (s) => RealDate.parse(s);
+    FixedDate.UTC = (...args) => RealDate.UTC(...args);
+    Object.setPrototypeOf(FixedDate, RealDate);
+
+    const sheets = buildRincianSheets(new RealDate(fixedNow));
+    const cacheMap = new Map();
+    const rcCtx = {
+      console, Date: FixedDate, Math, Number, String, Boolean, Array, Object, JSON, RegExp, Error, parseInt, parseFloat, isNaN,
+      Logger: { log: () => { } },
+      PropertiesService: {
+        getScriptProperties: () => ({
+          getProperty: (k) => {
+            if (disconnected && /SIKAP|NAKHODA|TU_SS|AWAK_SS/.test(k)) return null;
+            return 'SS-DEMO';
+          }
+        })
+      },
+      CacheService: {
+        getScriptCache: () => ({
+          get: (k) => cacheMap.get(k) || null,
+          getAll: (ks) => { const r = {}; ks.forEach((k) => { if (cacheMap.has(k)) r[k] = cacheMap.get(k); }); return r; },
+          put: (k, v) => cacheMap.set(k, String(v)),
+          putAll: (m) => Object.keys(m).forEach((k) => cacheMap.set(k, String(m[k]))),
+          remove: (k) => cacheMap.delete(k)
+        })
+      },
+      Utilities: {
+        formatDate: (d, tz, fmt) => {
+          const dt = new RealDate(d.getTime() + (tz === 'GMT+7' ? 7 * 3600000 : 0));
+          const y = dt.getUTCFullYear();
+          const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+          const day = String(dt.getUTCDate()).padStart(2, '0');
+          return `${y}-${m}-${day}`;
+        }
+      },
+      _requireSession: () => ({ userId: 'USR-DIR-01', role: 'DIREKTUR', status: 'APPROVED', divisiId: '' }),
+      _getSession: () => ({ userId: 'USR-DIR-01', role: 'DIREKTUR', status: 'APPROVED', divisiId: '' }),
+      openMasterSheet: (n) => ({ __n: n }),
+      openTransaksiSheet: (n) => ({ __n: n }),
+      sheetToObjects: (s) => (s && s.__n && sheets[s.__n] ? sheets[s.__n].map((r) => ({ ...r })) : []),
+      readSatelliteRows: (keys, sheetName, activeOnly) => {
+        if (disconnected) return { connected: false, ssId: null, rows: [], error: 'Belum terhubung' };
+        let rows = (sheets[sheetName] || []).map((r) => ({ ...r }));
+        if (activeOnly) rows = rows.filter((r) => String(r.Status || '').toUpperCase() === 'ACTIVE');
+        return { connected: true, ssId: 'SS-DEMO', rows, error: null };
+      }
+    };
+    vm.createContext(rcCtx);
+    ['utils/Constants.js', 'utils/DateUtil.js', 'services/AggregatorService.js', 'services/DashboardService.js', 'services/RincianService.js']
+      .forEach((rel) => vm.runInContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), rcCtx));
+    const fJun = { mode: 'monthly', month: 6, year: 2026 };
+    if (disconnected) return rcCtx.rincian_get('DEMO', 'anggaran', fJun);
+    const out = {};
+    ['anggaran', 'pengadaan', 'bmn', 'awak', 'armada', 'kegiatan', 'kepatuhan'].forEach((d) => {
+      out[d] = rcCtx.rincian_get('DEMO', d, fJun);
+    });
+    return out;
+  }
+
   const token = 'DEMO_DIR_TOKEN';
   return {
     overview: ctx.dashboard_getOverview(token, { mode: 'monthly', month: 6, year: 2026 }),
     kapalTerbaik: ctx.dashboard_getScoringKapalTerbaik(token, { year: 2026, triwulan: 2 }),
     profilOrca01: ctx.dashboard_profilKapal(token, { kapalId: 'KP-ORCA-01' }),
     profilOrca05: ctx.dashboard_profilKapal(token, { kapalId: 'KP-ORCA-05' }),
-    syncNow: { success: true, data: ctx.agg_collectAll(null, true) }
+    syncNow: { success: true, data: ctx.agg_collectAll(null, true) },
+    rincian: buildRincianMap(false),
+    rincianDisc: buildRincianMap(true)
   };
 }
 
@@ -432,6 +501,7 @@ function buildMockInitScript(fixtures) {
         notifikasi_getReminderSettings() { respond(this, { success: true, data: { aktif: true, jadwal: 'Jumat 16:00 (mingguan)' } }); },
         dashboard_getOverview() { respond(this, F.overview); },
         radar_triggerSyncNow() { respond(this, F.syncNow); },
+        rincian_get(token, domain) { respond(this, window.__rcDisc ? F.rincianDisc : (F.rincian[domain] || { success: false, error: 'Domain tidak dikenal' })); },
         dashboard_getScoringKapalTerbaik() { respond(this, F.kapalTerbaik); },
         dashboard_profilKapal(token, params) {
           const id = params && params.kapalId;
@@ -739,7 +809,7 @@ async function inspectPage(page, name) {
 
   try {
     // ── 1. Desktop Auth Login ──
-    const ctxDesktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+    const ctxDesktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, acceptDownloads: true });
     await ctxDesktop.addInitScript(initScript);
     const page = await ctxDesktop.newPage();
     page.on('console', (m) => {
@@ -1243,6 +1313,166 @@ async function inspectPage(page, name) {
     });
     console.log('[AUDIT] overview-disconnected-state:', JSON.stringify(Object.assign({}, discUiState, { routedToSatelit })));
 
+    // ── 13. Fase 8: Rincian Data (Drill-Down Pimpinan) E2E & Multi-Viewport ──
+    await page.evaluate(() => {
+      window.__rcDisc = false;
+      window.__auditSetUser({ role: 'DIREKTUR', divisiId: null });
+      APP.user.role = 'DIREKTUR';
+      APP.user.divisiId = null;
+      _routeTo('overview');
+    });
+    await page.waitForSelector('#ov-kpi-row .kpi-card.is-drill', { timeout: 10000 });
+    await page.waitForSelector('#ov-map svg path.leaflet-interactive', { timeout: 10000 });
+    await page.waitForTimeout(300);
+
+    // Skenario 1: Klik KPI Serapan SP2D -> #rincian tab Anggaran aktif & nav Ikhtisar aktif
+    await page.click('#ov-kpi-row .kpi-card.is-drill >> nth=0');
+    await page.waitForSelector('#rc-tb-mingguan tr', { timeout: 10000 });
+    await page.waitForTimeout(350);
+    const s1 = await page.evaluate(() => ({
+      h1: (document.getElementById('rc-h1') || {}).textContent || '',
+      hash: window.location.hash,
+      tabSel: document.querySelector('[data-rc-tab="anggaran"]')?.getAttribute('aria-selected'),
+      ovActive: document.querySelector('.topnav-item[data-nav="overview"]')?.classList.contains('active'),
+      mingguanRows: document.querySelectorAll('#rc-tb-mingguan tr').length
+    }));
+
+    // Skenario 2: Cari 'Revisi' lalu kosongkan
+    await page.fill('#rc-q-mingguan', 'Revisi');
+    await page.waitForTimeout(320);
+    const afterSearchMingguan = await page.evaluate(() => document.querySelectorAll('#rc-tb-mingguan tr').length);
+    await page.fill('#rc-q-mingguan', '');
+    await page.waitForTimeout(320);
+
+    // Skenario 3: Sortir kolom dikirim dua kali -> baris pertama berubah
+    const firstRowBeforeSort = await page.evaluate(() => (document.querySelector('#rc-tb-mingguan tr td') || {}).textContent || '');
+    await page.click('#rc-tbl-mingguan th[data-rc-col="dikirim"] button');
+    await page.waitForTimeout(120);
+    const firstRowAfterSort = await page.evaluate(() => (document.querySelector('#rc-tb-mingguan tr td') || {}).textContent || '');
+
+    // Skenario 4: Unduh CSV
+    const dlPromise = page.waitForEvent('download', { timeout: 5000 });
+    await page.click('#rc-sec-mingguan .rc-csv');
+    const dl = await dlPromise;
+    const csvFilename = dl.suggestedFilename();
+
+    // Skenario 12 (sementara di Anggaran): Print media A4
+    await page.emulateMedia({ media: 'print' });
+    await page.waitForTimeout(150);
+    const printTopbarHidden = await page.evaluate(() => getComputedStyle(document.getElementById('app-topbar')).display === 'none');
+    await page.screenshot({ path: path.join(OUT_DIR, '12z-rincian-print.png'), fullPage: true });
+    await page.emulateMedia({ media: 'screen' });
+
+    // Skenario 5: Tab Pengadaan -> klik baris pertama -> #modal-hd terbuka berisi .rc-hist
+    await page.click('[data-rc-tab="pengadaan"]');
+    await page.waitForSelector('#rc-tb-paket tr', { timeout: 10000 });
+    await page.waitForTimeout(350);
+    await page.click('#rc-tb-paket tr >> nth=0');
+    await page.waitForSelector('#modal-hd:not(.n-hidden)', { timeout: 5000 });
+    const modalHistRows = await page.evaluate(() => document.querySelectorAll('#modal-hd .rc-hist tbody tr').length);
+    await page.click('#modal-hd .n-iconbtn-x');
+    await page.waitForSelector('#modal-hd.n-hidden', { state: 'attached', timeout: 5000 });
+
+    // Skenario 6: Tab Armada -> klik baris -> Profil Kapal terbuka
+    await page.click('[data-rc-tab="armada"]');
+    await page.waitForSelector('#rc-tb-kapal tr', { timeout: 10000 });
+    await page.waitForTimeout(350);
+    await page.click('#rc-tb-kapal tr >> nth=0');
+    await page.waitForSelector('#pk-h1-name', { timeout: 8000 });
+    const armadaProfilName = await page.evaluate(() => (document.getElementById('pk-h1-name') || {}).textContent || '');
+
+    // Skenario 7: Kembali ke Ikhtisar -> klik baris Ringkasan Satelit "Pengawakan" -> tab Awak aktif
+    await page.evaluate(() => _routeTo('overview'));
+    await page.waitForSelector('#ov-exec-body tr.is-drill', { timeout: 10000 });
+    await page.locator('#ov-exec-body tr.is-drill', { hasText: 'Pengawakan' }).click();
+    await page.waitForSelector('#rc-tb-direktori tr', { timeout: 10000 });
+    const execDrillTab = await page.evaluate(() => document.querySelector('[data-rc-tab="awak"]')?.getAttribute('aria-selected'));
+
+    // Skenario 8: Kembali ke Ikhtisar -> klik baris AKN "PNS" -> filter kategori = PNS
+    await page.evaluate(() => _routeTo('overview'));
+    await page.waitForSelector('.ov-akn-item.is-drill', { timeout: 10000 });
+    await page.locator('.ov-akn-item.is-drill', { hasText: 'PNS' }).click();
+    await page.waitForSelector('[data-rc-flt="direktori:kategori"]', { timeout: 10000 });
+    const aknFilterVal = await page.evaluate(() => (document.querySelector('[data-rc-flt="direktori:kategori"]') || {}).value || '');
+
+    // Skenario 9: Kembali ke Ikhtisar -> klik baris WPP Teratas -> tab Armada filter wpp terisi
+    await page.evaluate(() => _routeTo('overview'));
+    await page.waitForSelector('#ov-map-rank .ov-map-rank-row.is-drill', { timeout: 10000 });
+    await page.click('#ov-map-rank .ov-map-rank-row.is-drill >> nth=0');
+    await page.waitForSelector('[data-rc-flt="kapal:wpp"]', { timeout: 10000 });
+    const wppFilterVal = await page.evaluate(() => (document.querySelector('[data-rc-flt="kapal:wpp"]') || {}).value || '');
+
+    // Skenario 10: Satelit terputus (DIREKTUR melihat teks hubungi admin, bukan tombol admin)
+    await page.evaluate(() => { window.__rcDisc = true; });
+    await page.click('[data-rc-tab="anggaran"]');
+    await page.waitForSelector('.chart-empty-title', { timeout: 8000 });
+    await page.waitForTimeout(200);
+    const discRcState = await page.evaluate(() => ({
+      title: (document.querySelector('.chart-empty-title') || {}).textContent || '',
+      hasAdminBtn: !!document.querySelector('.chart-empty-act button'),
+      txt: (document.getElementById('rc-root') || {}).textContent || ''
+    }));
+    reports['rincian-disconnected-desktop'] = await inspectPage(page, 'rincian-disconnected-desktop');
+    await page.screenshot({ path: path.join(OUT_DIR, '12y-rincian-disconnected-desktop.png'), fullPage: true });
+    await page.evaluate(() => { window.__rcDisc = false; });
+
+    // Capture all 7 domain screenshots & DOM reports on Desktop (1440x900) & Laptop (1024x768)
+    const rcDomains = ['anggaran', 'pengadaan', 'bmn', 'awak', 'armada', 'kegiatan', 'kepatuhan'];
+    for (const dom of rcDomains) {
+      await page.evaluate((d) => _openRincian(d), dom);
+      await page.waitForSelector('#rc-root .rc-findings', { timeout: 10000 });
+      await page.waitForTimeout(450);
+      reports[`rincian-${dom}-desktop`] = await inspectPage(page, `rincian-${dom}-desktop`);
+      await page.screenshot({ path: path.join(OUT_DIR, `12-rincian-${dom}-desktop.png`), fullPage: true });
+    }
+
+    await page.setViewportSize({ width: 1024, height: 768 });
+    for (const dom of rcDomains) {
+      await page.evaluate((d) => _openRincian(d), dom);
+      await page.waitForSelector('#rc-root .rc-findings', { timeout: 10000 });
+      await page.waitForTimeout(400);
+      reports[`rincian-${dom}-laptop`] = await inspectPage(page, `rincian-${dom}-laptop`);
+      await page.screenshot({ path: path.join(OUT_DIR, `12-rincian-${dom}-laptop.png`), fullPage: true });
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // Mobile (390x844) all 7 domains
+    await mPage.evaluate(() => {
+      window.__rcDisc = false;
+      window.__auditSetUser({ role: 'DIREKTUR', divisiId: null });
+      APP.user.role = 'DIREKTUR';
+      APP.user.divisiId = null;
+      _routeTo('overview');
+    });
+    for (const dom of rcDomains) {
+      await mPage.evaluate((d) => _openRincian(d), dom);
+      await mPage.waitForSelector('#rc-root .rc-findings', { timeout: 10000 });
+      await mPage.waitForTimeout(400);
+      reports[`rincian-${dom}-mobile`] = await inspectPage(mPage, `rincian-${dom}-mobile`);
+      await mPage.screenshot({ path: path.join(OUT_DIR, `12-rincian-${dom}-mobile.png`), fullPage: true });
+    }
+
+    // Skenario 11: STAF RBAC (0 .is-drill di Ikhtisar & #rincian dialihkan kembali ke overview)
+    await page.evaluate(() => {
+      window.__auditSetUser({ role: 'STAF', divisiId: 'DIV-TU' });
+      APP.user.role = 'STAF';
+      APP.user.divisiId = 'DIV-TU';
+      _routeTo('overview');
+    });
+    await page.waitForSelector('#ov-kpi-row .kpi-card', { timeout: 10000 });
+    await page.waitForTimeout(300);
+    const stafOvDrillCount = await page.evaluate(() => document.querySelectorAll('.is-drill').length);
+    await page.evaluate(() => { window.location.hash = 'rincian'; });
+    await page.waitForTimeout(250);
+    const stafHashBlocked = await page.evaluate(() => APP.currentView === 'overview' && !document.getElementById('rc-root'));
+
+    const rcState = {
+      s1, afterSearchMingguan, firstRowBeforeSort, firstRowAfterSort, csvFilename, printTopbarHidden,
+      modalHistRows, armadaProfilName, execDrillTab, aknFilterVal, wppFilterVal, discRcState,
+      stafOvDrillCount, stafHashBlocked
+    };
+    console.log('[AUDIT] rincian-e2e:', JSON.stringify(rcState));
+
     console.log('[CONSOLE ERRORS]:', consoleErrors.length, consoleErrors);
     console.log('[PAGE ERRORS]:', pageErrors.length, pageErrors);
 
@@ -1290,6 +1520,24 @@ async function inspectPage(page, name) {
     if (!discUiState.chipsHidden || discUiState.connectBtns !== 2 || !discUiState.hasSikapEmpty || !discUiState.hasNakhodaEmpty || !discUiState.execHasTerputus || !routedToSatelit) {
       failures.push('discUiState=' + JSON.stringify(Object.assign({}, discUiState, { routedToSatelit })));
     }
+    if (!rcState.s1.h1.includes('Rincian Anggaran') || rcState.s1.hash !== '#rincian' || rcState.s1.tabSel !== 'true' || !rcState.s1.ovActive || rcState.s1.mingguanRows !== 25) {
+      failures.push('rcS1=' + JSON.stringify(rcState.s1));
+    }
+    if (!(rcState.afterSearchMingguan > 0 && rcState.afterSearchMingguan < 25) || rcState.firstRowBeforeSort === rcState.firstRowAfterSort) {
+      failures.push('rcTableOps=' + JSON.stringify({ afterSearchMingguan: rcState.afterSearchMingguan, b: rcState.firstRowBeforeSort, a: rcState.firstRowAfterSort }));
+    }
+    if (!String(rcState.csvFilename || '').startsWith('rincian-anggaran') || !rcState.printTopbarHidden) {
+      failures.push('rcExportPrint=' + JSON.stringify({ csv: rcState.csvFilename, printTopbarHidden: rcState.printTopbarHidden }));
+    }
+    if (!(rcState.modalHistRows >= 3) || !rcState.armadaProfilName || rcState.execDrillTab !== 'true' || rcState.aknFilterVal !== 'PNS' || !rcState.wppFilterVal.startsWith('WPP')) {
+      failures.push('rcNavDrill=' + JSON.stringify({ hist: rcState.modalHistRows, prof: rcState.armadaProfilName, exec: rcState.execDrillTab, akn: rcState.aknFilterVal, wpp: rcState.wppFilterVal }));
+    }
+    if (!rcState.discRcState.title.includes('belum terhubung') || rcState.discRcState.hasAdminBtn || !rcState.discRcState.txt.includes('Super Administrator')) {
+      failures.push('rcDisc=' + JSON.stringify(rcState.discRcState));
+    }
+    if (rcState.stafOvDrillCount !== 0 || !rcState.stafHashBlocked) {
+      failures.push('rcStafRbac=' + JSON.stringify({ drill: rcState.stafOvDrillCount, blocked: rcState.stafHashBlocked }));
+    }
     if (mobileDockState.navBarDisplay !== 'none' || mobileDockState.dockDisplay !== 'grid' || mobileDockState.dockLeft !== 0 || mobileDockState.dockRight !== 390 || mobileDockState.dockBorderRadius !== '0px') {
       failures.push('mobileDockState=' + JSON.stringify(mobileDockState));
     }
@@ -1300,7 +1548,10 @@ async function inspectPage(page, name) {
       'profil-kapal-desktop', 'profil-kapal-mobile',
       'kegiatan-desktop', 'notifikasi-desktop',
       'admin-desktop', 'admin-pengguna', 'admin-audit', 'admin-satelit',
-      'master-data-desktop', 'master-opsi', 'riwayat-desktop'
+      'master-data-desktop', 'master-opsi', 'riwayat-desktop',
+      'rincian-disconnected-desktop',
+      ...['anggaran', 'pengadaan', 'bmn', 'awak', 'armada', 'kegiatan', 'kepatuhan']
+        .flatMap((d) => [`rincian-${d}-desktop`, `rincian-${d}-laptop`, `rincian-${d}-mobile`])
     ].forEach((k) => {
       const r = reports[k];
       if (!r) { failures.push('missingReport:' + k); return; }

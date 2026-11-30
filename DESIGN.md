@@ -210,6 +210,15 @@ Setiap dari **34 Kapal Pengawas Besar** di peta diwakili oleh **ikon SVG siluet 
   - **`Master Data`:** Hapus teks internal `(PRD §6)`, ganti 3 pil mini inline menjadi strip ringkasan standar, dan tampilkan kolom `Kelas Kapal (I–V)` + ikon siluet di tabel Master Kapal.
   - **`Riwayat`:** Judul menjadi **`Riwayat Transaksi Terfederasi`** (hapus **`Seluruh Entri (& incl. SUPERSEDED & VOID)`**), satukan 5 kotak menjadi 1 strip ringkasan 4 metrik, dan perbaiki keterangan status `Ditimpa` dari `"Berlaku saat ini"` → **`Digantikan revisi`**.
 
+### 8.3 Pola Halaman `Rincian Data` (`#rincian` — Fase 8) & Affordance Drill-Down
+- **Navigasi & Affordance:**
+  - Tidak menambah tab pada menu utama; `#rincian` dibuka lewat klik dari `Ikhtisar` (nav aktif tetap `Ikhtisar`). Elemen interaktif (KPI, `Rincian ›`, baris AKN/Status Armada/WPP/Ringkasan Satelit) memakai `.is-drill` dengan ikon `›` (`.drill-chev`) selalu terlihat untuk perangkat sentuh dan transisi warna latar `120ms`. Seluruh affordance disembunyikan untuk peran `STAF`.
+- **Susunan Halaman Penuh (`.rc-*`):**
+  - Header berisi tautan balik `← Kembali ke ...`, `h1` judul domain, dan filter periode global (menjaga keseragaman tinggi kontrol `32px` di dalam `.page-header`), diikuti bar tab 7 domain `.rc-tabs` (dapat digulir horizontal di mobile).
+  - Konten seragam per domain: bar metadata + `Cetak A4`, strip ringkasan `.rc-summary` (otomatis `2` kolom di `<= 1200px` dan `1` kolom di `<= 640px`), daftar **Temuan Kunci** bertitik nada semantik (`<= 5` kalimat tanpa titik akhir), grafik analitik (`line`/`bar`/`stack`/`hbar`), matriks kepatuhan `.rc-matrix`, dan seksi tabel `.rc-sec`.
+  - Setiap `.rc-sec` menempatkan `Unduh CSV` di kanan atas `.rc-sec-hd`, toolbar kontrol seragam `32px` (`.rc-search`, `.rc-filter` dengan ruang kanan `32px` bebas tabrakan chevron, dan `.rc-count`), kolom pertama sticky di `<= 640px`, nilai nominal & tanggal `white-space: nowrap`, paginasi 25 baris, serta modal detail `#modal-hd` (menyembunyikan blok Lampiran bila `refSheet` kosong).
+- **Cetak A4 (`@media print`):** Menyembunyikan chrome navigasi dan toolbar kontrol, menyertakan tajuk cetak (`data-print-title`), mengulang header tabel per halaman, dan sementara merender seluruh baris terfilter.
+
 ---
 
 ## 9. Daftar Larangan Mutlak & Playwright Quality Gates

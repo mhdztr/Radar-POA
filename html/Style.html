@@ -5927,4 +5927,624 @@
       opacity: 0.25;
     }
   }
+
+  /* ==========================================================================
+     FASE 8 — HALAMAN RINCIAN DATA & AFFORDANCE DRILL-DOWN PIMPINAN
+     ========================================================================== */
+
+  .ov-card-hd-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .kpi-source-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .drill-chev {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-muted);
+    font-size: 16px;
+    line-height: 1;
+    margin-left: auto;
+    transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+  }
+
+  button.kpi-card.is-drill {
+    appearance: none;
+    -webkit-appearance: none;
+    background-color: transparent;
+    border-top: none;
+    border-right: none;
+    border-bottom: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    width: 100%;
+    cursor: pointer;
+  }
+
+  button.ov-akn-item.is-drill,
+  button.ov-armada-row.is-drill {
+    appearance: none;
+    -webkit-appearance: none;
+    background-color: transparent;
+    border: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    padding: 4px 6px;
+    margin: 0 -6px;
+    width: calc(100% + 12px);
+    border-radius: var(--r-sm);
+    cursor: pointer;
+    transition: background-color 120ms var(--ease-out);
+  }
+
+  .ov-akn-num {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+
+  .ov-map-rank-row.is-drill {
+    grid-template-columns: 18px 66px 1fr 28px 14px;
+  }
+
+  .ov-exec-chev-th {
+    width: 32px;
+    padding-left: 4px !important;
+    padding-right: 10px !important;
+  }
+
+  .ov-exec-chev {
+    width: 32px;
+    text-align: center;
+    padding-left: 4px !important;
+    padding-right: 10px !important;
+  }
+
+  .ov-exec-table tbody tr.is-drill {
+    cursor: pointer;
+    transition: background-color 120ms var(--ease-out);
+  }
+
+  .is-drill:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  @media (hover: hover) {
+    button.kpi-card.is-drill:hover,
+    button.ov-akn-item.is-drill:hover,
+    button.ov-armada-row.is-drill:hover,
+    .ov-exec-table tbody tr.is-drill:hover {
+      background-color: rgba(14, 23, 34, 0.03);
+    }
+
+    .is-drill:hover .drill-chev {
+      color: var(--action-primary);
+      transform: translateX(2px);
+    }
+  }
+
+  /* ── Header, Tab Domain & Root Rincian ── */
+
+  .rc-header {
+    gap: 10px;
+  }
+
+  .rc-tabs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-bottom: 1px solid var(--border-rule);
+    margin-bottom: 16px;
+  }
+
+  .rc-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rc-tab {
+    appearance: none;
+    -webkit-appearance: none;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 10px 12px;
+    font-family: var(--font-sans);
+    font-size: var(--fs-body);
+    font-weight: 500;
+    color: var(--ink-secondary);
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color 120ms var(--ease-out), border-color 120ms var(--ease-out);
+  }
+
+  .rc-tab.active {
+    color: var(--ink-primary);
+    font-weight: 600;
+    border-bottom-color: var(--action-primary);
+  }
+
+  .rc-tab:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+    border-radius: var(--r-sm) var(--r-sm) 0 0;
+  }
+
+  .rc-root {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .rc-skeleton {
+    padding: 28px 20px;
+  }
+
+  .rc-meta-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .rc-meta-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: var(--fs-md);
+    color: var(--ink-muted);
+  }
+
+  .rc-meta-sep {
+    color: var(--ink-faint);
+  }
+
+  .rc-meta-act {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .rc-meta-act .btn-outline {
+    height: var(--ctl-h-md);
+    padding: 0 var(--ctl-px-md);
+    font-size: var(--ctl-fs-md);
+  }
+
+  .rc-note {
+    font-size: var(--fs-md);
+    color: var(--ink-muted);
+    margin-top: -8px;
+  }
+
+  .ov-kpi-row.rc-summary {
+    grid-template-columns: repeat(var(--rc-cols, 5), minmax(0, 1fr));
+  }
+
+  .rc-h2 {
+    font-size: var(--fs-h2);
+    font-weight: 600;
+    color: var(--ink-primary);
+    margin: 0;
+    line-height: 1.35;
+  }
+
+  .rc-findings {
+    padding: 16px 20px;
+  }
+
+  .rc-find-list {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .rc-find {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: var(--fs-body);
+    line-height: 1.5;
+    color: var(--ink-primary);
+  }
+
+  .rc-find-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 7px;
+    background-color: var(--action-primary);
+  }
+
+  .rc-find.is-crit .rc-find-dot {
+    background-color: var(--sem-crit);
+  }
+
+  .rc-find.is-warn .rc-find-dot {
+    background-color: var(--sem-warn);
+  }
+
+  .rc-find.is-ok .rc-find-dot {
+    background-color: var(--sem-pos);
+  }
+
+  .rc-find.is-info .rc-find-dot {
+    background-color: var(--action-primary);
+  }
+
+  .rc-charts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .rc-charts.is-single {
+    grid-template-columns: 1fr;
+  }
+
+  .rc-chart-box {
+    height: 240px;
+  }
+
+  .rc-sec {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .rc-sec-hd {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .rc-sec-desc {
+    margin: 3px 0 0;
+    font-size: var(--fs-md);
+    color: var(--ink-muted);
+  }
+
+  .rc-toolbar {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .rc-search {
+    min-width: 220px;
+    flex: 1 1 220px;
+    max-width: 340px;
+    height: var(--ctl-h-md);
+    padding: 0 12px;
+    font-family: var(--font-sans);
+    font-size: var(--ctl-fs-md);
+    color: var(--ink-primary);
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-ctl);
+    border-radius: var(--ctl-r-md);
+    box-shadow: var(--shadow-ctl);
+  }
+
+  .rc-search:focus {
+    outline: none;
+    border-color: var(--focus-ring);
+    box-shadow: var(--focus-glow);
+  }
+
+  .rc-toolbar .rc-filter {
+    height: var(--ctl-h-md);
+    width: auto;
+    max-width: 240px;
+    padding: 0 32px 0 12px;
+    flex: 0 0 auto;
+  }
+
+  .rc-count {
+    font-size: var(--fs-md);
+    color: var(--ink-muted);
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .rc-csv {
+    height: var(--ctl-h-md);
+    padding: 0 var(--ctl-px-md);
+    font-size: var(--ctl-fs-md);
+    white-space: nowrap;
+  }
+
+  .rc-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .rc-table th {
+    position: sticky;
+    top: 0;
+    background-color: var(--bg-surface);
+    z-index: 2;
+    white-space: nowrap;
+  }
+
+  .rc-table th.is-right,
+  .rc-table td.is-right {
+    text-align: right;
+  }
+
+  .rc-table th.is-center,
+  .rc-table td.is-center {
+    text-align: center;
+  }
+
+  .rc-table td.table-num,
+  .rc-table td.is-nowrap,
+  .rc-table td .badge {
+    white-space: nowrap;
+  }
+
+  .rc-sort {
+    appearance: none;
+    -webkit-appearance: none;
+    background: transparent;
+    border: none;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .rc-table th.is-right .rc-sort {
+    justify-content: flex-end;
+  }
+
+  .rc-table th.is-center .rc-sort {
+    justify-content: center;
+  }
+
+  .rc-sort-ico::before {
+    content: '\2195';
+    font-size: var(--fs-sm);
+    color: var(--ink-faint);
+  }
+
+  th[aria-sort="ascending"] .rc-sort-ico::before {
+    content: '\25B2';
+    color: var(--action-primary);
+  }
+
+  th[aria-sort="descending"] .rc-sort-ico::before {
+    content: '\25BC';
+    color: var(--action-primary);
+  }
+
+  .rc-row.is-click {
+    cursor: pointer;
+    transition: background-color 120ms var(--ease-out);
+  }
+
+  .rc-row.is-hl td {
+    background-color: var(--accent-radar-soft);
+  }
+
+  @media (hover: hover) {
+    .rc-row.is-click:hover td {
+      background-color: rgba(14, 23, 34, 0.03);
+    }
+  }
+
+  .rc-link {
+    appearance: none;
+    -webkit-appearance: none;
+    background: transparent;
+    border: none;
+    padding: 0;
+    font: inherit;
+    font-weight: 500;
+    color: var(--action-primary);
+    text-align: left;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: rgba(11, 79, 108, 0.35);
+    text-underline-offset: 2px;
+  }
+
+  .rc-dash {
+    color: var(--ink-faint);
+  }
+
+  .rc-pager {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-top: 4px;
+  }
+
+  .rc-pg-lbl {
+    font-size: var(--fs-md);
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rc-trunc {
+    font-size: var(--fs-md);
+    color: var(--ink-muted);
+  }
+
+  .rc-hist {
+    margin-top: 4px;
+  }
+
+  .rc-matrix th.is-center,
+  .rc-matrix td.is-center {
+    text-align: center;
+  }
+
+  .rc-cell {
+    display: inline-block;
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    vertical-align: middle;
+  }
+
+  .rc-cell.is-ok {
+    background-color: var(--sem-pos);
+  }
+
+  .rc-cell.is-miss {
+    background-color: var(--sem-crit-bg);
+    border: 1px solid var(--sem-crit);
+  }
+
+  .rc-cell.is-off {
+    background-color: var(--bg-raised);
+    border: 1px dashed var(--border-ctl);
+  }
+
+  .rc-matrix-leg {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-size: var(--fs-sm);
+    color: var(--ink-muted);
+  }
+
+  .rc-matrix-leg span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .rc-matrix-leg .rc-cell {
+    width: 14px;
+    height: 14px;
+  }
+
+  @media (max-width: 1200px) {
+    .ov-kpi-row.rc-summary {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ov-kpi-row.rc-summary>.kpi-card:nth-child(5) {
+      border-left: none;
+      border-top: 1px solid var(--border-rule);
+    }
+
+    .rc-charts {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .ov-kpi-row.rc-summary {
+      grid-template-columns: 1fr;
+    }
+
+    .rc-search {
+      max-width: none;
+      flex: 1 1 100%;
+    }
+
+    .rc-count {
+      margin-left: 0;
+    }
+
+    .rc-table th:first-child,
+    .rc-table td:first-child {
+      position: sticky;
+      left: 0;
+      background-color: var(--bg-surface);
+      z-index: 1;
+    }
+
+    .rc-table thead th:first-child {
+      z-index: 3;
+    }
+  }
+
+  @media print {
+    @page {
+      size: A4 portrait;
+      margin: 14mm;
+    }
+
+    body {
+      background: #FFFFFF !important;
+      color: #14191F !important;
+      font-size: 10pt;
+    }
+
+    body.rc-printing::before {
+      content: attr(data-print-title);
+      display: block;
+      font-size: 13pt;
+      font-weight: 600;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1.5px solid #0E1722;
+    }
+
+    #app-topbar,
+    #app-nav-bar,
+    #app-dock,
+    #page-header,
+    .rc-tabs,
+    .rc-meta-act,
+    .rc-toolbar,
+    .rc-pager,
+    .btn-outline,
+    .n-overlay {
+      display: none !important;
+    }
+
+    .n-card,
+    .chart-cell,
+    .ov-kpi-row {
+      box-shadow: none !important;
+      border-color: #CBD5E1 !important;
+    }
+
+    .rc-table thead {
+      display: table-header-group;
+    }
+
+    .rc-table tr {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+  }
 </style>
