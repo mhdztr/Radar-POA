@@ -94,11 +94,29 @@
       });
     }
 
+    function _ndHumanPeriode(str) {
+      return String(str === null || str === undefined ? '' : str).replace(/\b(\d{4})-W(\d{1,2})\b/g, function (_, ys, ws) {
+        var yr = parseInt(ys, 10);
+        var wk = parseInt(ws, 10);
+        if (!yr || wk < 1 || wk > 53) return ys + '-W' + ws;
+        var jan4 = new Date(Date.UTC(yr, 0, 4));
+        var day = jan4.getUTCDay() || 7;
+        var mon = new Date(jan4.getTime() + ((wk - 1) * 7 + (1 - day)) * 86400000);
+        var moIdx = mon.getUTCMonth();
+        var dom = mon.getUTCDate();
+        var wkInMonth = Math.floor((dom - 1) / 7) + 1;
+        return 'Minggu ' + wkInMonth + ' ' + (_MONTHS_ID[moIdx] || '') + ' ' + mon.getUTCFullYear();
+      });
+    }
+
     function _ndLowerLeadWord(str) {
       var s = String(str || '').trim();
       if (!s) return 'laporan';
-      if (/^Laporan\b/.test(s)) return 'laporan' + s.slice(7);
-      return s;
+      return s
+        .replace(/^Laporan\b/, 'laporan')
+        .replace(/\b(Ikhtisar|Rincian|Evaluasi|Rekapitulasi|Riwayat|Profil|Kesiapan|Kinerja|Operasional|Anggaran|Pengadaan|Aset|Awak|Kapal Pengawas Terbaik|Kapal|Kegiatan Direktorat|Kepatuhan Lapor|Data Strategis|Laporan Masuk|Periode)\b/g, function (m) {
+          return m.toLowerCase();
+        });
     }
 
     function _ndCleanLabel(str) {
@@ -327,7 +345,7 @@
       html += '</tr></thead><tbody>';
 
       if (!rows.length) {
-        html += '<tr><td colspan="' + (cols.length + 1) + '" class="nd-center">Tidak ada catatan data pada periode ini.</td></tr>';
+        html += '<tr><td colspan="' + (cols.length + 1) + '" class="nd-center">Belum terdapat data pada periode ini.</td></tr>';
       } else {
         for (var r = 0; r < rows.length; r++) {
           var row = rows[r] || {};
@@ -384,23 +402,19 @@
         '<div class="nd-kop-rule"></div>';
     }
 
-    function _ndRenderFindingsHtml(findings) {
+    function _ndRenderFindingsHtml(findings, emptyFallback) {
       var list = findings || [];
       if (!list.length) {
-        return '<p class="nd-para">Pada periode pelaporan ini tidak terdapat deviasi atau indikator kritis yang melampaui ambang batas.</p>';
+        return emptyFallback ? '<p class="nd-para">' + _ndEsc(emptyFallback) + '</p>' : '';
       }
-      var toneMap = {
-        'crit': '[Prioritas Tinggi] ',
-        'danger': '[Prioritas Tinggi] ',
-        'warn': '[Perhatian] ',
-        'ok': '[Terkendali] ',
-        'info': '[Informasi] '
-      };
       var html = '<ol class="nd-ol">';
       for (var i = 0; i < list.length; i++) {
         var f = list[i] || {};
-        var prefix = toneMap[String(f.tone || 'info').toLowerCase()] || '[Informasi] ';
-        html += '<li><strong>' + _ndEsc(prefix) + '</strong>' + _ndEsc(_ndCleanText(f.text || '')) + '</li>';
+        var txt = _ndHumanPeriode(_ndCleanText(f.text || '')).trim();
+        if (!txt || txt === '-') continue;
+        if (/^[a-z]/.test(txt)) txt = txt.charAt(0).toUpperCase() + txt.slice(1);
+        if (!/[.!?]$/.test(txt)) txt += '.';
+        html += '<li>' + _ndEsc(txt) + '</li>';
       }
       html += '</ol>';
       return html;
@@ -460,7 +474,7 @@
       if (!notes.length) return '';
       var html = '<div class="nd-notes">';
       for (var j = 0; j < notes.length; j++) {
-        html += '<p class="nd-note-item">Catatan ' + (notes.length > 1 ? (j + 1) + ': ' : ': ') + _ndEsc(notes[j]) + '</p>';
+        html += '<p class="nd-note-item">Catatan' + (notes.length > 1 ? ' ' + (j + 1) : '') + ': ' + _ndEsc(_ndHumanPeriode(notes[j])) + '</p>';
       }
       html += '</div>';
       return html;
@@ -517,10 +531,9 @@
         nomor: '',
         tanggal: '',
         yth: 'Direktur Jenderal Pengawasan Sumber Daya Kelautan dan Perikanan',
-        dari: 'Direktur Pengendalian Operasi Armada',
         sifat: 'Biasa',
         lampiran: '',
-        hal: docSpec.defaultHal || 'Laporan Data Strategis Direktorat Pengendalian Operasi Armada',
+        hal: docSpec.defaultHal || 'Laporan Data Operasional Direktorat Pengendalian Operasi Armada',
         ttdJabatan: 'Direktur Pengendalian Operasi Armada',
         ttdNama: '',
         ttdNip: '',
@@ -537,6 +550,8 @@
       var isLaporan = cfg.docType === 'laporan';
       var dateFull = _ndFullDateId(cfg.tanggal);
       var nomor = _ndDefaultNumber(cfg.tanggal, cfg.nomor);
+      var periodeClean = _ndHumanPeriode(docSpec.periodeLabel || '');
+      var halClean = _ndHumanPeriode(cfg.hal || '');
 
       var inlineTables = docSpec.inlineTables || [];
       var rawAppendices = docSpec.appendices || [];
@@ -554,12 +569,15 @@
       var headHtml = '';
       var bodyHtml = '';
 
-      var pembukaText = docSpec.pembuka || (
-        'Sehubungan dengan pelaksanaan tugas pengendalian operasi armada pengawasan pada Direktorat Pengendalian Operasi Armada, dengan hormat kami sampaikan ' +
-        _ndLowerLeadWord(cfg.hal) +
-        ' berdasarkan konsolidasi data terverifikasi dari ' +
-        (docSpec.sumberLabel || 'Radar POA') +
-        (docSpec.periodeLabel ? (' periode ' + docSpec.periodeLabel) : '') +
+      var sumberClean = String(docSpec.sumberLabel || '').trim();
+      var showSumber = !!(sumberClean && !/^(Radar POA|Sumber Data Terpadu Dit\. POA)$/i.test(sumberClean));
+      var hasPeriodeInHal = !!(periodeClean && halClean.toLowerCase().indexOf(periodeClean.toLowerCase()) !== -1);
+      var pembukaText = docSpec.pembuka ? _ndHumanPeriode(docSpec.pembuka) : (
+        'Dengan hormat, bersama ini kami sampaikan ' +
+        _ndLowerLeadWord(halClean) +
+        (!hasPeriodeInHal && periodeClean ? (' periode ' + periodeClean) : '') +
+        ' pada Direktorat Pengendalian Operasi Armada' +
+        (showSumber ? (' berdasarkan data ' + sumberClean) : '') +
         ', dengan rincian sebagai berikut:'
       );
 
@@ -571,10 +589,9 @@
           '</div>' +
           '<table class="nd-meta-tbl">' +
           '<tr><td class="nd-mk">Yth.</td><td class="nd-mc">:</td><td class="nd-mv">' + _ndEsc(cfg.yth || '-') + '</td></tr>' +
-          '<tr><td class="nd-mk">Dari</td><td class="nd-mc">:</td><td class="nd-mv">' + _ndEsc(cfg.dari || '-') + '</td></tr>' +
           '<tr><td class="nd-mk">Sifat</td><td class="nd-mc">:</td><td class="nd-mv">' + _ndEsc(cfg.sifat || 'Biasa') + '</td></tr>' +
           '<tr><td class="nd-mk">Lampiran</td><td class="nd-mc">:</td><td class="nd-mv">' + _ndEsc(lampiranStr) + '</td></tr>' +
-          '<tr><td class="nd-mk">Hal</td><td class="nd-mc">:</td><td class="nd-mv">' + _ndEsc(cfg.hal || '-') + '</td></tr>' +
+          '<tr><td class="nd-mk">Hal</td><td class="nd-mc">:</td><td class="nd-mv">' + _ndEsc(halClean || '-') + '</td></tr>' +
           '<tr><td class="nd-mk">Tanggal</td><td class="nd-mc">:</td><td class="nd-mv">' + _ndEsc(dateFull) + '</td></tr>' +
           '</table>' +
           '<div class="nd-meta-rule"></div>';
@@ -583,87 +600,92 @@
 
         var secNo = 1;
         if (docSpec.summaryRows && docSpec.summaryRows.length) {
-          bodyHtml += '<h3 class="nd-sec-hd">' + (secNo++) + '. Ringkasan Capaian Utama</h3>';
+          bodyHtml += '<h3 class="nd-sec-hd">' + (secNo++) + '. Ringkasan Capaian</h3>';
           bodyHtml += _ndRenderSummaryHtml(docSpec.summaryRows);
         }
 
-        bodyHtml += '<h3 class="nd-sec-hd">' + (secNo++) + '. Hal-Hal yang Memerlukan Perhatian Pimpinan</h3>';
-        bodyHtml += _ndRenderFindingsHtml(docSpec.findings);
+        if (docSpec.findings && docSpec.findings.length) {
+          bodyHtml += '<h3 class="nd-sec-hd">' + (secNo++) + '. Catatan Pelaksanaan</h3>';
+          bodyHtml += _ndRenderFindingsHtml(docSpec.findings);
+        }
 
         if (charts.length) {
-          bodyHtml += '<h3 class="nd-sec-hd">' + (secNo++) + '. Grafik Pendukung</h3>';
+          bodyHtml += '<h3 class="nd-sec-hd">' + (secNo++) + '. Grafik Perkembangan</h3>';
           bodyHtml += _ndRenderChartsHtml(charts);
         }
 
         if (inlineTables.length || rawAppendices.length) {
-          bodyHtml += '<h3 class="nd-sec-hd">' + (secNo++) + '. Rekapitulasi Data dan Rujukan Lampiran</h3>';
+          var tblSecTitle = appendices.length ? 'Rekapitulasi Data dan Lampiran' : 'Data Rincian';
+          bodyHtml += '<h3 class="nd-sec-hd">' + (secNo++) + '. ' + tblSecTitle + '</h3>';
           for (var it = 0; it < inlineTables.length; it++) {
             var tbl = inlineTables[it];
             if (tbl.title) bodyHtml += '<div class="nd-subtbl-title">' + _ndEsc(tbl.title) + '</div>';
-            if (tbl.subtitle) bodyHtml += '<div class="nd-subtbl-sub">' + _ndEsc(tbl.subtitle) + '</div>';
+            if (tbl.subtitle) bodyHtml += '<div class="nd-subtbl-sub">' + _ndEsc(_ndHumanPeriode(tbl.subtitle)) + '</div>';
             bodyHtml += _ndRenderTableHtml(tbl);
           }
           if (appendices.length) {
             var lastRom = _ndToRoman(appendices.length);
-            bodyHtml += '<p class="nd-para">Rincian lengkap disajikan pada Lampiran I' +
+            bodyHtml += '<p class="nd-para">Rincian data tercantum pada Lampiran I' +
               (appendices.length > 1 ? (' s.d. Lampiran ' + lastRom) : '') +
               ' Nota Dinas ini.</p>';
           } else if (rawAppendices.length && cfg.includeAppendices === false) {
-            bodyHtml += '<p class="nd-para">Lampiran rincian data lengkap tidak disertakan pada cetakan ringkas ini.</p>';
+            bodyHtml += '<p class="nd-para">Lampiran rincian data tidak disertakan pada cetakan ini.</p>';
           }
         }
 
         bodyHtml += _ndRenderNotesHtml(docSpec);
-        bodyHtml += '<p class="nd-para nd-indent">Demikian kami sampaikan sebagai bahan pertimbangan dan arahan lebih lanjut. Atas perhatian Bapak/Ibu, kami ucapkan terima kasih.</p>';
+        bodyHtml += '<p class="nd-para nd-indent">Demikian disampaikan, atas perhatian dan arahan Bapak/Ibu kami ucapkan terima kasih.</p>';
       } else {
-        var judulLap = String(docSpec.defaultJudulLaporan || cfg.hal || 'LAPORAN KEDINASAN').toUpperCase();
+        var judulLap = String(_ndHumanPeriode(docSpec.defaultJudulLaporan || halClean || 'LAPORAN KEDINASAN')).toUpperCase();
         headHtml =
           '<div class="nd-doc-head">' +
           '<div class="nd-doc-title">LAPORAN</div>' +
           '<div class="nd-doc-subtitle">' + _ndEsc(judulLap) + '</div>' +
-          (docSpec.periodeLabel ? '<div class="nd-doc-period">PERIODE ' + _ndEsc(String(docSpec.periodeLabel).toUpperCase()) + '</div>' : '') +
+          (periodeClean ? '<div class="nd-doc-period">PERIODE ' + _ndEsc(String(periodeClean).toUpperCase()) + '</div>' : '') +
           (String(cfg.nomor || '').trim() ? '<div class="nd-doc-num">NOMOR : ' + _ndEsc(nomor) + '</div>' : '') +
           '</div>';
 
         bodyHtml += '<h3 class="nd-sec-hd">A. PENDAHULUAN</h3>';
         bodyHtml += '<ol class="nd-ol">' +
           '<li><strong>Umum.</strong> ' + _ndEsc(pembukaText) + '</li>' +
-          '<li><strong>Maksud dan Tujuan.</strong> Menyajikan data operasional, dukungan sumber daya, dan capaian terukur sebagai bahan evaluasi serta pengambilan kebijakan pimpinan pada Direktorat Pengendalian Operasi Armada.</li>' +
-          '<li><strong>Ruang Lingkup dan Sumber Data.</strong> Cakupan periode ' + _ndEsc(docSpec.periodeLabel || '-') + ' bersumber dari ' + _ndEsc(docSpec.sumberLabel || 'Radar POA') + '.</li>' +
+          '<li><strong>Maksud dan Tujuan.</strong> Laporan ini disusun untuk menyajikan perkembangan pelaksanaan kegiatan dan dukungan operasional pada Direktorat Pengendalian Operasi Armada sebagai bahan evaluasi.</li>' +
+          '<li><strong>Ruang Lingkup.</strong> Laporan ini mencakup periode ' + _ndEsc(periodeClean || '-') +
+          (showSumber ? (' berdasarkan data ' + _ndEsc(sumberClean)) : '') + '.</li>' +
           '</ol>';
 
         bodyHtml += '<h3 class="nd-sec-hd">B. MATERI LAPORAN</h3>';
         var matNo = 1;
         if (docSpec.summaryRows && docSpec.summaryRows.length) {
-          bodyHtml += '<div class="nd-subtbl-title">' + (matNo++) + '. Ringkasan Capaian Utama</div>';
+          bodyHtml += '<div class="nd-subtbl-title">' + (matNo++) + '. Ringkasan Capaian</div>';
           bodyHtml += _ndRenderSummaryHtml(docSpec.summaryRows);
         }
         if (charts.length) {
-          bodyHtml += '<div class="nd-subtbl-title">' + (matNo++) + '. Visualisasi Grafik Pendukung</div>';
+          bodyHtml += '<div class="nd-subtbl-title">' + (matNo++) + '. Grafik Perkembangan</div>';
           bodyHtml += _ndRenderChartsHtml(charts);
         }
         if (inlineTables.length || rawAppendices.length) {
-          bodyHtml += '<div class="nd-subtbl-title">' + (matNo++) + '. Rekapitulasi Data dan Rujukan Lampiran</div>';
+          var lapTblTitle = appendices.length ? 'Rekapitulasi Data dan Lampiran' : 'Data Rincian';
+          bodyHtml += '<div class="nd-subtbl-title">' + (matNo++) + '. ' + lapTblTitle + '</div>';
           for (var il = 0; il < inlineTables.length; il++) {
             var ltbl = inlineTables[il];
             if (ltbl.title) bodyHtml += '<div class="nd-subtbl-title">' + _ndEsc(ltbl.title) + '</div>';
-            if (ltbl.subtitle) bodyHtml += '<div class="nd-subtbl-sub">' + _ndEsc(ltbl.subtitle) + '</div>';
+            if (ltbl.subtitle) bodyHtml += '<div class="nd-subtbl-sub">' + _ndEsc(_ndHumanPeriode(ltbl.subtitle)) + '</div>';
             bodyHtml += _ndRenderTableHtml(ltbl);
           }
           if (appendices.length) {
             var lapLastRom = _ndToRoman(appendices.length);
-            bodyHtml += '<p class="nd-para">Rincian data selengkapnya tercantum pada Lampiran I' +
+            bodyHtml += '<p class="nd-para">Rincian data tercantum pada Lampiran I' +
               (appendices.length > 1 ? (' s.d. Lampiran ' + lapLastRom) : '') +
               ' Laporan ini.</p>';
           }
         }
 
-        bodyHtml += '<h3 class="nd-sec-hd">C. SIMPULAN DAN HAL YANG MEMERLUKAN PERHATIAN</h3>';
-        bodyHtml += _ndRenderFindingsHtml(docSpec.findings);
+        bodyHtml += '<h3 class="nd-sec-hd">C. SIMPULAN</h3>';
+        bodyHtml += _ndRenderFindingsHtml(docSpec.findings, 'Pelaksanaan kegiatan dan dukungan operasional pada periode ini berjalan sesuai rencana.');
         bodyHtml += _ndRenderNotesHtml(docSpec);
 
         bodyHtml += '<h3 class="nd-sec-hd">D. PENUTUP</h3>';
-        bodyHtml += '<p class="nd-para nd-indent">Demikian laporan ini disusun dan disampaikan sebagai bahan pertanggungjawaban serta pertimbangan kebijakan lebih lanjut.</p>';
+        bodyHtml += '<p class="nd-para nd-indent">Demikian laporan ini disampaikan sebagai bahan evaluasi dan tindak lanjut.</p>';
       }
 
       var closingHtml = _ndRenderClosingHtml(cfg, dateFull, isLaporan);
@@ -770,10 +792,15 @@
     function _buildOverviewSpec() {
       var d = (typeof APP_OV !== 'undefined' && APP_OV.lastData) ? APP_OV.lastData : null;
       if (!d) return null;
-      var periode = d.periode || _activePeriodeLabel();
+      var periode = _ndHumanPeriode(d.periode || _activePeriodeLabel());
       var summaryRows = (d.headline || []).map(function (h) {
-        var cap = _ndFmtVal(h.value, { fmt: h.unit === 'Rp' ? 'rp' : 'text' });
-        if (h.unit && h.unit !== 'Rp' && cap !== '-') cap += ' ' + h.unit;
+        var cap;
+        if (h.unit === '%') {
+          cap = _ndIdDec(Number(String(h.value).replace(',', '.')), 1) + '%';
+        } else {
+          cap = _ndFmtVal(h.value, { fmt: h.unit === 'Rp' ? 'rp' : 'text' });
+          if (h.unit && h.unit !== 'Rp' && cap !== '-') cap += ' ' + h.unit;
+        }
         return { indikator: h.label, capaian: cap, keterangan: h.sub || '-' };
       });
 
@@ -830,12 +857,12 @@
 
       var split = _splitTables(tables);
       return {
-        defaultHal: 'Laporan Ikhtisar Kinerja Operasional Direktorat Pengendalian Operasi Armada Periode ' + periode,
+        defaultHal: 'Laporan Ikhtisar Kinerja Operasional Periode ' + periode,
         defaultJudulLaporan: 'IKHTISAR KINERJA OPERASIONAL DIREKTORAT PENGENDALIAN OPERASI ARMADA',
         periodeLabel: periode,
         sumberLabel: 'Sumber Data Terpadu Dit. POA',
         disconnectedSources: disc,
-        extraNotes: ['Data posisi taktis dan hari layar armada bersumber dari rekapitulasi armada bawaan sampai integrasi penuh aplikasi Siaga dan Operasi.'],
+        extraNotes: ['Data posisi dan hari layar armada bersumber dari rekapitulasi armada sampai integrasi penuh aplikasi unit Siaga dan Operasi.'],
         summaryRows: summaryRows,
         findings: findings,
         charts: charts,
@@ -903,7 +930,7 @@
         }
         var subtitle = '';
         if (filterNotes.length || filteredRows.length !== totalLen) {
-          subtitle = 'Hasil penyaringan aktif: ' + (filterNotes.length ? filterNotes.join(', ') : 'terfilter') +
+          subtitle = 'Cakupan data: ' + (filterNotes.length ? filterNotes.join(', ') : 'tersaring') +
             ', menampilkan ' + filteredRows.length + ' dari ' + totalLen + ' baris';
         }
 
@@ -931,9 +958,9 @@
 
       var split = _splitTables(tables);
       return {
-        defaultHal: 'Laporan ' + (d.title || 'Rincian Data') + ' Direktorat Pengendalian Operasi Armada Periode ' + periode,
+        defaultHal: 'Laporan ' + (d.title || 'Rincian Data') + ' Periode ' + _ndHumanPeriode(periode),
         defaultJudulLaporan: String(d.title || 'RINCIAN DATA').toUpperCase() + ' DIREKTORAT PENGENDALIAN OPERASI ARMADA',
-        periodeLabel: periode,
+        periodeLabel: _ndHumanPeriode(periode),
         sumberLabel: (d.source && d.source.label) || 'Radar POA',
         disconnectedSources: disc,
         extraNotes: extraNotes,
@@ -1018,12 +1045,12 @@
 
       var split = _splitTables([topTable, fullTable]);
       return {
-        defaultHal: 'Laporan Hasil Evaluasi Kinerja Kapal Pengawas Terbaik Periode ' + periode,
+        defaultHal: 'Laporan Evaluasi Kinerja Kapal Pengawas Terbaik ' + _ndHumanPeriode(periode),
         defaultJudulLaporan: 'EVALUASI KINERJA KAPAL PENGAWAS TERBAIK',
-        periodeLabel: periode,
+        periodeLabel: _ndHumanPeriode(periode),
         sumberLabel: 'Data Evaluasi Armada Dit. POA',
         disconnectedSources: [],
-        extraNotes: ['Data hari layar dan capaian penangkapan bersumber dari rekapitulasi armada bawaan sampai integrasi penuh aplikasi unit Operasi.'],
+        extraNotes: ['Data hari layar dan capaian penangkapan bersumber dari rekapitulasi armada sampai integrasi penuh aplikasi unit Operasi.'],
         summaryRows: summaryRows,
         findings: findings,
         charts: [],
@@ -1038,7 +1065,7 @@
       var k = d.kapal || {};
       var s = d.summary || {};
       var namaKapal = k.nama || k.kapalId || 'Kapal Pengawas';
-      var periode = s.statusKesiapanPeriode || _activePeriodeLabel();
+      var periode = _ndHumanPeriode(s.statusKesiapanPeriode || _activePeriodeLabel());
       var wppText = k.wpp && /^\d+$/.test(String(k.wpp).trim()) ? ('WPP ' + String(k.wpp).trim()) : (k.wpp || '-');
 
       var summaryRows = [
@@ -1115,12 +1142,12 @@
       }
 
       var summaryRows = [
-        { indikator: 'Total Agenda Tercatat', capaian: _ndIdNum(rows.length) + ' kegiatan', keterangan: 'Periode filter aktif' },
-        { indikator: 'Ditampilkan Sesuai Saringan', capaian: _ndIdNum(filtered.length) + ' kegiatan', keterangan: tab === 'ALL' ? 'Seluruh status' : ('Status: ' + _ndCleanText(tab)) }
+        { indikator: 'Jumlah Agenda Tercatat', capaian: _ndIdNum(rows.length) + ' kegiatan', keterangan: 'Sesuai periode pelaporan' },
+        { indikator: 'Jumlah Ditampilkan', capaian: _ndIdNum(filtered.length) + ' kegiatan', keterangan: tab === 'ALL' ? 'Seluruh status' : ('Status: ' + _ndCleanText(tab)) }
       ];
 
       var subtitle = (tab !== 'ALL' || q || filtered.length !== rows.length)
-        ? ('Hasil penyaringan aktif: ' + (q ? 'kata kunci "' + q + '" ' : '') + (tab !== 'ALL' ? ('status ' + _ndCleanText(tab)) : '') + ', menampilkan ' + filtered.length + ' dari ' + rows.length + ' baris')
+        ? ('Cakupan data: ' + (q ? 'kata kunci "' + q + '" ' : '') + (tab !== 'ALL' ? ('status ' + _ndCleanText(tab)) : '') + ', menampilkan ' + filtered.length + ' dari ' + rows.length + ' baris')
         : '';
 
       var tables = [{
@@ -1136,7 +1163,7 @@
         ],
         rows: filtered.map(function (r) {
           return {
-            periode: r.periode || r.Periode || '-',
+            periode: _ndHumanPeriode(r.periode || r.Periode || '-'),
             tanggal: r.Tanggal || '-',
             judul: r.JudulKegiatan || '-',
             divisi: r.divisiNama || r.DivisiID || '-',
@@ -1148,9 +1175,9 @@
 
       var split = _splitTables(tables);
       return {
-        defaultHal: 'Laporan Rekapitulasi Kegiatan Direktorat Pengendalian Operasi Armada Periode ' + _activePeriodeLabel(),
+        defaultHal: 'Laporan Rekapitulasi Kegiatan Direktorat Periode ' + _ndHumanPeriode(_activePeriodeLabel()),
         defaultJudulLaporan: 'REKAPITULASI KEGIATAN DIREKTORAT PENGENDALIAN OPERASI ARMADA',
-        periodeLabel: _activePeriodeLabel(),
+        periodeLabel: _ndHumanPeriode(_activePeriodeLabel()),
         sumberLabel: 'Catatan Kegiatan Direktorat (Radar POA)',
         disconnectedSources: [],
         extraNotes: [],
@@ -1175,14 +1202,14 @@
       }
 
       var summaryRows = [
-        { indikator: 'Total Entri Laporan', capaian: _ndIdNum(rows.length), keterangan: 'Dalam rentang filter aktif' },
-        { indikator: 'Entri Aktif', capaian: _ndIdNum(cAct), keterangan: 'Berlaku saat ini' },
+        { indikator: 'Jumlah Laporan Masuk', capaian: _ndIdNum(rows.length), keterangan: 'Sesuai periode pelaporan' },
+        { indikator: 'Laporan Aktif', capaian: _ndIdNum(cAct), keterangan: 'Berlaku saat ini' },
         { indikator: 'Direvisi', capaian: _ndIdNum(cSup), keterangan: 'Digantikan pembaruan' },
         { indikator: 'Dibatalkan', capaian: _ndIdNum(cVoid), keterangan: 'Dibatalkan dengan keterangan resmi' }
       ];
 
       var subtitle = (tab !== 'ALL')
-        ? ('Hasil penyaringan aktif: status ' + _ndCleanText(tab) + ', menampilkan ' + filtered.length + ' dari ' + rows.length + ' baris')
+        ? ('Cakupan data: status ' + _ndCleanText(tab) + ', menampilkan ' + filtered.length + ' dari ' + rows.length + ' baris')
         : '';
 
       var tables = [{
@@ -1198,7 +1225,7 @@
         ],
         rows: filtered.map(function (r) {
           return {
-            periode: r.periode || '-',
+            periode: _ndHumanPeriode(r.periode || '-'),
             modul: r.sheetLabel || '-',
             ringkasan: r.ringkasan || '-',
             divisi: r.divisiNama || r.divisiId || '-',
@@ -1210,14 +1237,14 @@
 
       var split = _splitTables(tables);
       return {
-        defaultHal: 'Laporan Riwayat Laporan Masuk Periode ' + _activePeriodeLabel(),
+        defaultHal: 'Laporan Riwayat Laporan Masuk Periode ' + _ndHumanPeriode(_activePeriodeLabel()),
         defaultJudulLaporan: 'RIWAYAT LAPORAN MASUK DIREKTORAT PENGENDALIAN OPERASI ARMADA',
-        periodeLabel: _activePeriodeLabel(),
-        sumberLabel: 'Log Transaksi Radar POA',
+        periodeLabel: _ndHumanPeriode(_activePeriodeLabel()),
+        sumberLabel: 'Radar POA',
         disconnectedSources: [],
         extraNotes: [],
         summaryRows: summaryRows,
-        findings: cVoid > 0 ? [{ tone: 'warn', text: 'Terdapat ' + _ndIdNum(cVoid) + ' entri transaksi berstatus dianulir pada rentang periode ini.' }] : [],
+        findings: cVoid > 0 ? [{ tone: 'warn', text: 'Terdapat ' + _ndIdNum(cVoid) + ' laporan berstatus dibatalkan pada periode ini.' }] : [],
         charts: [],
         inlineTables: split.inlineTables,
         appendices: split.appendices
@@ -1246,10 +1273,10 @@
       }
 
       var tables = [{
-        title: 'Rincian Atribut Entri: ' + (cur.title || 'Detail Data'),
+        title: 'Rincian Data: ' + (cur.title || 'Detail Data'),
         columns: [
-          { key: 'atribut', label: 'Atribut' },
-          { key: 'nilai', label: 'Keterangan / Nilai' }
+          { key: 'atribut', label: 'Uraian' },
+          { key: 'nilai', label: 'Keterangan' }
         ],
         rows: pairRows,
         forceInline: true
@@ -1289,9 +1316,9 @@
 
       var split = _splitTables(tables);
       return {
-        defaultHal: 'Laporan Detail ' + _ndCleanLabel(cur.title || 'Entri Data'),
-        defaultJudulLaporan: 'RINCIAN ENTRI ' + String(_ndCleanLabel(cur.title || 'DATA')).toUpperCase(),
-        periodeLabel: _activePeriodeLabel(),
+        defaultHal: 'Laporan Rincian ' + _ndCleanLabel(cur.title || 'Data'),
+        defaultJudulLaporan: 'RINCIAN ' + String(_ndCleanLabel(cur.title || 'DATA')).toUpperCase(),
+        periodeLabel: _ndHumanPeriode(_activePeriodeLabel()),
         sumberLabel: 'Radar POA',
         disconnectedSources: [],
         extraNotes: [],
@@ -1324,20 +1351,19 @@
       var divId = String(user.divisiId || '').toUpperCase();
       var divTitle = _DIVISI_TITLES[divId] || 'Ketua Tim Kerja Terkait';
       var yth = 'Direktur Jenderal Pengawasan Sumber Daya Kelautan dan Perikanan';
-      var dari = 'Direktur Pengendalian Operasi Armada';
+      var ttdJabatan = 'Direktur Pengendalian Operasi Armada';
 
       if (role === 'KADIV') {
         yth = 'Direktur Pengendalian Operasi Armada';
-        dari = divTitle;
+        ttdJabatan = divTitle;
       } else if (role === 'STAF') {
         yth = divTitle;
-        dari = 'Pelaksana pada ' + divTitle.replace(/^Kepala\s+|^Ketua\s+Tim\s+Kerja\s+/i, '');
+        ttdJabatan = 'Pelaksana pada ' + divTitle.replace(/^Kepala\s+|^Ketua\s+Tim\s+Kerja\s+/i, '');
       }
       return {
         role: role,
         yth: yth,
-        dari: dari,
-        ttdJabatan: dari,
+        ttdJabatan: ttdJabatan,
         ttdNama: user.nama || ''
       };
     }
@@ -1411,7 +1437,6 @@
       if (_el('nd-f-nomor')) _el('nd-f-nomor').value = '';
       if (_el('nd-f-tgl')) _el('nd-f-tgl').value = tglIso;
       if (_el('nd-f-yth')) _el('nd-f-yth').value = prefs.yth || def.yth;
-      if (_el('nd-f-dari')) _el('nd-f-dari').value = prefs.dari || def.dari;
       if (_el('nd-f-sifat')) _el('nd-f-sifat').value = prefs.sifat || 'Biasa';
       if (_el('nd-f-lampiran')) {
         _el('nd-f-lampiran').value = spec.appendices && spec.appendices.length
@@ -1474,7 +1499,6 @@
         nomor: _el('nd-f-nomor') ? _el('nd-f-nomor').value : '',
         tanggal: _el('nd-f-tgl') ? _el('nd-f-tgl').value : _todayIso(),
         yth: _el('nd-f-yth') ? _el('nd-f-yth').value : '',
-        dari: _el('nd-f-dari') ? _el('nd-f-dari').value : '',
         sifat: _el('nd-f-sifat') ? _el('nd-f-sifat').value : 'Biasa',
         lampiran: _el('nd-f-lampiran') ? _el('nd-f-lampiran').value : '',
         hal: _el('nd-f-hal') ? _el('nd-f-hal').value : '',
@@ -1508,7 +1532,6 @@
       _savePrefs(def.role, {
         docType: cfg.docType,
         yth: cfg.yth,
-        dari: cfg.dari,
         sifat: cfg.sifat,
         ttdJabatan: cfg.ttdJabatan,
         ttdNama: cfg.ttdNama,

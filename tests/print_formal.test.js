@@ -62,25 +62,30 @@ test('2. Nomor naskah default memakai kode unit DJPSDKP.3 & bulan Romawi akurat 
   assert.ok(html.includes('14 Juni 2026'));
 });
 
-test('3. Struktur NOTA DINAS vs LAPORAN (Permen KP 13/2025) & pemisahan lokasi tanggal TTD', () => {
+test('3. Struktur NOTA DINAS vs LAPORAN (Permen KP 13/2025) tanpa Dari, bahasa formal alami, & lokasi tanggal TTD', () => {
   const ndHtml = NDPrint.buildHtml({
-    periodeLabel: 'November 2026',
+    periodeLabel: '2026-W24',
     sumberLabel: 'SIKAP',
-    summaryRows: [{ indikator: 'Pagu', capaian: 'Rp 24.000.000.000', keterangan: 'TA 2026' }]
+    summaryRows: [{ indikator: 'Pagu', capaian: 'Rp 24.000.000.000', keterangan: 'TA 2026' }],
+    findings: [{ tone: 'warn', text: 'serapan anggaran masih di bawah target triwulanan' }]
   }, {
     docType: 'nota_dinas',
     tanggal: '2026-11-30',
     yth: 'Direktur Jenderal Pengawasan Sumber Daya Kelautan dan Perikanan',
-    dari: 'Direktur Pengendalian Operasi Armada',
     sifat: 'Segera',
-    hal: 'Laporan Realisasi Anggaran Periode November 2026',
+    hal: 'Laporan Realisasi Anggaran Periode 2026-W24',
     ttdJabatan: 'Direktur Pengendalian Operasi Armada',
     ttdNama: 'Haryo Prakoso'
   });
 
   assert.ok(ndHtml.includes('>NOTA DINAS<'));
   assert.ok(ndHtml.includes('>Yth.<'));
-  assert.ok(ndHtml.includes('>Dari<'));
+  assert.ok(!ndHtml.includes('>Dari<'), 'Baris Dari harus dihilangkan dari Nota Dinas');
+  assert.ok(!ndHtml.includes('Memerlukan Perhatian Pimpinan'), 'Judul bernada AI harus diganti');
+  assert.ok(!/\[(Prioritas Tinggi|Perhatian|Terkendali|Informasi)\]/.test(ndHtml), 'Tag kurung siku bernada AI tidak boleh muncul');
+  assert.ok(ndHtml.includes('Catatan Pelaksanaan'));
+  assert.ok(ndHtml.includes('Minggu 2 Juni 2026'));
+  assert.ok(!ndHtml.includes('2026-W24'), 'Kode minggu mentah 2026-W24 tidak boleh muncul di naskah');
   assert.ok(ndHtml.includes('>Sifat<'));
   assert.ok(ndHtml.includes('>Lampiran<'));
   assert.ok(ndHtml.includes('>Hal<'));
@@ -88,6 +93,14 @@ test('3. Struktur NOTA DINAS vs LAPORAN (Permen KP 13/2025) & pemisahan lokasi t
   assert.ok(ndHtml.includes('30 November 2026'));
   // Pada NOTA DINAS tanggal hanya di kepala, tidak diduplikasi "Jakarta, ..." di kaki TTD
   assert.ok(!ndHtml.includes('Jakarta, 30 November 2026'));
+
+  // Jika findings kosong, Nota Dinas tidak menampilkan bagian kosong pengisi
+  const ndNoFindings = NDPrint.buildHtml({
+    periodeLabel: 'November 2026',
+    summaryRows: [{ indikator: 'Pagu', capaian: 'Rp 24.000.000.000', keterangan: 'TA 2026' }],
+    findings: []
+  }, { docType: 'nota_dinas', tanggal: '2026-11-30' });
+  assert.ok(!ndNoFindings.includes('Catatan Pelaksanaan'));
 
   const lapHtml = NDPrint.buildHtml({
     defaultJudulLaporan: 'REALISASI ANGGARAN DIREKTORAT PENGENDALIAN OPERASI ARMADA',
@@ -104,7 +117,8 @@ test('3. Struktur NOTA DINAS vs LAPORAN (Permen KP 13/2025) & pemisahan lokasi t
   assert.ok(lapHtml.includes('>LAPORAN<'));
   assert.ok(lapHtml.includes('A. PENDAHULUAN'));
   assert.ok(lapHtml.includes('B. MATERI LAPORAN'));
-  assert.ok(lapHtml.includes('C. SIMPULAN DAN HAL YANG MEMERLUKAN PERHATIAN'));
+  assert.ok(lapHtml.includes('C. SIMPULAN'));
+  assert.ok(!lapHtml.includes('HAL YANG MEMERLUKAN PERHATIAN'));
   assert.ok(lapHtml.includes('D. PENUTUP'));
   assert.ok(lapHtml.includes('Jakarta, 30 November 2026'));
 });

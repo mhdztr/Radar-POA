@@ -1508,7 +1508,8 @@ async function inspectPage(page, name) {
         const adv = document.getElementById('nd-adv-box');
         return {
           hasHal: Boolean((document.getElementById('nd-f-hal') || {}).value),
-          hasDari: Boolean((document.getElementById('nd-f-dari') || {}).value),
+          hasYth: Boolean((document.getElementById('nd-f-yth') || {}).value),
+          noDariField: !document.getElementById('nd-f-dari'),
           tglLocked: Boolean(tgl && /return false/i.test(tgl.getAttribute('onkeydown') || '') && /return false/i.test(tgl.getAttribute('onpaste') || '')),
           advClosedByDefault: Boolean(adv && !adv.open)
         };
@@ -1535,6 +1536,8 @@ async function inspectPage(page, name) {
           hasKop: txt.includes('KEMENTERIAN KELAUTAN DAN PERIKANAN') && txt.includes('DIREKTORAT PENGENDALIAN OPERASI ARMADA'),
           hasCode: txt.includes('DJPSDKP.3'),
           hasNotaDinas: txt.includes('NOTA DINAS'),
+          hasDariRow: />\s*Dari\s*</.test(root ? root.innerHTML : ''),
+          hasAiPhrasing: /Memerlukan Perhatian Pimpinan|\[(Prioritas Tinggi|Perhatian|Terkendali|Informasi)\]|\b2026-W\d+\b/.test(txt),
           hasAppendixLand: !!root.querySelector('.nd-appendix.is-land'),
           hasJumlah: txt.includes('JUMLAH'),
           hasBadTokens: /NaN|undefined|\[object Object\]/.test(cleaned),
@@ -1588,7 +1591,7 @@ async function inspectPage(page, name) {
     const ndOverviewRes = await runPrintCheck(
       () => page.click('.filter-periode .nd-print-btn'),
       '13a-print-ikhtisar.png',
-      async (t) => t.includes('Ringkasan Kinerja Sumber Data Unit Kerja') && t.includes('rekapitulasi armada bawaan')
+      async (t) => t.includes('Ringkasan Kinerja Sumber Data Unit Kerja') && t.includes('rekapitulasi armada')
     );
 
     // 13c: Profil Kapal
@@ -1727,11 +1730,11 @@ async function inspectPage(page, name) {
       ['ndProfil', fase9PrintState.ndProfilRes],
       ['ndModal', fase9PrintState.ndModalRes]
     ].forEach(([lbl, res]) => {
-      if (!res || !res.modalState.hasHal || !res.modalState.hasDari || !res.modalState.tglLocked || !res.modalState.advClosedByDefault) {
+      if (!res || !res.modalState.hasHal || !res.modalState.hasYth || !res.modalState.noDariField || !res.modalState.tglLocked || !res.modalState.advClosedByDefault) {
         failures.push(lbl + ':modal=' + JSON.stringify(res && res.modalState));
       }
       const d = res && res.docAudit;
-      if (!d || !d.hasKop || !d.hasCode || !d.hasNotaDinas || d.hasBadTokens || d.hasSortArrow || d.rawTokens.length || d.brokenImgs !== 0) {
+      if (!d || !d.hasKop || !d.hasCode || !d.hasNotaDinas || d.hasDariRow || d.hasAiPhrasing || d.hasBadTokens || d.hasSortArrow || d.rawTokens.length || d.brokenImgs !== 0) {
         failures.push(lbl + ':doc=' + JSON.stringify(d));
       }
       if (!res.extraOk || !res.printVis.topbarHidden || !res.printVis.ndVisible || !res.pdfOk || !res.cleared) {
