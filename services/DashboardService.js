@@ -95,10 +95,10 @@ function dashboard_getOverview(token, filter) {
         drill: 'kegiatan',
         value: p.kegiatanYtd,
         unit: '',
-        sub: p.kegiatanPeriode + ' bulan ini \u00B7 ' + _dashConnectedCount(agg.satellites) + ' satelit aktif',
+        sub: p.kegiatanPeriode + ' bulan ini \u00B7 ' + _dashConnectedCount(agg.satellites) + ' unit aktif',
         foot: {
           left:  { lbl: 'Bulan ini', val: String(p.kegiatanPeriode) },
-          right: { lbl: 'Satelit',   val: _dashConnectedCount(agg.satellites) + ' aktif' }
+          right: { lbl: 'Unit terhubung', val: _dashConnectedCount(agg.satellites) + ' aktif' }
         },
         pct: Math.round(nMelapor / 7 * 100)
       }
@@ -120,8 +120,8 @@ function dashboard_getOverview(token, filter) {
         order: 0,
         span: 6,
         metrics: [
-          { lbl: 'Realisasi SP2D (YTD)',   val: ang.sp2dPct,   unit: '%',   prog: true },
-          { lbl: 'Realisasi Akrual (YTD)', val: ang.akrualPct, unit: '%',   prog: true },
+          { lbl: 'Realisasi SP2D (s.d. bulan ini)',   val: ang.sp2dPct,   unit: '%',   prog: true },
+          { lbl: 'Realisasi Akrual (s.d. bulan ini)', val: ang.akrualPct, unit: '%',   prog: true },
           { lbl: 'Sisa Pagu SP2D',         val: ang.sisaSP2D,  unit: 'Rp',  prog: false,
             badge: s.connected ? (Math.max(0, 100 - ang.sp2dPct) + '% Sisa') : 'Belum Terhubung',
             tone: s.connected ? 'info' : 'warn' }
@@ -136,7 +136,7 @@ function dashboard_getOverview(token, filter) {
         viz: {
           type: 'cols',
           fmt: 'rp',
-          caption: 'Realisasi per bulan (YTD)',
+          caption: 'Realisasi per bulan (Tahun berjalan)',
           series: [{ name: 'SP2D', tone: 'deep' }, { name: 'Akrual', tone: 'light' }],
           groups: months.map(function (m, i) {
             return { label: m, vals: [ang.sp2dMonthly[i] || 0, ang.akrualMonthly[i] || 0] };
@@ -144,7 +144,7 @@ function dashboard_getOverview(token, filter) {
         }
       },
       {
-        title: 'Cakupan Laporan & Satelit',
+        title: 'Cakupan Laporan Unit',
         order: 1,
         span: 6,
         metrics: [
@@ -198,26 +198,26 @@ function dashboard_getOverview(token, filter) {
         order: 4,
         span: 6,
         metrics: [
-          { lbl: 'Kegiatan Terlaksana (YTD)', val: p.kegiatanYtd,     unit: 'kegiatan', prog: false },
+          { lbl: 'Kegiatan Terlaksana (Tahun berjalan)', val: p.kegiatanYtd,     unit: 'kegiatan', prog: false },
           { lbl: 'Kegiatan Periode Ini',      val: p.kegiatanPeriode, unit: 'kegiatan', prog: false },
           { lbl: 'Pencatatan Terakhir',       val: p.terakhirDicatat ? _dashFmtDate(p.terakhirDicatat) : '\u2014', unit: '', prog: false }
         ],
         stack: {
           caption: 'Intensitas Kegiatan Direktorat',
           segments: [
-            { label: 'YTD',         val: p.kegiatanYtd,     tone: 'deep' },
+            { label: 'Tahun berjalan', val: p.kegiatanYtd,     tone: 'deep' },
             { label: 'Periode Ini', val: p.kegiatanPeriode, tone: 'soft' }
           ]
         },
         viz: null
       },
       {
-        title: 'Satelit Dalam Integrasi (Sistik, Siaga, Operasi)',
+        title: 'Aplikasi Unit Dalam Integrasi (Sistik, Siaga, Operasi)',
         order: 5,
         span: 6,
         metrics: [
           { lbl: 'Sistik (Logistik)', val: agg.satellites.SISTIK.connected ? 'Terhubung' : 'Menunggu Integrasi', unit: '', prog: false },
-          { lbl: 'Siaga (Harwat)',    val: agg.satellites.SIAGA.connected ? 'Terhubung' : 'Menunggu Integrasi',  unit: '', prog: false },
+          { lbl: 'Siaga (Pemeliharaan)',    val: agg.satellites.SIAGA.connected ? 'Terhubung' : 'Menunggu Integrasi',  unit: '', prog: false },
           { lbl: 'Operasi & Pantau',  val: agg.satellites.OPERASI.connected ? 'Terhubung' : 'Menunggu Integrasi', unit: '', prog: false }
         ],
         stack: null,
@@ -226,7 +226,9 @@ function dashboard_getOverview(token, filter) {
     ];
 
     var aknLabels = AKN_KATEGORI_LIST.map(function (kat) {
-      return kat === 'P3K_PARUH_WAKTU' ? 'P3K Paruh' : kat.replace(/_/g, ' ');
+      if (kat === 'P3K') return 'PPPK';
+      if (kat === 'P3K_PARUH_WAKTU') return 'PPPK Paruh';
+      return kat.replace(/_/g, ' ');
     });
     var aknKes = AKN_KATEGORI_LIST.map(function (kat) {
       return Number(((n.akn.byKategori && n.akn.byKategori[kat]) || {}).keseluruhan) || 0;
@@ -245,7 +247,7 @@ function dashboard_getOverview(token, filter) {
         indikatorKunci: 'Anggaran SP2D',
         capaian: 'Rp ' + _dashCompact(ang.realisasiSP2D) + ' (' + _dashFmtDecId(ang.sp2dPct, 1) + '%)',
         pembanding: 'Akrual ' + _dashFmtDecId(ang.akrualPct, 1) + '% \u00B7 Pagu Rp ' + _dashCompact(ang.paguTotal),
-        statusTeks: s.connected ? 'Tersinkron' : 'Terputus',
+        statusTeks: s.connected ? 'Data Terbaru' : 'Terputus',
         statusTone: s.connected ? 'ok' : 'warn'
       },
       {
@@ -269,7 +271,7 @@ function dashboard_getOverview(token, filter) {
         indikatorKunci: 'AKN & Sijil',
         capaian: _dashIntId(n.akn.poa) + ' / ' + _dashIntId(n.akn.keseluruhan) + ' awak',
         pembanding: n.sijil.laikAwak + '/' + (n.sijil.totalKapalEvaluasi || totalArmada) + ' laik sijil \u00B7 ' + n.kompetensi.kedaluwarsa + ' habis',
-        statusTeks: !n.connected ? 'Terputus' : (s.kepegawaian.disparitasNakhoda > 0 ? (s.kepegawaian.disparitasNakhoda + ' Disparitas') : 'Sinkron'),
+        statusTeks: !n.connected ? 'Terputus' : (s.kepegawaian.disparitasNakhoda > 0 ? (s.kepegawaian.disparitasNakhoda + ' Disparitas') : 'Sesuai'),
         statusTone: !n.connected ? 'warn' : (s.kepegawaian.disparitasNakhoda > 0 ? 'warn' : 'ok')
       },
       {
@@ -278,7 +280,7 @@ function dashboard_getOverview(token, filter) {
         satTone: 'pusat',
         drill: 'kegiatan',
         connected: true,
-        indikatorKunci: 'Kegiatan YTD',
+        indikatorKunci: 'Kegiatan Tahun Berjalan',
         capaian: _dashIntId(p.kegiatanYtd) + ' kegiatan',
         pembanding: _dashIntId(p.kegiatanPeriode) + ' periode ini' + (p.terakhirDicatat ? (' \u00B7 ' + _dashFmtDateId(p.terakhirDicatat)) : ''),
         statusTeks: 'Aktif',
@@ -293,7 +295,7 @@ function dashboard_getOverview(token, filter) {
         indikatorKunci: 'BBM & Perbekalan',
         capaian: (agg.satellites.SISTIK && agg.satellites.SISTIK.connected) ? 'Terhubung' : '\u2014',
         pembanding: (agg.satellites.SISTIK && agg.satellites.SISTIK.connected) ? 'Aktif' : 'Belum terhubung',
-        statusTeks: (agg.satellites.SISTIK && agg.satellites.SISTIK.connected) ? 'Tersinkron' : 'Terjadwal',
+        statusTeks: (agg.satellites.SISTIK && agg.satellites.SISTIK.connected) ? 'Data Terbaru' : 'Menunggu Integrasi',
         statusTone: (agg.satellites.SISTIK && agg.satellites.SISTIK.connected) ? 'ok' : 'neut'
       },
       {
@@ -302,10 +304,10 @@ function dashboard_getOverview(token, filter) {
         satTone: 'neut',
         drill: 'armada',
         connected: !!(agg.satellites.SIAGA && agg.satellites.SIAGA.connected),
-        indikatorKunci: 'Docking & Harwat',
+        indikatorKunci: 'Pemeliharaan & Galangan',
         capaian: galanganCount + ' galangan',
         pembanding: siapCount + '/' + totalArmada + ' siap',
-        statusTeks: (agg.satellites.SIAGA && agg.satellites.SIAGA.connected) ? 'Tersinkron' : 'Terjadwal',
+        statusTeks: (agg.satellites.SIAGA && agg.satellites.SIAGA.connected) ? 'Data Terbaru' : 'Menunggu Integrasi',
         statusTone: (agg.satellites.SIAGA && agg.satellites.SIAGA.connected) ? 'ok' : 'neut'
       },
       {
@@ -317,7 +319,7 @@ function dashboard_getOverview(token, filter) {
         indikatorKunci: 'Hari Layar & WPP',
         capaian: opCount + ' operasi \u00B7 ' + pangkalanCount + ' pangkalan',
         pembanding: 'WPP 571\u2013718',
-        statusTeks: (agg.satellites.OPERASI && agg.satellites.OPERASI.connected) ? 'Tersinkron' : 'Terjadwal',
+        statusTeks: (agg.satellites.OPERASI && agg.satellites.OPERASI.connected) ? 'Data Terbaru' : 'Menunggu Integrasi',
         statusTone: (agg.satellites.OPERASI && agg.satellites.OPERASI.connected) ? 'ok' : 'neut'
       }
     ];

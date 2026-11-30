@@ -12,10 +12,10 @@
     </div>
   </div>
 
-  <!-- ── RIWAYAT TRANSAKSI TERFEDERASI ────────────── -->
+  <!-- ── RIWAYAT LAPORAN MASUK ────────────── -->
   <div class="content-section">
     <div class="sec-hd-bar">
-      <div class="content-section-hd sec-hd-flush">Riwayat Transaksi Terfederasi</div>
+      <div class="content-section-hd sec-hd-flush">Riwayat Laporan Masuk</div>
       <div class="ctl-row ctl-md">
         <button type="button" class="btn-outline nd-print-btn" data-no-ico onclick="NDPrint.open('riwayat')">Cetak Nota Dinas</button>
       </div>
@@ -23,8 +23,8 @@
     <div class="n-tabs" id="riw-status-tabs">
       <button type="button" class="n-tab" data-status="ALL" onclick="_riwSetTab('ALL')">Semua</button>
       <button type="button" class="n-tab" data-status="ACTIVE" onclick="_riwSetTab('ACTIVE')">Aktif</button>
-      <button type="button" class="n-tab" data-status="SUPERSEDED" onclick="_riwSetTab('SUPERSEDED')">Ditimpa</button>
-      <button type="button" class="n-tab" data-status="VOID" onclick="_riwSetTab('VOID')">Dianulir</button>
+      <button type="button" class="n-tab" data-status="SUPERSEDED" onclick="_riwSetTab('SUPERSEDED')">Direvisi</button>
+      <button type="button" class="n-tab" data-status="VOID" onclick="_riwSetTab('VOID')">Dibatalkan</button>
     </div>
     <div id="riw-history-msg" class="n-msg"></div>
     <div class="sec-table-card" id="riw-history-wrap">

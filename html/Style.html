@@ -5951,8 +5951,9 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: var(--ink-muted);
+    color: var(--action-primary);
     font-size: 16px;
+    font-weight: 600;
     line-height: 1;
     margin-left: auto;
     transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
@@ -6530,6 +6531,185 @@
     align-items: center;
     gap: 8px;
     flex-shrink: 0;
+  }
+
+  /* ==========================================================================
+     FASE 10 — UX NON-TEKNIS, DRAWER KARTU, PEMILIH BERKAS, & LIPATAN CETAK
+     ========================================================================== */
+  .auth-help {
+    margin-top: 10px;
+    font-size: var(--fs-sm);
+    color: var(--ink-muted);
+    text-align: center;
+    line-height: 1.45;
+  }
+
+  .sb-menu-badges {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .sb-unit-note {
+    font-size: var(--fs-sm);
+    color: var(--ink-muted);
+  }
+
+  .ov-role-note {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-card);
+    border-radius: var(--radius-md);
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    font-size: var(--fs-sm);
+    color: var(--ink-secondary);
+    line-height: 1.45;
+  }
+
+  .ov-exec-hint {
+    font-size: var(--fs-sm);
+    color: var(--ink-muted);
+    margin-top: 2px;
+  }
+
+  .n-modal-close-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .n-modal-close-bar h2 {
+    margin-bottom: 0;
+  }
+
+  .dr-app-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .dr-app-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-card);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .dr-app-head strong {
+    display: block;
+    color: var(--ink-primary);
+    font-size: var(--fs-md);
+  }
+
+  .dr-app-meta {
+    font-size: var(--fs-sm);
+    color: var(--ink-secondary);
+    line-height: 1.4;
+  }
+
+  .dr-app-acts {
+    margin-top: 4px;
+  }
+
+  .attach-file-picker {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .attach-file-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    border: 0;
+  }
+
+  .btn-sm-pick {
+    height: var(--ctl-h-md);
+    padding: 0 var(--ctl-px-md);
+    font-size: var(--ctl-fs-md);
+    border-radius: var(--ctl-r-md);
+  }
+
+  .attach-file-status {
+    font-size: var(--fs-sm);
+    color: var(--ink-muted);
+  }
+
+  .md-opsi-chip {
+    gap: 8px;
+  }
+
+  .md-chip-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: var(--r-pill);
+    background-color: var(--ink-faint);
+    flex-shrink: 0;
+  }
+
+  .md-chip-dot.is-on {
+    background-color: var(--sem-ok);
+  }
+
+  .md-chip-act {
+    font-size: var(--fs-sm);
+    color: var(--action-primary);
+    padding: 2px 6px;
+    border-radius: var(--r-sm);
+    font-weight: 500;
+  }
+
+  .md-chip-act.is-off {
+    color: var(--ink-secondary);
+  }
+
+  .sonner-toast-close {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--r-sm);
+    color: var(--ink-muted);
+    font-size: 16px;
+    line-height: 1;
+    margin-left: 4px;
+  }
+
+  .nd-adv-box {
+    margin-top: 6px;
+    border: 1px solid var(--border-rule);
+    border-radius: var(--radius-md);
+    background-color: var(--n-surface-2);
+  }
+
+  .nd-adv-toggle {
+    padding: 10px 12px;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--action-primary);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .nd-adv-body {
+    padding: 10px 12px 12px;
+    border-top: 1px solid var(--border-rule);
+    background-color: var(--bg-surface);
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
   }
 
   .nd-modal {

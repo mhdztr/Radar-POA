@@ -287,8 +287,8 @@ var RC_LABEL = {
   },
   KATEGORI_PEG: {
     PNS:             'PNS',
-    P3K:             'P3K',
-    P3K_PARUH_WAKTU: 'P3K Paruh Waktu',
+    P3K:             'PPPK',
+    P3K_PARUH_WAKTU: 'PPPK Paruh Waktu',
     PJLP:            'PJLP',
     MAGANG:          'Magang'
   },

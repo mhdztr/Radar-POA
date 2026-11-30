@@ -227,7 +227,7 @@ Setiap dari **34 Kapal Pengawas Besar** di peta diwakili oleh **ikon SVG siluet 
   - **Integritas Data Cetak:** Nol karangan nomor urut/NIP/PII, nol HTML mentah, nol ikon sortir, nol `NaN`/`undefined`, penyertaan catatan sumber jujur bila satelit terputus, opsi penanda TTE SRIKANDI `${ttd_pengirim}`, opsi hapus gelar sesuai Permen KP, serta baris `JUMLAH` hanya untuk kolom arus/nilai non-kumulatif.
   - **7 Titik Cetak Terpadu:** `Ikhtisar`, `Rincian Data` (7 domain), `Kapal Terbaik`, `Profil Kapal`, `Kegiatan Direktorat`, `Riwayat Laporan`, dan Modal Detail `#modal-hd` (seluruh tombol pemicu berseragam tinggi `32px`).
 
-### 8.5 Standar Bahasa Non-Teknis, Tab `Rincian`, & Penyederhanaan Alur (Fase 10 — Direncanakan)
+### 8.5 Standar Bahasa Non-Teknis, Tab `Rincian`, & Penyederhanaan Alur (Fase 10 — Selesai)
 Untuk memastikan pegawai ASN dan pimpinan Dit. POA tanpa latar belakang TI dapat langsung mengoperasikan Radar POA tanpa pelatihan teknis:
 - **Kamus Pengganti Jargon UI:**
   | Teks Lama (Teknis) | Standar Teks Baru (Bahasa Kerja Dit. POA) |

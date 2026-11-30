@@ -167,21 +167,22 @@
     var isStale = ageDays > 7;
 
     if (popData) {
-      popData.textContent = 'Data per: ' + dateStr + (meta.sheet ? ' (' + meta.sheet + ')' : '');
+      var sheetLabel = meta.sheet ? String(meta.sheet).replace(/Federasi Satelit/ig, 'Data Terpadu') : '';
+      popData.textContent = 'Data per: ' + dateStr + (sheetLabel ? ' (' + sheetLabel + ')' : '');
     }
 
     if (isStale) {
       syncEl.classList.add('is-stale');
       if (txt) txt.textContent = 'Data Usang';
       if (popStatus) popStatus.textContent = 'Data Perlu Pembaruan';
-      syncEl.title = 'Data terakhir diperbarui ' + Math.floor(ageDays) + ' hari lalu — buka untuk menyinkronkan';
+      syncEl.title = 'Data terakhir diperbarui ' + Math.floor(ageDays) + ' hari lalu — buka untuk memperbarui';
     } else {
       syncEl.classList.remove('is-stale');
       if (txt && !syncEl.classList.contains('is-syncing') && !syncEl.classList.contains('is-deferred')) {
-        txt.textContent = 'Tersinkron';
+        txt.textContent = 'Data Terbaru';
       }
-      if (popStatus) popStatus.textContent = 'Sistem Tersinkron';
-      syncEl.title = 'Sistem Tersinkron \u00B7 Data per: ' + dateStr;
+      if (popStatus) popStatus.textContent = 'Data Sudah Terbaru';
+      syncEl.title = 'Data Sudah Terbaru \u00B7 Data per: ' + dateStr;
     }
   }
 
@@ -195,14 +196,14 @@
 
     if (state === 'syncing') {
       el.classList.add('is-syncing');
-      if (txt) txt.textContent = 'Menyinkronkan\u2026';
-      if (popStatus) popStatus.textContent = 'Memeriksa data ke server\u2026';
-      el.title = 'Sedang memeriksa versi data ke server';
+      if (txt) txt.textContent = 'Memperbarui\u2026';
+      if (popStatus) popStatus.textContent = 'Mengambil data terbaru\u2026';
+      el.title = 'Sedang memperbarui data dari unit kerja';
     } else if (state === 'deferred') {
       el.classList.add('is-deferred');
       if (txt) txt.textContent = 'Ada Pembaruan';
-      if (popStatus) popStatus.textContent = 'Data Baru Tersedia di Server';
-      el.title = 'Data baru tersedia di server (ditunda selama formulir aktif)';
+      if (popStatus) popStatus.textContent = 'Data Baru Tersedia';
+      el.title = 'Pembaruan data tersedia (ditunda selama formulir terbuka)';
     } else {
       _updateTelemetryTimestampUI();
     }
@@ -298,17 +299,17 @@
           if (payload.satellites) _updateSyncSatellitesUI(payload.satellites);
           APP_SYNC.lastTxMetadata = {
             timestamp: (payload.meta && payload.meta.syncedAt) || new Date().toISOString(),
-            sheet: 'Federasi Satelit'
+            sheet: 'Sumber Data Unit'
           };
           _updateTelemetryTimestampUI();
           APP_OV.key = null;
           _executeCurrentViewReloader();
           _syncUpdateIndicator('synced');
           _closeSyncPopover();
-          if (typeof toast !== 'undefined') toast.success('Data satelit berhasil disinkronkan');
+          if (typeof toast !== 'undefined') toast.success('Data unit berhasil diperbarui');
         } else {
           _syncUpdateIndicator(APP_SYNC.deferredReload ? 'deferred' : 'synced');
-          if (typeof toast !== 'undefined') toast.error((res && res.error) || 'Gagal menyinkronkan data');
+          if (typeof toast !== 'undefined') toast.error((res && res.error) || 'Gagal memperbarui data');
         }
       })
       .withFailureHandler(function (err) {
@@ -316,7 +317,7 @@
         if (syncBtn) syncBtn.disabled = false;
         _failOrLogout(err);
         _syncUpdateIndicator(APP_SYNC.deferredReload ? 'deferred' : 'synced');
-        if (typeof toast !== 'undefined') toast.error((err && err.message) || 'Koneksi sinkronisasi gagal');
+        if (typeof toast !== 'undefined') toast.error((err && err.message) || 'Koneksi pembaruan data gagal');
       })
       .radar_triggerSyncNow(APP.token, APP.filter);
   }
@@ -385,6 +386,7 @@
       group: 'main',
       items: [
         { id: 'overview', label: 'Ikhtisar', shortLabel: 'Ikhtisar', icon: 'layout', divisiId: null, minRoles: null },
+        { id: 'rincian', label: 'Rincian Data', shortLabel: 'Rincian', icon: 'layers', divisiId: null, minRoles: ['SUPERADMIN', 'DIREKTUR', 'KADIV'] },
         { id: 'kegiatan', label: 'Kegiatan Direktorat', shortLabel: 'Kegiatan', icon: 'calendar', divisiId: null, minRoles: ['SUPERADMIN', 'DIREKTUR', 'KADIV'] },
         { id: 'kapal-terbaik', label: 'Kapal Terbaik', shortLabel: 'Kapal', icon: 'award', divisiId: null, minRoles: null },
         { id: 'riwayat', label: 'Riwayat Laporan', shortLabel: 'Riwayat', icon: 'history', divisiId: null, minRoles: null }
@@ -395,8 +397,8 @@
       group: 'system',
       items: [
         { id: 'notifikasi', label: 'Notifikasi', shortLabel: 'Notifikasi', icon: 'bell', divisiId: null, minRoles: null },
-        { id: 'master-data', label: 'Master Data', shortLabel: 'Master', icon: 'database', divisiId: null, minRoles: ['SUPERADMIN', 'DIREKTUR'] },
-        { id: 'kelola-akun', label: 'Admin Panel', shortLabel: 'Admin', icon: 'shield', divisiId: null, minRoles: ['SUPERADMIN', 'DIREKTUR'] }
+        { id: 'master-data', label: 'Data Acuan', shortLabel: 'Data Acuan', icon: 'database', divisiId: null, minRoles: ['SUPERADMIN', 'DIREKTUR'] },
+        { id: 'kelola-akun', label: 'Pengaturan & Akses', shortLabel: 'Pengaturan', icon: 'shield', divisiId: null, minRoles: ['SUPERADMIN', 'DIREKTUR'] }
       ]
     }
   ];
@@ -404,6 +406,7 @@
   function _dockIconSvg(name) {
     var c = 'width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
     if (name === 'layout') return '<svg ' + c + '><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
+    if (name === 'layers') return '<svg ' + c + '><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>';
     if (name === 'calendar') return '<svg ' + c + '><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
     if (name === 'award') return '<svg ' + c + '><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>';
     if (name === 'history') return '<svg ' + c + '><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>';
@@ -1191,14 +1194,10 @@
     if (menuEmail) menuEmail.textContent = user.email || '\u2014';
     var menuRole = document.getElementById('sb-menu-role');
     if (menuRole) menuRole.textContent = ROLE_LABEL[user.role] || user.role || 'Pengguna';
-
-    var adminItem = document.getElementById('sb-menu-admin-item');
-    if (adminItem) {
-      if (user.role === 'SUPERADMIN' || user.role === 'DIREKTUR') {
-        adminItem.classList.remove('n-hidden');
-      } else {
-        adminItem.classList.add('n-hidden');
-      }
+    var menuUnit = document.getElementById('sb-menu-unit');
+    if (menuUnit) {
+      var divLbl = (typeof _DIVISI_LABEL !== 'undefined' && user.divisiId && _DIVISI_LABEL[user.divisiId]) ? _DIVISI_LABEL[user.divisiId] : 'Direktorat POA';
+      menuUnit.textContent = divLbl;
     }
 
     var mainItems = [];
@@ -1211,9 +1210,10 @@
 
     var sysNavItems = sysItems.filter(function (it) { return it.id !== 'notifikasi'; });
     var _deskLabel = function (it) {
+      if (it.id === 'rincian') return 'Rincian';
       if (it.id === 'kegiatan') return 'Kegiatan';
       if (it.id === 'riwayat') return 'Riwayat';
-      if (it.id === 'kelola-akun') return 'Admin';
+      if (it.id === 'kelola-akun') return 'Pengaturan';
       return it.label;
     };
 
@@ -1237,9 +1237,12 @@
       navListEl.innerHTML = navHtml;
     }
 
+    var dockMainItems = mainItems.slice(0, 4);
+    var dockExtraItems = mainItems.slice(4).concat(sysNavItems);
+
     var dockEl = document.getElementById('app-dock');
     if (dockEl) {
-      var html = mainItems.map(function (it) {
+      var html = dockMainItems.map(function (it) {
         return '<button type="button" class="dock-item" id="mnav-' + it.id + '" data-nav="' + it.id + '" data-no-ico onclick="_routeTo(\'' + it.id + '\')" title="' + _esc(it.label) + '" aria-label="' + _esc(it.label) + '">' +
           _dockIconSvg(it.icon) +
           '<span class="dock-label">' + _esc(it.shortLabel || it.label) + '</span>' +
@@ -1255,13 +1258,13 @@
 
     var sheetList = document.getElementById('dock-more-list');
     if (sheetList) {
-      var sHtml = sysNavItems.map(function (it) {
+      var sHtml = dockExtraItems.map(function (it) {
         return '<button type="button" class="dock-more-item" id="sheet-nav-' + it.id + '" data-nav="' + it.id + '" data-no-ico onclick="_closeDockMore(); _routeTo(\'' + it.id + '\')">' +
           _dockIconSvg(it.icon) +
           '<span class="dock-more-text">' + _esc(it.label) + '</span>' +
           '</button>';
       }).join('');
-      if (sysNavItems.length > 0) {
+      if (dockExtraItems.length > 0) {
         sHtml += '<div class="dock-more-divider"></div>';
       }
       sHtml += '<button type="button" class="dock-more-item danger" data-no-ico onclick="_closeDockMore(); handleLogout()">' +
@@ -1470,6 +1473,7 @@
     _closeDockMore();
     _closeUserMenu();
     _closeSyncPopover();
+    if (prevView && prevView !== viewId && typeof toast !== 'undefined') toast.dismiss();
     _updateMobileRouteLabel(viewId);
     _updateActiveNav(viewId);
     if (prevView && prevView !== viewId) window.scrollTo(0, 0);
@@ -1689,6 +1693,11 @@
         '<button type="button" class="btn-primary dr-banner-btn" data-no-ico onclick="openApprovalDrawer()">Tinjau</button>' +
         '</div>' +
         '</div>';
+    } else {
+      html +=
+        '<div class="ov-role-note">' +
+        'Anda masuk sebagai Staf (tampilan baca ringkas). Menu Rincian 7 domain dan pencatatan kegiatan khusus untuk pimpinan.' +
+        '</div>';
     }
 
     // ── 2. Strip 4 KPI Broadsheet Tenang ──
@@ -1768,25 +1777,28 @@
       '</div>' +
       '</div>';
 
-    // ── 5. Tabel Monitoring Eksekutif Lintas Satelit (Full-Width) ──
+    // ── 5. Tabel Monitoring Eksekutif Lintas Unit (Full-Width) ──
     html +=
       '<div class="content-section">' +
       '<div class="n-card ov-exec-card">' +
       '<div class="ov-exec-hd">' +
-      '<div class="chart-cell-title">Ringkasan Satelit</div>' +
+      '<div>' +
+      '<div class="chart-cell-title">Ringkasan Sumber Data Unit</div>' +
+      (canDrill ? '<div class="ov-exec-hint">Klik baris unit kerja untuk membuka rincian lengkap</div>' : '') +
+      '</div>' +
       '<span class="badge badge-neutral" id="ov-exec-periode">&mdash;</span>' +
       '</div>' +
       '<div class="n-table-wrap">' +
       '<table class="n-table ov-exec-table">' +
       '<thead><tr>' +
       '<th>Unit Kerja</th>' +
-      '<th>Satelit</th>' +
+      '<th>Aplikasi Unit</th>' +
       '<th>Indikator</th>' +
       '<th>Capaian</th>' +
       '<th>Status</th>' +
       '<th class="ov-exec-chev-th" aria-label="Rincian"></th>' +
       '</tr></thead>' +
-      '<tbody id="ov-exec-body"><tr><td colspan="6" class="hist-empty">Memuat ringkasan satelit&hellip;</td></tr></tbody>' +
+      '<tbody id="ov-exec-body"><tr><td colspan="6" class="hist-empty">Memuat ringkasan sumber data unit&hellip;</td></tr></tbody>' +
       '</table>' +
       '</div>' +
       '</div>' +
@@ -1866,10 +1878,10 @@
     if (!satConnected) {
       if (APP.user && APP.user.role === 'SUPERADMIN') {
         act = '<div class="ctl-row ctl-md chart-empty-act">' +
-          '<button type="button" class="btn-outline" onclick="_openAdminSatelit()">Hubungkan di Admin &rarr;</button>' +
+          '<button type="button" class="btn-outline" onclick="_openAdminSatelit()">Hubungkan di Pengaturan &rarr;</button>' +
           '</div>';
       } else {
-        act = '<div class="chart-empty-desc">Hubungi Super Administrator untuk menautkan sumber satelit.</div>';
+        act = '<div class="chart-empty-desc">Hubungi Super Administrator untuk menautkan sumber data unit.</div>';
       }
     }
     return ico +
@@ -1886,7 +1898,7 @@
 
     if (d.satellites) _updateSyncSatellitesUI(d.satellites);
     if (d.meta && d.meta.syncedAt) {
-      APP_SYNC.lastTxMetadata = { timestamp: d.meta.syncedAt, sheet: 'Federasi Satelit' };
+      APP_SYNC.lastTxMetadata = { timestamp: d.meta.syncedAt, sheet: 'Sumber Data Unit' };
       _updateTelemetryTimestampUI();
     }
 
@@ -1928,15 +1940,15 @@
 
       var realEmptyHtml = !sikapConnected
         ? _ovEmptyCardHtml(
-            'Satelit SIKAP belum terhubung',
-            'Tautkan ID Spreadsheet SIKAP agar grafik realisasi SP2D dan Akrual tampil otomatis.',
-            false
-          )
+          'Sumber data SIKAP belum terhubung',
+          'Tempel tautan Google Sheets SIKAP agar grafik realisasi SP2D dan Akrual tampil otomatis.',
+          false
+        )
         : _ovEmptyCardHtml(
-            'Belum ada realisasi pada rentang ini',
-            'Satelit SIKAP aktif, namun belum ada catatan realisasi SP2D atau Akrual hingga bulan terpilih.',
-            true
-          );
+          'Belum ada realisasi pada rentang ini',
+          'Sumber data SIKAP aktif, namun belum ada catatan realisasi SP2D atau Akrual hingga bulan terpilih.',
+          true
+        );
 
       var canDrillOv = (typeof _rcCanAccess === 'function' && _rcCanAccess());
       _chartLine('ov-chart-real', labels, [
@@ -1967,15 +1979,15 @@
       if (!lbls.length || maxAll <= 0) {
         var aknEmptyHtml = !nakhodaConnected
           ? _ovEmptyCardHtml(
-              'Satelit Nakhoda belum terhubung',
-              'Tautkan ID Spreadsheet Nakhoda agar komposisi awak PNS, P3K, P3K Paruh Waktu, dan PJLP tampil.',
-              false
-            )
+            'Sumber data Nakhoda belum terhubung',
+            'Tempel tautan Google Sheets Nakhoda agar komposisi awak PNS, PPPK, PPPK Paruh Waktu, dan PJLP tampil.',
+            false
+          )
           : _ovEmptyCardHtml(
-              'Belum ada data komposisi AKN',
-              'Satelit Nakhoda aktif, namun snapshot personel AKN pada periode ini masih kosong.',
-              true
-            );
+            'Belum ada data komposisi AKN',
+            'Sumber data Nakhoda aktif, namun snapshot personel AKN pada periode ini masih kosong.',
+            true
+          );
         aknPanel.innerHTML = '<div class="chart-empty">' + aknEmptyHtml + '</div>';
       } else {
         var sijil = (d.nakhoda && d.nakhoda.sijil) || {};
@@ -1986,7 +1998,7 @@
           var poaV = Number(poaArr[i]) || 0;
           var wAll = Math.round((totV / maxAll) * 100);
           var wPoa = Math.round((poaV / maxAll) * 100);
-          var fltKat = lb === 'P3K Paruh' ? 'P3K Paruh Waktu' : lb;
+          var fltKat = (lb === 'PPPK Paruh' || lb === 'P3K Paruh') ? 'PPPK Paruh Waktu' : (lb === 'P3K' ? 'PPPK' : lb);
           var tagOpen = canDrillAkn
             ? '<button type="button" class="ov-akn-item is-drill" data-no-ico onclick="_openRincian(\'awak\', { section: \'direktori\', filters: { kategori: \'' + _esc(fltKat) + '\' } })" aria-label="Lihat rincian awak ' + _esc(fltKat) + '">'
             : '<div class="ov-akn-item">';
@@ -2013,14 +2025,14 @@
     }
 
     var execPeriode = document.getElementById('ov-exec-periode');
-    if (execPeriode) execPeriode.textContent = d.periode || '\u2014';
+    if (execPeriode) execPeriode.textContent = _fmtPeriodeHuman(d.periode);
 
     var execBody = document.getElementById('ov-exec-body');
     if (execBody) {
       var gridRows = d.executiveGrid || [];
       var canDrillExec = (typeof _rcCanAccess === 'function' && _rcCanAccess());
       if (!gridRows.length) {
-        execBody.innerHTML = '<tr><td colspan="6" class="hist-empty">Belum ada ringkasan satelit pada rentang terpilih</td></tr>';
+        execBody.innerHTML = '<tr><td colspan="6" class="hist-empty">Belum ada ringkasan sumber data unit pada rentang terpilih</td></tr>';
       } else {
         execBody.innerHTML = gridRows.map(function (r) {
           var badgeCls = r.statusTone === 'ok' ? 'badge-ok' : (r.statusTone === 'warn' ? 'badge-warn' : 'badge-neutral');
@@ -2033,11 +2045,12 @@
           var chevTd = canClick
             ? '<td class="ov-exec-chev"><span class="drill-chev" aria-hidden="true">&rsaquo;</span></td>'
             : '<td class="ov-exec-chev"></td>';
+          var capTxt = (!r.connected && r.statusTeks === 'Terputus') ? (r.capaian + ' (data terakhir)') : r.capaian;
           return '<tr class="' + trCls.trim() + '"' + trAttr + '>' +
             '<td class="ov-exec-unit">' + _esc(r.unit) + '</td>' +
             '<td><span class="ov-sat-cell"><i class="ov-sat-dot ' + dotCls + '"></i>' + _esc(r.satelit) + '</span></td>' +
             '<td>' + _esc(r.indikatorKunci) + '</td>' +
-            '<td><div class="ov-exec-val">' + _esc(r.capaian) + '</div><div class="ov-exec-sub">' + _esc(r.pembanding) + '</div></td>' +
+            '<td><div class="ov-exec-val">' + _esc(capTxt) + '</div><div class="ov-exec-sub">' + _esc(r.pembanding) + '</div></td>' +
             '<td><span class="badge ' + badgeCls + '">' + _esc(r.statusTeks) + '</span></td>' +
             chevTd +
             '</tr>';
@@ -2068,7 +2081,7 @@
       el.innerHTML =
         '<div class="module-stub">' +
         '<div class="module-stub-title">Belum ada kapal dipilih</div>' +
-        '<p>Pilih kapal dari Peta Armada atau halaman Kapal Terbaik untuk melihat profil terfederasi.</p>' +
+        '<p>Pilih kapal dari Peta Armada atau halaman Kapal Terbaik untuk melihat profil lengkap kapal.</p>' +
         '<div class="ctl-row ctl-md ctl-margin-top"><button type="button" class="btn-primary" onclick="_routeTo(\'overview\')">Kembali ke Ikhtisar</button></div>' +
         '</div>';
       return;
@@ -2160,7 +2173,7 @@
     var kpi = document.getElementById('pk-kpi');
     if (kpi) {
       var baseLoc = k.pangkalan || k.homebaseUpt || '\u2014';
-      var dockSub = s.dockingAktif ? (s.lokasiDocking || 'Galangan') : ('Periode ' + (s.statusKesiapanPeriode || '\u2014'));
+      var dockSub = s.dockingAktif ? (s.lokasiDocking || 'Galangan') : ('Periode ' + _fmtPeriodeHuman(s.statusKesiapanPeriode));
       kpi.innerHTML =
         '<div class="pk-spec-strip">' +
         '<div class="pk-spec-cell">' +
@@ -2545,6 +2558,30 @@
     return d.getDate() + ' ' + bln[d.getMonth()] + ' ' + d.getFullYear();
   }
 
+  function _fmtPeriodeHuman(v) {
+    var s = String(v || '').trim();
+    if (!s || s === '\u2014') return '\u2014';
+    var bln = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+    var mMonthWeek = s.match(/^(\d{4})-(\d{2})-W(\d{1,2})$/i);
+    if (mMonthWeek) {
+      var mo = parseInt(mMonthWeek[2], 10);
+      var wk = parseInt(mMonthWeek[3], 10);
+      if (mo >= 1 && mo <= 12) return 'Minggu ' + wk + ' ' + bln[mo - 1] + ' ' + mMonthWeek[1];
+    }
+    var mIsoWeek = s.match(/^(\d{4})-W(\d{1,2})$/i);
+    if (mIsoWeek) {
+      var y = parseInt(mIsoWeek[1], 10);
+      var w = parseInt(mIsoWeek[2], 10);
+      var jan4 = new Date(Date.UTC(y, 0, 4));
+      var dow = jan4.getUTCDay() || 7;
+      var thu = new Date(jan4.getTime() + ((w - 1) * 7 + 4 - dow) * 86400000);
+      var mIdx = thu.getUTCMonth();
+      var weekInMonth = Math.ceil(thu.getUTCDate() / 7);
+      return 'Minggu ' + weekInMonth + ' ' + bln[mIdx] + ' ' + thu.getUTCFullYear();
+    }
+    return s;
+  }
+
   var _ENUM_HUMAN_MAP = {
     OPERASIONAL: 'Operasional di Laut',
     SIAP_PANGKALAN: 'Siap di Pangkalan',
@@ -2553,14 +2590,15 @@
     RUSAK_RINGAN: 'Rusak Ringan',
     RUSAK_BERAT: 'Rusak Berat',
     PNS: 'PNS',
-    P3K: 'P3K',
+    P3K: 'PPPK',
     PPPK: 'PPPK',
     PJLP: 'PJLP',
-    P3K_PARUH_WAKTU: 'P3K Paruh Waktu',
+    P3K_PARUH_WAKTU: 'PPPK Paruh Waktu',
+    PPPK_PARUH_WAKTU: 'PPPK Paruh Waktu',
     NON_ASN: 'Non-ASN',
     ACTIVE: 'Aktif',
-    SUPERSEDED: 'Ditimpa',
-    VOID: 'Dianulir',
+    SUPERSEDED: 'Direvisi',
+    VOID: 'Dibatalkan',
     KAPAL_PUSAT: 'Kapal Pengawas Pusat',
     KAPAL_UPT: 'Kapal Pengawas UPT',
     APPROVED: 'Aktif',
@@ -4143,6 +4181,26 @@
         continue;
       }
 
+      if (act[w].grp === 'dr') {
+        var cards = list.map(function (it) {
+          var d = _fmtDateId(it.registeredAt);
+          var roleText = it.roleDilamar === 'KADIV' ? 'Kepala Divisi / Ketua Tim Kerja' : (ROLE_LABEL[it.roleDilamar] || 'Staf');
+          return '<div class="dr-app-card">' +
+            '<div class="dr-app-head">' +
+            '<strong>' + _esc(it.nama || '\u2014') + '</strong>' +
+            '<span class="td-sub">' + _esc(it.email || '\u2014') + '</span>' +
+            '</div>' +
+            '<div class="dr-app-meta">' + _esc(it.namaDivisi || '\u2014') + ' &middot; ' + _esc(roleText) + ' &middot; ' + _esc(d) + '</div>' +
+            '<div class="ctl-row ctl-sm dr-app-acts">' +
+            '<button type="button" class="btn-primary" onclick="doApprove(\'' + _esc(it.queueId) + '\')">Setujui</button>' +
+            '<button type="button" class="btn-row-danger" onclick="openRejectModal(\'' + _esc(it.queueId) + '\')">Tolak</button>' +
+            '</div>' +
+            '</div>';
+        }).join('');
+        wrap.innerHTML = '<div class="dr-app-list">' + cards + '</div>';
+        continue;
+      }
+
       var rows = list.map(function (it) {
         var d = _fmtDateId(it.registeredAt);
         var roleText = it.roleDilamar === 'KADIV' ? 'Kepala Divisi / Ketua Tim Kerja' : (ROLE_LABEL[it.roleDilamar] || 'Staf');
@@ -4499,8 +4557,8 @@
     var userId = _ADN.userFormId;
     if (!userId) return;
     var pass = document.getElementById('adn-f-password').value;
-    if (pass.length < 8) { _msg('adn-form-msg', 'error', 'Password minimal 8 karakter.'); return; }
-    if (!confirm('Setel ulang password akun ini? Password lama tidak berlaku lagi.')) return;
+    if (pass.length < 8) { _msg('adn-form-msg', 'error', 'Kata sandi minimal 8 karakter.'); return; }
+    if (!confirm('Setel ulang kata sandi akun ini? Kata sandi lama tidak berlaku lagi.')) return;
 
     var btn = document.getElementById('btn-adn-reset');
     _setLoading(btn, true);
@@ -4509,7 +4567,7 @@
         _setLoading(btn, false);
         if (!res.success) { _msg('adn-form-msg', 'error', res.error); return; }
         document.getElementById('adn-f-password').value = '';
-        _msg('adn-form-msg', 'success', 'Password berhasil disetel ulang. Sampaikan password baru ke pengguna secara aman.');
+        _msg('adn-form-msg', 'success', 'Kata sandi berhasil disetel ulang. Sampaikan kata sandi baru ke pengguna secara aman.');
       })
       .withFailureHandler(function (err) {
         _setLoading(btn, false);
@@ -4589,7 +4647,7 @@
   function _adnLoadSatellites(keepMsg) {
     var wrap = document.getElementById('adn-sat-wrap');
     if (!wrap) return;
-    wrap.innerHTML = _loadingInline('Memuat konfigurasi konektor satelit\u2026');
+    wrap.innerHTML = _loadingInline('Memuat konfigurasi sumber data unit\u2026');
     if (!keepMsg) _msg('adn-sat-msg', null);
     _asyncArm('adn-sat', wrap, '_adnLoadSatellites()');
 
@@ -4618,7 +4676,7 @@
     if (!wrap) return;
     var items = _asArray(data.items);
     if (!items.length) {
-      wrap.innerHTML = _renderEmptyState('Belum ada konfigurasi konektor', 'Daftar konektor spreadsheet satelit akan tampil di sini.');
+      wrap.innerHTML = _renderEmptyState('Belum ada konfigurasi sumber data unit', 'Daftar tautan Google Sheets per unit kerja akan tampil di sini.');
       return;
     }
 
@@ -4626,17 +4684,17 @@
       var badge = item.connected
         ? '<span class="badge badge-ok">Terhubung</span>'
         : (item.ssId ? '<span class="badge badge-warn">Perlu Verifikasi</span>' : '<span class="badge badge-neutral">Belum Terhubung</span>');
-      var desc = item.spreadsheetName || item.error || (item.category === 'MART' ? 'Otomatis dibuat saat sinkronisasi' : 'Siap dihubungkan');
+      var desc = item.spreadsheetName || item.error || (item.category === 'MART' ? 'Otomatis dibuat saat pembaruan Data Mart' : 'Siap dihubungkan');
       return '<tr>' +
         '<td><strong>' + _esc(item.label || '') + '</strong>' +
         '<span class="td-sub">' + _esc(desc) + '</span></td>' +
         '<td>' + badge + '</td>' +
-        '<td><input type="text" class="adn-sat-input" data-sat-key="' + _esc(item.key) + '" value="' + _esc(item.ssId || '') + '" placeholder="Tempel ID atau tautan Google Spreadsheet" aria-label="' + _esc(item.label || '') + '"></td>' +
+        '<td><input type="text" class="adn-sat-input" data-sat-key="' + _esc(item.key) + '" value="' + _esc(item.ssId || '') + '" placeholder="Tempel alamat (URL) atau ID Google Sheets" aria-label="' + _esc(item.label || '') + '"></td>' +
         '</tr>';
     }).join('');
 
     wrap.innerHTML = '<div class="n-table-wrap"><table class="n-table n-table-full"><thead><tr>' +
-      '<th>Sumber Data &amp; Berkas</th><th>Status</th><th>ID / Tautan Spreadsheet</th>' +
+      '<th>Sumber Data &amp; Berkas</th><th>Status</th><th>Alamat (URL) / ID Google Sheets</th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table></div>';
 
     _adnRenderLookerState(data.lookerTrigger || {});
@@ -4678,7 +4736,7 @@
         }
         _adnRenderSatellites(res.data || {});
         _msg('adn-sat-msg', 'success', (res.data && res.data.changed)
-          ? 'Konfigurasi konektor satelit disimpan.'
+          ? 'Konfigurasi sumber data unit disimpan.'
           : 'Tidak ada perubahan konfigurasi.');
       })
       .withFailureHandler(function (err) {
@@ -4961,7 +5019,7 @@
     if (list.length === 0) {
       wrap.innerHTML = _renderEmptyState(
         'Belum ada data kapal',
-        'Tambahkan kapal pengawas agar dapat dirujuk lintas modul satelit.',
+        'Tambahkan kapal pengawas agar dapat dirujuk lintas unit kerja.',
         '<button type="button" class="btn-primary" onclick="_mdOpenKapalModal()">Tambah Kapal</button>'
       );
       return;
@@ -5412,25 +5470,22 @@
       var items = _asArray(d.groups && d.groups[kode]);
 
       html += '<div class="n-card mb-md">' +
-        '<div class="content-section-hd sec-hd-flush">' + _esc(judul) + '</div>' +
-        '<div class="sec-sub mb-md">' +
-        'Nilai baku tersimpan aman di arsip dan ditampilkan pada pilihan formulir sesuai teks ramah pengguna.</div>' +
+        '<div class="content-section-hd sec-hd-flush mb-sm">' + _esc(judul) + '</div>' +
         '<div class="attach-list mb-md">';
 
       for (var i = 0; i < items.length; i++) {
         var it = items[i];
         var tampil = it.labelTampil || it.label;
-        html += '<div class="attach-chip">' +
-          '<b>' + (it.aktif ? '\u2713' : '\u2715') + '</b>' +
-          '<span>' + _esc(tampil) + '</span>' +
+        html += '<div class="attach-chip md-opsi-chip">' +
+          '<i class="md-chip-dot' + (it.aktif ? ' is-on' : '') + '" aria-hidden="true"></i>' +
+          '<span class="md-chip-txt">' + _esc(tampil) + '</span>' +
           (canWrite
-            ? '<button type="button" title="Ubah teks tampilan" aria-label="Ubah teks tampilan" ' +
+            ? '<button type="button" class="md-chip-act" ' +
             'onclick="_mdOpsiEditLabel(\'' + kode + '\',\'' + _escJs(it.label) + '\',\'' + _escJs(tampil) + '\')">' +
-            _ico('pencil', 14) + '</button>' +
-            '<button type="button" title="' + (it.aktif ? 'Nonaktifkan' : 'Aktifkan') + '" ' +
-            'aria-label="' + (it.aktif ? 'Nonaktifkan' : 'Aktifkan') + '" ' +
+            'Ubah</button>' +
+            '<button type="button" class="md-chip-act' + (it.aktif ? ' is-off' : '') + '" ' +
             'onclick="_mdOpsiToggle(\'' + kode + '\',\'' + _escJs(it.label) + '\',' + (it.aktif ? 'false' : 'true') + ')">' +
-            _ico(it.aktif ? 'square' : 'play', 14) + '</button>'
+            (it.aktif ? 'Nonaktifkan' : 'Aktifkan') + '</button>'
             : '') +
           '</div>';
       }
@@ -5446,7 +5501,7 @@
       html += '</div>';
     }
 
-    wrap.innerHTML = html || _renderEmptyState('Belum ada grup opsi daftar', 'Opsi dropdown lintas satelit akan tampil di sini setelah dikonfigurasi.');
+    wrap.innerHTML = html || _renderEmptyState('Belum ada grup opsi daftar', 'Opsi dropdown lintas unit kerja akan tampil di sini setelah dikonfigurasi.');
   }
 
   function _escJs(str) {
@@ -5593,8 +5648,8 @@
     strip.innerHTML = _renderBroadsheetStrip([
       { label: 'Total Entri', value: _idNum(c.ALL), sub: _idNum(nModul) + ' modul sumber dalam rentang filter' },
       { label: 'Aktif', value: _idNum(c.ACTIVE), sub: 'Berlaku saat ini' },
-      { label: 'Ditimpa', value: _idNum(c.SUPERSEDED), sub: 'Digantikan revisi' },
-      { label: 'Dianulir', value: _idNum(c.VOID), sub: 'Dibatalkan beserta keterangan' }
+      { label: 'Direvisi', value: _idNum(c.SUPERSEDED), sub: 'Digantikan revisi' },
+      { label: 'Dibatalkan', value: _idNum(c.VOID), sub: 'Dibatalkan beserta keterangan' }
     ]);
   }
 
@@ -5609,7 +5664,7 @@
       nowrapCols: [0],
       cells: function (r) {
         return [
-          _esc(r.periode || '\u2014'),
+          _esc(_fmtPeriodeHuman(r.periode)),
           _esc(r.sheetLabel || '\u2014'),
           _esc(r.ringkasan || '\u2014'),
           _esc(r.divisiNama || r.divisiId || '\u2014'),
@@ -5617,16 +5672,16 @@
         ];
       },
       refSheet: function (r) { return r.sheet; },
-      title: function (r) { return (r.sheetLabel || '\u2014') + ' \u2014 ' + (r.periode || ''); },
+      title: function (r) { return (r.sheetLabel || '\u2014') + ' \u2014 ' + _fmtPeriodeHuman(r.periode); },
       detail: function (r) { return _riwDetailFields(r); },
-      empty: 'Tidak ada transaksi pada rentang ini',
+      empty: 'Tidak ada laporan masuk pada rentang ini',
       emptySub: 'Ubah pilihan bulan atau rentang tanggal pada filter di kanan atas untuk melihat arsip lainnya.'
     }, rows);
   }
 
   function _riwDetailFields(r) {
     var fields = [
-      ['Periode', _esc(r.periode || '\u2014')],
+      ['Periode', _esc(_fmtPeriodeHuman(r.periode))],
       ['Modul', _esc(r.sheetLabel || '\u2014')],
       ['Divisi', _esc(r.divisiNama || r.divisiId || '\u2014')],
       ['Dikirim', _esc(_fmtDateTimeId(r.timestamp))],
@@ -5638,8 +5693,8 @@
       fields.push([_esc(det[f][0]), _esc(det[f][1])]);
     }
     if (String(r.status || '').toUpperCase() === 'VOID') {
-      fields.push(['Alasan Anulir', _esc(r.voidReason || '\u2014')]);
-      fields.push(['Dianulir oleh', _esc(_humanActor(r.voidedByName, r.voidedBy))]);
+      fields.push(['Alasan Pembatalan', _esc(r.voidReason || '\u2014')]);
+      fields.push(['Dibatalkan oleh', _esc(_humanActor(r.voidedByName, r.voidedBy))]);
     }
     return fields;
   }
@@ -6559,6 +6614,15 @@
         toastEl.appendChild(actionBtn);
       }
 
+      var closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'sonner-toast-close';
+      closeBtn.setAttribute('aria-label', 'Tutup notifikasi');
+      closeBtn.setAttribute('title', 'Tutup');
+      closeBtn.innerHTML = '&times;';
+      closeBtn.onclick = function () { dismiss(id); };
+      toastEl.appendChild(closeBtn);
+
       var startX = 0, currentX = 0, swiping = false;
       toastEl.addEventListener('touchstart', function (e) {
         startX = e.touches[0].clientX;
@@ -7091,8 +7155,8 @@
   function _histBadge(status) {
     var s = String(status || '').toUpperCase();
     if (s === 'ACTIVE') return '<span class="badge badge-ok">Aktif</span>';
-    if (s === 'VOID') return '<span class="badge badge-danger">Dianulir</span>';
-    return '<span class="badge badge-neutral">Ditimpa</span>';
+    if (s === 'VOID') return '<span class="badge badge-danger">Dibatalkan</span>';
+    return '<span class="badge badge-neutral">Direvisi</span>';
   }
 
   // Badge status domain (mis. Siap/Tidak Siap, Baseline/Penggunaan)
@@ -7114,7 +7178,7 @@
       _hdPush(sheet, r.rowId, cfg.title(r), cfg.detail(r), cfg.manage ? cfg.manage(r) : null) +
       ')">Lihat</button>';
     if (active && cfg.revisi) out += '<button type="button" class="btn-row-subtle" onclick="' + cfg.revisi(r) + '">Revisi</button>';
-    if (active && cfg.anulir) out += '<button type="button" class="btn-row-danger" onclick="' + cfg.anulir(r) + '">Anulir</button>';
+    if (active && cfg.anulir) out += '<button type="button" class="btn-row-danger" onclick="' + cfg.anulir(r) + '">Batalkan</button>';
     return '<div class="hist-actions ctl-row ctl-sm ctl-nowrap">' + out + '</div>';
   }
 
@@ -7150,7 +7214,7 @@
       if (String(r.status || '').toUpperCase() === 'VOID' && r.voidReason) {
         var voidActor = _humanActor(r.voidedByName, r.voidedBy);
         t += '<tr class="hist-void-note"><td colspan="' + (cfg.columns.length + 3) + '">' +
-          '<strong>Alasan Anulir:</strong> ' + _esc(r.voidReason) +
+          '<strong>Alasan Pembatalan:</strong> ' + _esc(r.voidReason) +
           (voidActor ? ' (oleh ' + _esc(voidActor) + ')' : '') + '</td></tr>';
       }
     });
@@ -7220,16 +7284,20 @@
       '<div class="attach-row">' +
       '<label class="attach-check">' +
       '<input type="checkbox" id="' + k + '-noatt" onchange="_attachToggle(\'' + k + '\')">' +
-      '<span>Pengunggahan ini tidak perlu lampiran</span>' +
+      '<span>Tidak ada lampiran berkas</span>' +
       '</label>' +
       '</div>' +
       '<div id="' + k + '-fields" class="attach-fields">' +
       '<div class="form-grp">' +
-      '<label for="' + k + '-files">Unggah file (bisa lebih dari satu; maks 15MB file biasa, 50MB video)</label>' +
-      '<input type="file" id="' + k + '-files" multiple onchange="_attachPickFiles(\'' + k + '\')">' +
+      '<label for="' + k + '-files">Unggah berkas (maks 15MB dokumen/foto, 20MB video)</label>' +
+      '<div class="attach-file-picker">' +
+      '<input type="file" id="' + k + '-files" class="attach-file-hidden" multiple onchange="_attachPickFiles(\'' + k + '\')">' +
+      '<button type="button" class="btn-outline btn-sm-pick" onclick="document.getElementById(\'' + k + '-files\').click()">Pilih Berkas</button>' +
+      '<span id="' + k + '-file-status" class="attach-file-status">Belum ada berkas dipilih</span>' +
+      '</div>' +
       '</div>' +
       '<div class="form-grp">' +
-      '<label for="' + k + '-link">Atau tempel link Google Drive</label>' +
+      '<label for="' + k + '-link">Atau tempel tautan Google Drive</label>' +
       '<input type="text" id="' + k + '-link" placeholder="https://drive.google.com/file/d/..." oninput="_attachLinkInput(\'' + k + '\')">' +
       '</div>' +
       '<div id="' + k + '-list"></div>' +
@@ -7305,16 +7373,20 @@
   function _attachRenderList(key) {
     var s = _attachState(key);
     var el = document.getElementById(key + '-list');
+    var stEl = document.getElementById(key + '-file-status');
+    if (stEl && s) {
+      stEl.textContent = s.files.length ? (_idNum(s.files.length) + ' berkas siap diunggah') : 'Belum ada berkas dipilih';
+    }
     if (!s || !el) return;
     var html = (s.files.length || s.link) ? '<div class="attach-list">' : '';
     for (var i = 0; i < s.files.length; i++) {
-      html += '<div class="attach-chip"><b>File</b><span>' + _esc(s.files[i].name) + '</span>' +
-        '<button type="button" class="n-chip-x" title="Hapus file" aria-label="Hapus file" ' +
+      html += '<div class="attach-chip"><b>Berkas</b><span>' + _esc(s.files[i].name) + '</span>' +
+        '<button type="button" class="n-chip-x" title="Hapus berkas" aria-label="Hapus berkas" ' +
         'onclick="_attachRemoveFile(\'' + key + '\',' + i + ')">' + _ico('x', 14) + '</button></div>';
     }
     if (s.link) {
-      html += '<div class="attach-chip"><b>Link</b><span>' + _esc(s.link) + '</span>' +
-        '<button type="button" class="n-chip-x" title="Hapus link" aria-label="Hapus link" ' +
+      html += '<div class="attach-chip"><b>Tautan</b><span>' + _esc(s.link) + '</span>' +
+        '<button type="button" class="n-chip-x" title="Hapus tautan" aria-label="Hapus tautan" ' +
         'onclick="_attachClearLink(\'' + key + '\')">' + _ico('x', 14) + '</button></div>';
     }
     html += (s.files.length || s.link) ? '</div>' : '';
@@ -7637,7 +7709,7 @@
     var d = kpi || {};
     strip.innerHTML = _renderBroadsheetStrip([
       { label: 'Kegiatan Periode Ini', value: _idNum(d.kegiatanPeriode || 0), sub: 'Dalam rentang filter' },
-      { label: 'Kegiatan YTD', value: _idNum(d.kegiatanYtd || 0), sub: 'Sejak awal tahun terpilih' },
+      { label: 'Kegiatan Tahun Berjalan', value: _idNum(d.kegiatanYtd || 0), sub: 'Sejak awal tahun terpilih' },
       { label: 'Terakhir Dicatat', value: d.terakhirDicatat ? _fmtDateId(d.terakhirDicatat) : '\u2014', sub: 'Entri aktif terbaru' }
     ]);
   }
@@ -7721,7 +7793,7 @@
       nowrapCols: [0, 1],
       cells: function (r) {
         return [
-          _esc(r.periode || r.Periode || '\u2014'),
+          _esc(_fmtPeriodeHuman(r.periode || r.Periode)),
           _esc(_fmtDateId(r.Tanggal)),
           '<strong>' + _esc(r.JudulKegiatan || '\u2014') + '</strong>',
           _esc(r.divisiNama || r.DivisiID || '\u2014'),
@@ -7732,7 +7804,7 @@
       title: function (r) { return 'Kegiatan \u2014 ' + (r.JudulKegiatan || '\u2014'); },
       detail: function (r) {
         var fields = [
-          ['Periode', _esc(r.periode || r.Periode || '\u2014')],
+          ['Periode', _esc(_fmtPeriodeHuman(r.periode || r.Periode))],
           ['Tanggal', _esc(_fmtDateId(r.Tanggal))],
           ['Judul', _esc(r.JudulKegiatan || '\u2014')],
           ['Deskripsi', _esc(r.Deskripsi || '\u2014')],
@@ -7743,8 +7815,8 @@
           ['Status', _esc(_humanEnum(r.status))]
         ];
         if (String(r.status || '').toUpperCase() === 'VOID') {
-          fields.push(['Alasan Anulir', _esc(r.voidReason || '\u2014')]);
-          fields.push(['Dianulir oleh', _esc(_humanActor(r.voidedByName, r.voidedBy))]);
+          fields.push(['Alasan Pembatalan', _esc(r.voidReason || '\u2014')]);
+          fields.push(['Dibatalkan oleh', _esc(_humanActor(r.voidedByName, r.voidedBy))]);
         }
         return fields;
       },

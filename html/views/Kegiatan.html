@@ -26,8 +26,8 @@
       <div class="n-tabs" id="kgd-status-tabs">
         <button type="button" class="n-tab active" data-status="ALL" onclick="_kgdSetTab('ALL')">Semua</button>
         <button type="button" class="n-tab" data-status="ACTIVE" onclick="_kgdSetTab('ACTIVE')">Aktif</button>
-        <button type="button" class="n-tab" data-status="SUPERSEDED" onclick="_kgdSetTab('SUPERSEDED')">Ditimpa</button>
-        <button type="button" class="n-tab" data-status="VOID" onclick="_kgdSetTab('VOID')">Dianulir</button>
+        <button type="button" class="n-tab" data-status="SUPERSEDED" onclick="_kgdSetTab('SUPERSEDED')">Direvisi</button>
+        <button type="button" class="n-tab" data-status="VOID" onclick="_kgdSetTab('VOID')">Dibatalkan</button>
       </div>
       <input type="search" id="kgd-search-input" class="sec-search" placeholder="Cari judul atau pihak hadir" aria-label="Cari kegiatan direktorat" oninput="_kgdOnSearch(this.value)">
     </div>
@@ -41,16 +41,20 @@
   <!-- ── MODAL — CATAT KEGIATAN DIREKTORAT ────────── -->
   <div class="n-overlay n-hidden" id="modal-kgd-form">
     <div class="n-modal modal-w-md">
-      <h2>Catat Kegiatan Direktorat</h2>
+      <div class="n-modal-close-bar">
+        <h2>Catat Kegiatan Direktorat</h2>
+        <button type="button" class="n-iconbtn-x" data-ico="x" title="Tutup" aria-label="Tutup" onclick="closeModal('modal-kgd-form')"></button>
+      </div>
       <div id="kgd-form-msg" class="n-msg"></div>
 
       <div class="form-grp">
         <label for="kgd-judul">Judul Kegiatan <span class="req-star">*</span></label>
-        <input type="text" id="kgd-judul" placeholder="Contoh: Rapat Persiapan Pre-Award Meeting" maxlength="200">
+        <input type="text" id="kgd-judul" placeholder="Contoh: Rapat Evaluasi Operasi Armada Triwulan II" maxlength="200">
       </div>
       <div class="form-grp">
         <label for="kgd-tanggal">Tanggal <span class="req-star">*</span></label>
         <input type="date" id="kgd-tanggal" class="date-picker-locked" onkeydown="return false" onpaste="return false" ondrop="return false" onclick="_openDatePicker(this)" onfocus="_openDatePicker(this)">
+        <span class="n-form-hint">Klik ikon kalender untuk memilih tanggal</span>
       </div>
       <div class="form-grp">
         <label for="kgd-deskripsi">Deskripsi <span class="req-star">*</span></label>
@@ -58,7 +62,7 @@
       </div>
       <div class="form-grp">
         <label for="kgd-pihak">Pihak yang Hadir <span class="opt-lbl">(opsional)</span></label>
-        <input type="text" id="kgd-pihak" placeholder="Contoh: Timja Pengawakan, Tim ABT, mitra kerja">
+        <input type="text" id="kgd-pihak" placeholder="Contoh: Tim Pengawakan, Subbag Tata Usaha, UPT Pangkalan">
       </div>
 
       <div id="kgd-attach" class="mt-sm"></div>
@@ -73,7 +77,10 @@
   <!-- ── MODAL — REVISI KEGIATAN ──────────────────── -->
   <div class="n-overlay n-hidden" id="modal-kgd-revisi">
     <div class="n-modal modal-w-md">
-      <h2>Revisi Kegiatan</h2>
+      <div class="n-modal-close-bar">
+        <h2>Revisi Kegiatan</h2>
+        <button type="button" class="n-iconbtn-x" data-ico="x" title="Tutup" aria-label="Tutup" onclick="closeModal('modal-kgd-revisi')"></button>
+      </div>
       <div id="kgd-revisi-info" class="modal-info-sub"></div>
       <div id="kgd-revisi-msg" class="n-msg"></div>
 
@@ -84,6 +91,7 @@
       <div class="form-grp">
         <label for="rv-kgd-tanggal">Tanggal <span class="req-star">*</span></label>
         <input type="date" id="rv-kgd-tanggal" class="date-picker-locked" onkeydown="return false" onpaste="return false" ondrop="return false" onclick="_openDatePicker(this)" onfocus="_openDatePicker(this)">
+        <span class="n-form-hint">Klik ikon kalender untuk memilih tanggal</span>
       </div>
       <div class="form-grp">
         <label for="rv-kgd-deskripsi">Deskripsi <span class="req-star">*</span></label>
@@ -106,23 +114,26 @@
     </div>
   </div>
 
-  <!-- ── MODAL — ANULIR KEGIATAN ──────────────────── -->
+  <!-- ── MODAL — BATALKAN KEGIATAN ──────────────────── -->
   <div class="n-overlay n-hidden" id="modal-kgd-anulir">
     <div class="n-modal modal-w-sm">
-      <h2>Anulir Kegiatan</h2>
+      <div class="n-modal-close-bar">
+        <h2>Batalkan Kegiatan</h2>
+        <button type="button" class="n-iconbtn-x" data-ico="x" title="Tutup" aria-label="Tutup" onclick="closeModal('modal-kgd-anulir')"></button>
+      </div>
       <div id="kgd-anulir-info" class="modal-info-sub"></div>
       <div id="kgd-anulir-msg" class="n-msg"></div>
 
       <div class="n-info-static mb-md">
-        Alasan anulir terlihat oleh seluruh pejabat dengan akses modul ini. Entri yang dibatalkan tetap tercatat di daftar dengan status Dianulir.
+        Alasan pembatalan terlihat oleh seluruh pejabat dengan akses modul ini. Entri yang dibatalkan tetap tercatat di daftar dengan status Dibatalkan.
       </div>
       <div class="form-grp">
-        <label for="an-kgd-alasan">Alasan Anulir <span class="req-star">*</span></label>
+        <label for="an-kgd-alasan">Alasan Pembatalan <span class="req-star">*</span></label>
         <input type="text" id="an-kgd-alasan" placeholder="Tuliskan alasan pembatalan kegiatan">
       </div>
 
       <div class="ctl-row ctl-lg ctl-fill mt-lg">
-        <button type="button" class="btn-danger-solid" id="kgd-btn-anulir-save" onclick="kgdAnulirConfirm()">Anulir Kegiatan</button>
+        <button type="button" class="btn-danger-solid" id="kgd-btn-anulir-save" onclick="kgdAnulirConfirm()">Batalkan Kegiatan</button>
         <button type="button" class="btn-outline" onclick="closeModal('modal-kgd-anulir')">Batal</button>
       </div>
     </div>

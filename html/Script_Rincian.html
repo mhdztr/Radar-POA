@@ -67,7 +67,7 @@
     _closeUserMenu();
     _closeSyncPopover();
     _updateMobileRouteLabel('rincian');
-    _updateActiveNav('overview');
+    _updateActiveNav('rincian');
     if (prevView && prevView !== 'rincian') window.scrollTo(0, 0);
     _renderPageHeader('rincian');
     _renderViewContent('rincian');
@@ -239,8 +239,8 @@
         '<div class="chart-cell">' +
         '<div class="chart-empty">' +
         _ovEmptyCardHtml(
-          'Satelit ' + (d.source.label || '') + ' belum terhubung',
-          'Tautkan sumber data satelit agar rincian domain ini tampil otomatis',
+          'Sumber data ' + (d.source.label || '') + ' belum terhubung',
+          'Tempel tautan Google Sheets pada menu Pengaturan agar rincian domain ini tampil otomatis',
           false
         ) +
         '</div>' +
@@ -266,12 +266,19 @@
     var src = d.source || {};
     var dotCls = src.tone === 'sikap' ? 'dot-sikap' : (src.tone === 'nakhoda' ? 'dot-nakhoda' : (src.tone === 'pusat' ? 'dot-pusat' : 'dot-radar'));
     var genTime = d.generatedAt ? _fmtSyncTime(d.generatedAt) : '';
+    var perDisp = d.periodeLabel || '';
+    if (perDisp && typeof APP !== 'undefined' && APP.filter && APP.filter.mode === 'monthly' && typeof MONTHS !== 'undefined') {
+      var selPer = MONTHS[(Number(APP.filter.month) || 1) - 1] + ' ' + APP.filter.year;
+      if (d.domain !== 'armada' && /^[A-Za-z]+\s+\d{4}$/.test(perDisp) && perDisp !== selPer) {
+        perDisp = 'Data terbaru tersedia: ' + perDisp;
+      }
+    }
 
     html +=
       '<div class="rc-meta-bar">' +
       '<div class="rc-meta-left">' +
       '<span class="kpi-src"><i class="kpi-src-dot ' + dotCls + '"></i>' + _esc(src.label || 'Radar POA') + '</span>' +
-      (d.periodeLabel ? '<span class="rc-meta-sep">&middot;</span><span>' + _esc(d.periodeLabel) + '</span>' : '') +
+      (perDisp ? '<span class="rc-meta-sep">&middot;</span><span>' + _esc(perDisp) + '</span>' : '') +
       (genTime ? '<span class="rc-meta-sep">&middot;</span><span>Diperbarui ' + _esc(genTime) + '</span>' : '') +
       '</div>' +
       '<div class="rc-meta-act">' +
@@ -461,7 +468,7 @@
       '<div><h2 class="rc-h2">' + _esc(sec.title) + '</h2>' +
       (sec.desc ? '<p class="rc-sec-desc">' + _esc(sec.desc) + '</p>' : '') +
       '</div>' +
-      '<button type="button" class="btn-outline rc-csv" data-no-ico onclick="_rcExportCsv(\'' + _esc(sec.id) + '\')">Unduh CSV</button>' +
+      '<button type="button" class="btn-outline rc-csv" data-no-ico onclick="_rcExportCsv(\'' + _esc(sec.id) + '\')">Unduh Excel (CSV)</button>' +
       '</div>' +
       '<div class="rc-toolbar ctl-row ctl-md">' +
       '<input type="search" class="rc-search" id="rc-q-' + _esc(sec.id) + '" placeholder="Cari di ' + _esc(sec.title) + '&hellip;" ' +

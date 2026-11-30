@@ -8,9 +8,9 @@
   <div class="n-tabs adn-tabs-mb" id="adn-tabs">
     <button type="button" class="n-tab active" data-tab="persetujuan" onclick="_adnSwitch('persetujuan')">Persetujuan Registrasi</button>
     <button type="button" class="n-tab" data-tab="pengguna" id="adn-tab-pengguna" onclick="_adnSwitch('pengguna')" hidden>Pengguna</button>
-    <button type="button" class="n-tab" data-tab="audit" id="adn-tab-audit" onclick="_adnSwitch('audit')" hidden>Audit Log</button>
+    <button type="button" class="n-tab" data-tab="audit" id="adn-tab-audit" onclick="_adnSwitch('audit')" hidden>Jejak Audit</button>
     <button type="button" class="n-tab" data-tab="reminder" id="adn-tab-reminder" onclick="_adnSwitch('reminder')" hidden>Pengingat Mingguan</button>
-    <button type="button" class="n-tab" data-tab="satelit" id="adn-tab-satelit" onclick="_adnSwitch('satelit')" hidden>Konektor Satelit</button>
+    <button type="button" class="n-tab" data-tab="satelit" id="adn-tab-satelit" onclick="_adnSwitch('satelit')" hidden>Sumber Data Unit</button>
   </div>
 
   <!-- TAB 1 — PERSETUJUAN -->
@@ -32,7 +32,7 @@
       <div class="sec-hd-bar">
         <div class="content-section-hd sec-hd-flush">Manajemen Pengguna</div>
         <div class="ctl-row ctl-md">
-          <button type="button" class="btn-outline" onclick="_adnGoMasterData()">Kelola Master Data</button>
+          <button type="button" class="btn-outline" onclick="_adnGoMasterData()">Kelola Data Acuan</button>
         </div>
       </div>
       <div class="n-info-static adn-info-mb">
@@ -91,17 +91,17 @@
   <div id="adn-panel-satelit" hidden>
     <div class="content-section">
       <div class="sec-hd-bar">
-        <div class="content-section-hd sec-hd-flush">Konektor Satelit &amp; Data Mart</div>
+        <div class="content-section-hd sec-hd-flush">Koneksi Sumber Data Unit &amp; Data Mart</div>
         <div class="ctl-row ctl-md">
           <button type="button" class="btn-primary" id="btn-adn-sat-save" onclick="_adnSaveSatellites()">Simpan Konfigurasi</button>
         </div>
       </div>
       <div class="n-info-static adn-info-mb">
-        Hubungkan ID atau tautan Google Spreadsheet masing-masing sistem satelit untuk pembacaan terfederasi lintas unit kerja secara aman.
+        Cukup salin dan tempel alamat (URL) Google Sheets milik masing-masing unit kerja dari peramban Anda &mdash; sistem akan membaca ID berkasnya secara otomatis.
       </div>
       <div id="adn-sat-msg" class="n-msg"></div>
       <div class="sec-table-card" id="adn-sat-wrap">
-        <div class="n-pad-muted">Memuat status konektor satelit&hellip;</div>
+        <div class="n-pad-muted">Memuat status koneksi sumber data unit&hellip;</div>
       </div>
       <div class="n-card adn-looker-card">
         <div class="adn-rem-row">

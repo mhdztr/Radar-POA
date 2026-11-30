@@ -1,5 +1,17 @@
 # CHANGELOG.md
 
+## [Fase 10 — Pembenahan Bahasa Non-Teknis, Tab Rincian Pimpinan, Drawer Persetujuan, & Penyederhanaan Form] — 30 Nov 2026
+**Status:** Selesai
+
+**Pencapaian:**
+- **Bahasa Non-Teknis Menyeluruh (*Plain Indonesian*):** Menghapus istilah teknis (`Satelit`/`Federasi Satelit`/`Konektor Satelit` → `Sumber Data Unit`/`Aplikasi Unit`/`Data Terpadu`, `Tersinkron`/`Sinkronkan` → `Data Terbaru`/`Perbarui Data Sekarang`, `Riwayat Transaksi Terfederasi` → `Riwayat Laporan Masuk`, `Ditimpa` → `Direvisi`, `Dianulir`/`Anulir` → `Dibatalkan`/`Batalkan`, `P3K` → `PPPK` seragam, `YTD` → `s.d. bulan ini` / `Tahun Berjalan`, `Password` → `Kata Sandi`, `Jabatan yang Dilamar` → `Peran / Jabatan`, `Master Data` → `Data Acuan`, `Audit Log` → `Jejak Audit`, `Admin Panel` → `Pengaturan & Akses`, `Unduh CSV` → `Unduh Excel (CSV)`) serta mengubah kode minggu `YYYY-Wnn` menjadi label manusiawi (contoh: `Minggu 2 Jun 2026`).
+- **Tab Navigasi `Rincian` Pimpinan:** Menambahkan tab `Rincian` langsung pada bilah navigasi desktop & mobile (eksklusif `SUPERADMIN`, `DIREKTUR`, `KADIV`; tersembunyi untuk `STAF`), menyinkronkan active state `_updateActiveNav('rincian')`, serta menambahkan banner keterangan peran tenang pada `Ikhtisar` mode `STAF`.
+- **Perbaikan Drawer Persetujuan (`#dr-drawer`) & UX Sekunder:** Mengubah tabel 5 kolom di drawer persetujuan menjadi kartu vertikal (`.dr-app-list`/`.dr-app-card`) sehingga tombol `Setujui` & `Tolak` tampil penuh tanpa terpotong; menambahkan bantuan lupa kata sandi di layar Masuk, tombol tutup cepat `×` & auto-dismiss navigasi pada toast, suffix `(data terakhir)` pada tabel unit terputus, dan menghapus menu duplikat dari dropdown profil pengguna.
+- **Penyederhanaan Form & Dialog Cetak:** Menambahkan tombol tutup `×` & picker berkas khusus berbahasa Indonesia (`Pilih Berkas` + `Tidak ada lampiran berkas`) pada modal Kegiatan, serta melipat opsi lanjutan `#modal-nd-print` (termasuk `Nomor Naskah`) ke dalam `<details id="nd-adv-box">` (**`Pengaturan Lanjutan`**) yang tertutup secara default saat dibuka.
+- **Verifikasi QA:** Seluruh assertion `tests/visual_audit.js`, `lint_ui.js` (10/10 PASS), `node --test tests/*.test.js` (29/29 PASS), dan `impeccable detect --json` (`[]`) terverifikasi hijau berikut inspeksi visual 13 screenshot PNG.
+
+---
+
 ## [Fase 9 — Sistem Cetak Naskah Dinas Resmi (Permen KP No. 13 Tahun 2025)] — 30 Nov 2026
 **Status:** Selesai
 

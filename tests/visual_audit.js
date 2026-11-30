@@ -318,8 +318,8 @@ function buildMockInitScript(fixtures) {
           ],
           AWAK_KATEGORI: [
             { label: 'PNS',             labelTampil: 'PNS',             aktif: true },
-            { label: 'P3K',             labelTampil: 'P3K',             aktif: true },
-            { label: 'P3K_PARUH_WAKTU', labelTampil: 'P3K Paruh Waktu', aktif: true },
+            { label: 'P3K',             labelTampil: 'PPPK',            aktif: true },
+            { label: 'P3K_PARUH_WAKTU', labelTampil: 'PPPK Paruh Waktu', aktif: true },
             { label: 'PJLP',            labelTampil: 'PJLP',            aktif: true }
           ],
           AMUNISI: [
@@ -480,7 +480,7 @@ function buildMockInitScript(fixtures) {
               txVersion: 14,
               unreadNotif: 3,
               queueCount: 2,
-              lastTxMetadata: { timestamp: new Date().toISOString(), sheet: 'Federasi Satelit' },
+              lastTxMetadata: { timestamp: new Date().toISOString(), sheet: 'Data Terpadu' },
               serverTime: new Date().toISOString()
             }
           });
@@ -878,10 +878,16 @@ async function inspectPage(page, name) {
       const barRect = bar ? bar.getBoundingClientRect() : null;
       const topbarRect = document.getElementById('app-topbar') ? document.getElementById('app-topbar').getBoundingClientRect() : null;
       const pageHeaderRect = document.getElementById('page-header') ? document.getElementById('page-header').getBoundingClientRect() : null;
+      const ovVisibleTxt = ((document.getElementById('page-content') || {}).innerText || '') + ' ' +
+        ((document.getElementById('app-topbar') || {}).innerText || '');
+      const techLeakMatch = ovVisibleTxt.match(/\b(?:Satelit|Tersinkron|Terfederasi|2026-W\d+)\b/i);
       return {
         navBarHeight: navBar ? Math.round(navBar.getBoundingClientRect().height) : 0,
         dockDisplay: dock ? getComputedStyle(dock).display : '',
         hasNotifTab: !!document.getElementById('nav-notifikasi'),
+        hasRincianTab: !!document.getElementById('nav-rincian'),
+        ovNoTechLeak: !techLeakMatch,
+        ovTechLeakToken: techLeakMatch ? techLeakMatch[0] : '',
         kapalLabel: kapalBtn ? kapalBtn.textContent.trim() : '',
         singleRow: tops.length === 1,
         topbarBottom: topbarRect ? Math.round(topbarRect.bottom) : 0,
@@ -909,6 +915,11 @@ async function inspectPage(page, name) {
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.waitForTimeout(550);
     reports['overview-1024'] = await inspectPage(page, 'overview-1024');
+    const singleRow1024 = await page.evaluate(() => {
+      const items = [...document.querySelectorAll('#app-nav-list .topnav-item')];
+      const tops = [...new Set(items.map((el) => Math.round(el.getBoundingClientRect().top)))];
+      return tops.length === 1;
+    });
     const wppMapLaptop = await inspectWppMap(page, '1024');
     await page.screenshot({ path: path.join(OUT_DIR, '03c-overview-1024.png') });
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -922,6 +933,27 @@ async function inspectPage(page, name) {
     await page.screenshot({ path: path.join(OUT_DIR, '03d-overview-class-filter.png') });
     await page.click('[data-class-filter="ALL"]');
     await page.waitForTimeout(300);
+
+    // ── 3e. Approval Drawer Card Layout (Fase 10) ──
+    await page.click('.dr-banner-btn');
+    await page.waitForSelector('#dr-drawer:not(.n-hidden)', { timeout: 5000 });
+    await page.waitForSelector('#dr-approval-table-wrap .dr-app-card', { timeout: 5000 });
+    await page.waitForTimeout(250);
+    const drawerState = await page.evaluate(() => {
+      const drawer = document.getElementById('dr-drawer');
+      const drRect = drawer ? drawer.getBoundingClientRect() : null;
+      const cards = [...document.querySelectorAll('#dr-approval-table-wrap .dr-app-card')];
+      const btns = [...document.querySelectorAll('#dr-approval-table-wrap .dr-app-card button')];
+      const buttonsFit = !!(drRect && btns.length >= 2 && btns.every((b) => {
+        const br = b.getBoundingClientRect();
+        return br.width >= 60 && br.right <= drRect.right - 2;
+      }));
+      return { cardCount: cards.length, buttonCount: btns.length, buttonsFit };
+    });
+    console.log('[AUDIT] approval-drawer:', JSON.stringify(drawerState));
+    await page.screenshot({ path: path.join(OUT_DIR, '14a-approval-drawer.png') });
+    await page.evaluate(() => closeApprovalDrawer());
+    await page.waitForTimeout(200);
 
     // ── 4. Authenticated Mobile Overview + Dock Overflow Sheet ──
     await mPage.fill('#login-email', 'direktur.poa@kkp.go.id');
@@ -1005,7 +1037,7 @@ async function inspectPage(page, name) {
       return {
         h1Text: h1 ? h1.textContent.trim() : '',
         specCells,
-        hasHumanEnum: bodyTxt.includes('Operasional di Laut') && bodyTxt.includes('Rusak Ringan') && bodyTxt.includes('P3K Paruh Waktu') && bodyTxt.includes('PNS') && bodyTxt.includes('PJLP'),
+        hasHumanEnum: bodyTxt.includes('Operasional di Laut') && bodyTxt.includes('Rusak Ringan') && bodyTxt.includes('PPPK Paruh Waktu') && bodyTxt.includes('PNS') && bodyTxt.includes('PJLP'),
         hasHumanDate: bodyTxt.includes('10 Jan 2026'),
         rawToken: rawTokenMatch ? rawTokenMatch[0] : ''
       };
@@ -1078,6 +1110,12 @@ async function inspectPage(page, name) {
     });
     await page.click('#kgd-btn-open-form');
     await page.waitForSelector('#modal-kgd-form:not(.n-hidden)', { timeout: 5000 });
+    const kgdModalPolish = await page.evaluate(() => {
+      const m = document.getElementById('modal-kgd-form');
+      const txt = m ? (m.innerText || m.textContent || '') : '';
+      const pickBtn = m ? m.querySelector('.btn-sm-pick') : null;
+      return !!(m && m.querySelector('.n-iconbtn-x') && pickBtn && pickBtn.textContent.trim() === 'Pilih Berkas' && !/Pre-Award|Choose Files/i.test(txt));
+    });
     await page.click('#kgd-tanggal');
     const pickerCallsOnForm = await page.evaluate(() => window.__showPickerCalls);
     const valBeforeType = await page.inputValue('#kgd-tanggal');
@@ -1127,7 +1165,7 @@ async function inspectPage(page, name) {
     const afterRevisiCheck = await page.evaluate(() => {
       const rows = [...document.querySelectorAll('#kgd-history-wrap tbody tr:not(.hist-void-note)')];
       const txt = rows.slice(0, 2).map((r) => r.textContent).join(' | ');
-      return txt.includes('Rapat Uji Fase Lima E2E (Revisi)') && txt.includes('Aktif') && txt.includes('Ditimpa');
+      return txt.includes('Rapat Uji Fase Lima E2E (Revisi)') && txt.includes('Aktif') && txt.includes('Direvisi');
     });
 
     await page.click('#kgd-history-wrap tbody tr:first-child button:has-text("Lihat")');
@@ -1139,8 +1177,8 @@ async function inspectPage(page, name) {
     });
     await page.evaluate(() => _hdClose());
 
-    // Klik Anulir pada baris hasil revisi -> isi alasan -> konfirmasi -> verifikasi status Dianulir + Alasan Anulir
-    await page.click('#kgd-history-wrap tbody tr:first-child button:has-text("Anulir")');
+    // Klik Batalkan pada baris hasil revisi -> isi alasan -> konfirmasi -> verifikasi status Dibatalkan + Alasan
+    await page.click('#kgd-history-wrap tbody tr:first-child button:has-text("Batalkan")');
     await page.waitForSelector('#modal-kgd-anulir:not(.n-hidden)', { timeout: 5000 });
     await page.fill('#an-kgd-alasan', 'Dibatalkan dalam uji E2E Fase 5');
     await page.click('#kgd-btn-anulir-save');
@@ -1156,9 +1194,10 @@ async function inspectPage(page, name) {
         hdSubmitEvidence: meta.hdSubmitEvidence,
         afterRevisiCheck: meta.afterRevisiCheck,
         hdCarryEvidence: meta.hdCarryEvidence,
-        afterAnulirOk: wrapTxt.includes('Dianulir') && wrapTxt.includes('Dibatalkan dalam uji E2E Fase 5')
+        afterAnulirOk: wrapTxt.includes('Dibatalkan') && wrapTxt.includes('Dibatalkan dalam uji E2E Fase 5'),
+        kgdModalPolish: meta.kgdModalPolish
       };
-    }, { pickerCallsOnForm, pickerCallsOnRev, valBeforeType, valAfterType, revDateBefore, revDateAfter, afterSubmitCheck, hdSubmitEvidence, afterRevisiCheck, hdCarryEvidence });
+    }, { pickerCallsOnForm, pickerCallsOnRev, valBeforeType, valAfterType, revDateBefore, revDateAfter, afterSubmitCheck, hdSubmitEvidence, afterRevisiCheck, hdCarryEvidence, kgdModalPolish });
     console.log('[AUDIT] fase5-kegiatan-e2e:', JSON.stringify(fase5E2E));
 
     // ── 8. Notifikasi (Desktop) ──
@@ -1257,7 +1296,7 @@ async function inspectPage(page, name) {
       const periodCell = document.querySelector('#riw-history-wrap tbody td.td-nowrap');
       const periodWs = periodCell ? getComputedStyle(periodCell).whiteSpace : '';
       return {
-        hasCleanTitle: txt.includes('Riwayat Transaksi Terfederasi') && !/SUPERSEDED\s*&\s*VOID/i.test(txt),
+        hasCleanTitle: txt.includes('Riwayat Laporan Masuk') && !/SUPERSEDED\s*&\s*VOID/i.test(txt),
         stripCells,
         hasFixedDitimpaSub: txt.includes('Digantikan revisi'),
         hasRawUserId: /\bUSR-[A-Z0-9_-]+\b/.test(txt),
@@ -1300,8 +1339,8 @@ async function inspectPage(page, name) {
       return {
         chipsHidden: !!(chips && chips.hidden),
         connectBtns: btns.length,
-        hasSikapEmpty: (document.body.textContent || '').includes('Satelit SIKAP belum terhubung'),
-        hasNakhodaEmpty: (document.body.textContent || '').includes('Satelit Nakhoda belum terhubung'),
+        hasSikapEmpty: (document.body.textContent || '').includes('Sumber data SIKAP belum terhubung'),
+        hasNakhodaEmpty: (document.body.textContent || '').includes('Sumber data Nakhoda belum terhubung'),
         execHasTerputus: execTxt.includes('Terputus') && !execTxt.includes('Terkendali')
       };
     });
@@ -1333,7 +1372,7 @@ async function inspectPage(page, name) {
       h1: (document.getElementById('rc-h1') || {}).textContent || '',
       hash: window.location.hash,
       tabSel: document.querySelector('[data-rc-tab="anggaran"]')?.getAttribute('aria-selected'),
-      ovActive: document.querySelector('.topnav-item[data-nav="overview"]')?.classList.contains('active'),
+      rcNavActive: document.querySelector('.topnav-item[data-nav="rincian"]')?.classList.contains('active'),
       mingguanRows: document.querySelectorAll('#rc-tb-mingguan tr').length
     }));
 
@@ -1466,14 +1505,21 @@ async function inspectPage(page, name) {
       await page.waitForSelector('#modal-nd-print:not(.n-hidden)', { timeout: 6000 });
       const modalState = await page.evaluate(() => {
         const tgl = document.getElementById('nd-f-tgl');
+        const adv = document.getElementById('nd-adv-box');
         return {
           hasHal: Boolean((document.getElementById('nd-f-hal') || {}).value),
           hasDari: Boolean((document.getElementById('nd-f-dari') || {}).value),
-          tglLocked: Boolean(tgl && /return false/i.test(tgl.getAttribute('onkeydown') || '') && /return false/i.test(tgl.getAttribute('onpaste') || ''))
+          tglLocked: Boolean(tgl && /return false/i.test(tgl.getAttribute('onkeydown') || '') && /return false/i.test(tgl.getAttribute('onpaste') || '')),
+          advClosedByDefault: Boolean(adv && !adv.open)
         };
       });
       if (shotName === '13b-print-rincian-anggaran.png') {
         await page.screenshot({ path: path.join(OUT_DIR, '13e-print-modal-ui.png'), fullPage: true });
+        await page.screenshot({ path: path.join(OUT_DIR, '14b-print-modal-compact.png'), fullPage: true });
+        await page.click('#nd-adv-box > summary');
+        await page.waitForTimeout(100);
+        modalState.advOpenedOnClick = await page.evaluate(() => Boolean((document.getElementById('nd-adv-box') || {}).open));
+        await page.fill('#nd-f-nomor', 'ND-99/DJPSDKP.3/XI/2026');
       }
       await page.click('#nd-btn-execute');
       await page.waitForFunction(() => window.__ndPrintCalls > 0 && !!document.querySelector('#nd-print-root .nd-doc'), { timeout: 8000 });
@@ -1532,7 +1578,7 @@ async function inspectPage(page, name) {
     const ndRincianRes = await runPrintCheck(
       () => page.click('.rc-meta-act .nd-print-btn'),
       '13b-print-rincian-anggaran.png',
-      async (t) => t.includes('LAMPIRAN I NOTA DINAS')
+      async (t) => t.includes('LAMPIRAN I NOTA DINAS') && t.includes('ND-99/DJPSDKP.3/XI/2026')
     );
 
     // 13a: Ikhtisar
@@ -1542,7 +1588,7 @@ async function inspectPage(page, name) {
     const ndOverviewRes = await runPrintCheck(
       () => page.click('.filter-periode .nd-print-btn'),
       '13a-print-ikhtisar.png',
-      async (t) => t.includes('Ringkasan Kinerja Lintas Satelit') && t.includes('rekapitulasi armada bawaan')
+      async (t) => t.includes('Ringkasan Kinerja Sumber Data Unit Kerja') && t.includes('rekapitulasi armada bawaan')
     );
 
     // 13c: Profil Kapal
@@ -1579,16 +1625,19 @@ async function inspectPage(page, name) {
       modal: { hasKop: ndModalRes.docAudit.hasKop, extraOk: ndModalRes.extraOk }
     }));
 
-    // Skenario 11: STAF RBAC (0 .is-drill di Ikhtisar & #rincian dialihkan kembali ke overview)
+    // Skenario 11: STAF RBAC (0 .is-drill di Ikhtisar, #nav-rincian tersembunyi, banner peran STAF tampil, & #rincian dialihkan kembali ke overview)
     await page.evaluate(() => {
       window.__auditSetUser({ role: 'STAF', divisiId: 'DIV-TU' });
       APP.user.role = 'STAF';
       APP.user.divisiId = 'DIV-TU';
+      if (typeof _renderDock === 'function') _renderDock();
       _routeTo('overview');
     });
     await page.waitForSelector('#ov-kpi-row .kpi-card', { timeout: 10000 });
     await page.waitForTimeout(300);
     const stafOvDrillCount = await page.evaluate(() => document.querySelectorAll('.is-drill').length);
+    const stafHasRincianTab = await page.evaluate(() => !!document.getElementById('nav-rincian'));
+    const stafHasRoleNote = await page.evaluate(() => !!document.querySelector('.ov-role-note'));
     await page.evaluate(() => { window.location.hash = 'rincian'; });
     await page.waitForTimeout(250);
     const stafHashBlocked = await page.evaluate(() => APP.currentView === 'overview' && !document.getElementById('rc-root'));
@@ -1596,7 +1645,7 @@ async function inspectPage(page, name) {
     const rcState = {
       s1, afterSearchMingguan, firstRowBeforeSort, firstRowAfterSort, csvFilename, printTopbarHidden,
       modalHistRows, armadaProfilName, execDrillTab, aknFilterVal, wppFilterVal, discRcState,
-      stafOvDrillCount, stafHashBlocked
+      stafOvDrillCount, stafHasRincianTab, stafHasRoleNote, stafHashBlocked
     };
     console.log('[AUDIT] rincian-e2e:', JSON.stringify(rcState));
 
@@ -1612,6 +1661,10 @@ async function inspectPage(page, name) {
     if (overviewNavState.navBarHeight < 40) failures.push('navBarHeight=' + overviewNavState.navBarHeight);
     if (overviewNavState.dockDisplay !== 'none') failures.push('desktopDockDisplay=' + overviewNavState.dockDisplay);
     if (overviewNavState.hasNotifTab) failures.push('duplicateNotifTab=true');
+    if (!overviewNavState.hasRincianTab) failures.push('missingRincianTab=true');
+    if (!overviewNavState.ovNoTechLeak) failures.push('ovTechLeak=' + overviewNavState.ovTechLeakToken);
+    if (!singleRow1024) failures.push('navWrapped1024=true');
+    if (!drawerState || drawerState.cardCount < 1 || !drawerState.buttonsFit) failures.push('drawerState=' + JSON.stringify(drawerState));
     if (overviewNavState.kapalLabel !== 'Kapal Terbaik') failures.push('kapalLabel=' + overviewNavState.kapalLabel);
     if (!overviewNavState.singleRow) failures.push('navWrapped');
     if (overviewNavState.headerTop < overviewNavState.topbarBottom - 1) failures.push('headerOverlappedByTopbar=' + overviewNavState.headerTop + '<' + overviewNavState.topbarBottom);
@@ -1629,7 +1682,7 @@ async function inspectPage(page, name) {
     if (!kgdState.hasTitle || kgdState.kpiCells !== 3 || kgdState.beforeSearch !== 4 || kgdState.afterSearch !== 1 || !kgdState.dateLockedForm || !kgdState.dateLockedRevisi || !headerRangeLocked || kgdState.hasRawUserId) {
       failures.push('kgdState=' + JSON.stringify(Object.assign({}, kgdState, { headerRangeLocked })));
     }
-    if (!fase5E2E || !fase5E2E.pickerCalled || !fase5E2E.dateAntiTypeOk || !fase5E2E.afterSubmitCheck || !fase5E2E.hdSubmitEvidence.hasHumanSource || !fase5E2E.hdSubmitEvidence.hasFile || !fase5E2E.afterRevisiCheck || !fase5E2E.hdCarryEvidence || !fase5E2E.afterAnulirOk) {
+    if (!fase5E2E || !fase5E2E.pickerCalled || !fase5E2E.dateAntiTypeOk || !fase5E2E.afterSubmitCheck || !fase5E2E.hdSubmitEvidence.hasHumanSource || !fase5E2E.hdSubmitEvidence.hasFile || !fase5E2E.afterRevisiCheck || !fase5E2E.hdCarryEvidence || !fase5E2E.afterAnulirOk || !fase5E2E.kgdModalPolish) {
       failures.push('fase5E2E=' + JSON.stringify(fase5E2E));
     }
     if (!ntfState.summaryText.includes('3 belum dibaca') || ntfState.kpiGridCount !== 0 || ntfState.dots < 1 || ntfState.rows !== 5) {
@@ -1647,7 +1700,7 @@ async function inspectPage(page, name) {
     if (!discUiState.chipsHidden || discUiState.connectBtns !== 2 || !discUiState.hasSikapEmpty || !discUiState.hasNakhodaEmpty || !discUiState.execHasTerputus || !routedToSatelit) {
       failures.push('discUiState=' + JSON.stringify(Object.assign({}, discUiState, { routedToSatelit })));
     }
-    if (!rcState.s1.h1.includes('Rincian Anggaran') || rcState.s1.hash !== '#rincian' || rcState.s1.tabSel !== 'true' || !rcState.s1.ovActive || rcState.s1.mingguanRows !== 25) {
+    if (!rcState.s1.h1.includes('Rincian Anggaran') || rcState.s1.hash !== '#rincian' || rcState.s1.tabSel !== 'true' || !rcState.s1.rcNavActive || rcState.s1.mingguanRows !== 25) {
       failures.push('rcS1=' + JSON.stringify(rcState.s1));
     }
     if (!(rcState.afterSearchMingguan > 0 && rcState.afterSearchMingguan < 25) || rcState.firstRowBeforeSort === rcState.firstRowAfterSort) {
@@ -1662,8 +1715,11 @@ async function inspectPage(page, name) {
     if (!rcState.discRcState.title.includes('belum terhubung') || rcState.discRcState.hasAdminBtn || !rcState.discRcState.txt.includes('Super Administrator')) {
       failures.push('rcDisc=' + JSON.stringify(rcState.discRcState));
     }
-    if (rcState.stafOvDrillCount !== 0 || !rcState.stafHashBlocked) {
-      failures.push('rcStafRbac=' + JSON.stringify({ drill: rcState.stafOvDrillCount, blocked: rcState.stafHashBlocked }));
+    if (rcState.stafOvDrillCount !== 0 || rcState.stafHasRincianTab || !rcState.stafHasRoleNote || !rcState.stafHashBlocked) {
+      failures.push('rcStafRbac=' + JSON.stringify({ drill: rcState.stafOvDrillCount, nav: rcState.stafHasRincianTab, note: rcState.stafHasRoleNote, blocked: rcState.stafHashBlocked }));
+    }
+    if (!fase9PrintState.ndRincianRes || !fase9PrintState.ndRincianRes.modalState.advOpenedOnClick) {
+      failures.push('ndAdvBoxToggleFailed');
     }
     [
       ['ndRincian', fase9PrintState.ndRincianRes],
@@ -1671,7 +1727,7 @@ async function inspectPage(page, name) {
       ['ndProfil', fase9PrintState.ndProfilRes],
       ['ndModal', fase9PrintState.ndModalRes]
     ].forEach(([lbl, res]) => {
-      if (!res || !res.modalState.hasHal || !res.modalState.hasDari || !res.modalState.tglLocked) {
+      if (!res || !res.modalState.hasHal || !res.modalState.hasDari || !res.modalState.tglLocked || !res.modalState.advClosedByDefault) {
         failures.push(lbl + ':modal=' + JSON.stringify(res && res.modalState));
       }
       const d = res && res.docAudit;

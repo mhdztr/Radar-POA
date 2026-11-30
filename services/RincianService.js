@@ -247,7 +247,7 @@ function _rcHuman(tok) {
   });
   var acr = {
     'Ii': 'II', 'Iii': 'III', 'Iv': 'IV', 'Vi': 'VI', 'Vii': 'VII', 'Viii': 'VIII', 'Ix': 'IX',
-    'Pns': 'PNS', 'P3k': 'P3K', 'Pppk': 'P3K', 'Pjlp': 'PJLP', 'Upt': 'UPT', 'Poa': 'POA',
+    'Pns': 'PNS', 'P3k': 'PPPK', 'Pppk': 'PPPK', 'Pjlp': 'PJLP', 'Upt': 'UPT', 'Poa': 'POA',
     'Bmn': 'BMN', 'Stnk': 'STNK', 'Sp2d': 'SP2D', 'Abt': 'ABT', 'Bst': 'BST', 'Sk': 'SK',
     'Kkm': 'KKM', 'Wpp': 'WPP', 'Sdm': 'SDM', 'Tik': 'TIK', 'Tu': 'TU', 'Bast': 'BAST',
     'Akn': 'AKN', 'Rup': 'RUP'
@@ -700,8 +700,8 @@ function _rcAnggaran(ctx) {
     source: { label: 'SIKAP', tone: 'sikap', connected: true, note: '' },
     summary: [
       { label: 'Pagu Total', value: paguTotal, fmt: 'rp', sub: 'Reguler Rp ' + _dashCompact(paguReg) + ' \u00B7 ABT Rp ' + _dashCompact(paguAbt), tone: 'sikap' },
-      { label: 'Realisasi SP2D', value: sp2dPct, fmt: 'pct', sub: 'Rp ' + _dashCompact(sp2dYtd) + ' YTD', tone: 'sikap' },
-      { label: 'Realisasi Akrual', value: akrualPct, fmt: 'pct', sub: 'Rp ' + _dashCompact(akrYtd) + ' YTD', tone: 'info' },
+      { label: 'Realisasi SP2D', value: sp2dPct, fmt: 'pct', sub: 'Rp ' + _dashCompact(sp2dYtd) + ' s.d. bulan ini', tone: 'sikap' },
+      { label: 'Realisasi Akrual', value: akrualPct, fmt: 'pct', sub: 'Rp ' + _dashCompact(akrYtd) + ' s.d. bulan ini', tone: 'info' },
       { label: 'Tagihan Belum Cair', value: belumCair, fmt: 'rp', sub: 'Selisih Akrual dan SP2D', tone: gapPoin > RC_THRESHOLD.GAP_AKRUAL_POIN ? 'warn' : 'neut' },
       { label: 'Proyeksi Akhir Tahun', value: proyeksiPct, fmt: 'pct', sub: 'Laju rata-rata ' + endMonthCount + ' bulan', tone: proyeksiPct < RC_THRESHOLD.PROYEKSI_MIN_PCT ? 'warn' : 'ok' }
     ],
@@ -1713,7 +1713,7 @@ function _rcAwak(ctx) {
     {
       id: 'kontrak',
       title: 'Kontrak Berakhir dalam 90 Hari',
-      desc: 'Masa kontrak P3K Paruh Waktu dan PJLP yang memerlukan perpanjangan',
+      desc: 'Masa kontrak PPPK Paruh Waktu dan PJLP yang memerlukan perpanjangan',
       columns: [
         { key: 'nama',     label: 'Nama',     type: 'text',  align: 'left' },
         { key: 'kategori', label: 'Kategori', type: 'text',  align: 'left' },
@@ -1782,7 +1782,7 @@ function _rcAwak(ctx) {
       { label: 'Awak Kapal POA', value: latestAkn.poa, fmt: 'num', sub: _dashFmtDecId(_rcPct(latestAkn.poa, latestAkn.kes, 1), 1) + '% dari total AKN', tone: 'nakhoda' },
       { label: 'Laik Sijil', value: laikCount + ' / ' + (evalCount || 34) + ' kapal', fmt: 'text', sub: kurangOut.length + ' kapal kurang awak', tone: kurangOut.length > 0 ? 'warn' : 'ok' },
       { label: 'Sertifikat Kedaluwarsa', value: srtExpired, fmt: 'num', sub: srtWarn + ' habis \u2264 90 hari', tone: srtExpired > 0 ? 'crit' : 'ok' },
-      { label: 'Kontrak Berakhir \u2264 90 Hari', value: kontrakOut.length, fmt: 'num', sub: 'P3K Paruh Waktu & PJLP', tone: kontrakOut.length > 0 ? 'warn' : 'ok' }
+      { label: 'Kontrak Berakhir \u2264 90 Hari', value: kontrakOut.length, fmt: 'num', sub: 'PPPK Paruh Waktu & PJLP', tone: kontrakOut.length > 0 ? 'warn' : 'ok' }
     ],
     findings: _rcSortFindings(findings),
     charts: [
@@ -2064,7 +2064,7 @@ function _rcKegiatan(ctx) {
     title: 'Rincian Kegiatan Direktorat',
     source: { label: 'Pusat', tone: 'pusat', connected: true, note: '' },
     summary: [
-      { label: 'Kegiatan YTD', value: ytdCount, fmt: 'num', sub: 'Akumulasi tahun ' + ctx.year, tone: 'pusat' },
+      { label: 'Kegiatan Tahun Berjalan', value: ytdCount, fmt: 'num', sub: 'Akumulasi tahun ' + ctx.year, tone: 'pusat' },
       { label: 'Kegiatan Periode Ini', value: inRangeRows.length, fmt: 'num', sub: ctx.periodeLabel, tone: 'pusat' },
       { label: 'Rata-rata per Bulan', value: _dashFmtDecId(rataBulan, 1), fmt: 'text', sub: 'Laju agenda ' + endMonths + ' bulan', tone: 'info' },
       { label: 'Dengan Lampiran', value: denganLampiran, fmt: 'num', sub: _dashFmtDecId(_rcPct(denganLampiran, inRangeRows.length, 1), 1) + '% periode ini', tone: tanpaLamp > 0 ? 'warn' : 'ok' }
@@ -2203,8 +2203,8 @@ function _rcKepatuhan(ctx) {
       status: badge,
       _detail: [
         ['Divisi', d.label],
-        ['Satelit Sumber', d.satelit],
-        ['Koneksi Satelit', d.connected ? 'Terhubung' : 'Belum terhubung'],
+        ['Aplikasi Unit', d.satelit],
+        ['Status Koneksi', d.connected ? 'Terhubung' : 'Belum terhubung'],
         ['Minggu Melapor (8 Minggu)', d.connected ? (okWeeks + ' / ' + cols.length) : '\u2014'],
         ['Kepatuhan', d.connected ? (_dashFmtDecId(pctDiv, 1) + '%') : '\u2014'],
         ['Laporan Terakhir', _rcFmtDateLabel(latestTs)]
@@ -2213,16 +2213,16 @@ function _rcKepatuhan(ctx) {
   });
 
   if (notConnectedCount > 0) {
-    findings.push({ tone: 'info', text: notConnectedCount + ' divisi menunggu integrasi satelit' });
+    findings.push({ tone: 'info', text: notConnectedCount + ' divisi menunggu integrasi sumber data unit' });
   }
 
   var patuhPct = totalSlot > 0 ? _rcPct(totalOk, totalSlot, 1) : 0;
 
   return {
     title: 'Rincian Kepatuhan Lapor',
-    source: { label: 'Federasi Satelit', tone: 'radar', connected: true, note: '' },
+    source: { label: 'Sumber Data Unit', tone: 'radar', connected: true, note: '' },
     summary: [
-      { label: 'Divisi Terhubung', value: divTerhubung + ' / ' + defs.length, fmt: 'text', sub: 'Satelit aktif terintegrasi', tone: 'primary' },
+      { label: 'Divisi Terhubung', value: divTerhubung + ' / ' + defs.length, fmt: 'text', sub: 'Aplikasi unit aktif terintegrasi', tone: 'primary' },
       { label: 'Melapor Minggu Ini', value: melaporMingguIni + ' / ' + divTerhubung, fmt: 'text', sub: 'Dari divisi yang terhubung', tone: melaporMingguIni === divTerhubung ? 'ok' : 'warn' },
       { label: 'Kepatuhan 8 Minggu', value: patuhPct, fmt: 'pct', sub: totalOk + ' dari ' + totalSlot + ' jadwal', tone: patuhPct >= 85 ? 'ok' : 'warn' },
       { label: 'Menunggu Integrasi', value: notConnectedCount, fmt: 'num', sub: 'Divisi belum terhubung', tone: 'neut' }
@@ -2235,7 +2235,7 @@ function _rcKepatuhan(ctx) {
       desc: 'Tingkat ketepatan laporan mingguan setiap unit kerja dalam 8 minggu terakhir',
       columns: [
         { key: 'divisi',   label: 'Divisi',          type: 'text',  align: 'left' },
-        { key: 'satelit',  label: 'Satelit',         type: 'text',  align: 'left' },
+        { key: 'satelit',  label: 'Aplikasi Unit',   type: 'text',  align: 'left' },
         { key: 'minggu',   label: 'Minggu Melapor',  type: 'num',   align: 'right' },
         { key: 'pct',      label: 'Kepatuhan',       type: 'pct',   align: 'right' },
         { key: 'terakhir', label: 'Laporan Terakhir',type: 'date',  align: 'left' },
