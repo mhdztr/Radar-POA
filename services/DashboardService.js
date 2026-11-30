@@ -44,57 +44,61 @@ function dashboard_getOverview(token, filter) {
     var melaporDetail = _dashMelaporDetailFromAgg(agg);
     var nMelapor = melaporDetail.filter(function (d) { return d.melapor; }).length;
 
-    // 4 Top KPI SiMata (PRD §3.3 & kompatibel dengan shell Overview)
+    // 4 Top KPI SiMata (ringkas & terstruktur)
     var headline = [
       {
-        label: 'Pagu & Serapan Anggaran (SP2D)',
-        source: 'SIKAP \u00B7 Anggaran',
+        label: 'Serapan SP2D',
+        source: 'SIKAP',
         sourceTone: 'sikap',
+        drill: 'anggaran',
         value: ang.sp2dPct,
         unit: '%',
-        sub: 'Realisasi Rp ' + _dashCompact(ang.realisasiSP2D) + ' \u00B7 Pagu Rp ' + _dashCompact(ang.paguTotal),
+        sub: 'Rp ' + _dashCompact(ang.realisasiSP2D) + ' / Rp ' + _dashCompact(ang.paguTotal),
         foot: {
-          left:  { lbl: 'SP2D YTD', val: 'Rp ' + _dashCompact(ang.realisasiSP2D) },
-          right: { lbl: 'Pagu',     val: 'Rp ' + _dashCompact(ang.paguTotal) }
+          left:  { lbl: '',     val: 'Rp ' + _dashCompact(ang.realisasiSP2D) },
+          right: { lbl: 'Pagu', val: 'Rp ' + _dashCompact(ang.paguTotal) }
         },
         pct: ang.sp2dPct
       },
       {
-        label: 'Postur Awak Kapal (Nakhoda)',
-        source: 'NAKHODA \u00B7 Postur AKN',
+        label: 'Awak Kapal',
+        source: 'Nakhoda',
         sourceTone: 'nakhoda',
+        drill: 'awak',
         value: n.akn.keseluruhan,
-        unit: 'personel',
-        sub: 'AKN POA ' + n.akn.poa + ' orang \u00B7 Sertifikat aktif ' + n.kompetensi.berlaku,
+        unit: '',
+        sub: _dashIntId(n.akn.poa) + ' POA \u00B7 ' + _dashIntId(n.kompetensi.kedaluwarsa) + ' sert. habis',
         foot: {
-          left:  { lbl: 'POA',         val: n.akn.poa + ' orang' },
-          right: { lbl: 'Kedaluwarsa', val: n.kompetensi.kedaluwarsa + ' sert.' }
+          left:  { lbl: 'POA',   val: _dashIntId(n.akn.poa) },
+          right: { lbl: 'Habis', val: _dashIntId(n.kompetensi.kedaluwarsa) + ' sert.' }
         },
         pct: n.akn.keseluruhan > 0 ? Math.round(n.akn.poa / n.akn.keseluruhan * 100) : 0
       },
       {
-        label: 'Kesiapan Armada Kapal Besar',
-        source: 'ARMADA \u00B7 ' + totalArmada + ' Kapal',
+        label: 'Kesiapan Armada',
+        source: 'Armada',
         sourceTone: 'radar',
+        drill: 'armada',
         value: siapCount,
         unit: '/ ' + totalArmada,
-        sub: opCount + ' Operasional \u00B7 ' + pangkalanCount + ' Siap Pangkalan \u00B7 ' + galanganCount + ' Galangan',
+        sub: opCount + ' operasi \u00B7 ' + pangkalanCount + ' pangkalan \u00B7 ' + galanganCount + ' galangan',
         foot: {
-          left:  { lbl: 'Siap',     val: siapCount + ' kapal' },
-          right: { lbl: 'Galangan', val: galanganCount + ' kapal' }
+          left:  { lbl: 'Operasi',  val: String(opCount) },
+          right: { lbl: 'Galangan', val: String(galanganCount) }
         },
         pct: siapPct
       },
       {
-        label: 'Kegiatan Direktorat (YTD)',
-        source: 'PUSAT \u00B7 Kegiatan Dit.',
+        label: 'Kegiatan Direktorat',
+        source: 'Pusat',
         sourceTone: 'pusat',
+        drill: 'kegiatan',
         value: p.kegiatanYtd,
-        unit: 'kegiatan',
-        sub: 'Periode ini ' + p.kegiatanPeriode + ' kegiatan \u00B7 ' + nMelapor + '/7 divisi melapor',
+        unit: '',
+        sub: p.kegiatanPeriode + ' bulan ini \u00B7 ' + _dashConnectedCount(agg.satellites) + ' unit aktif',
         foot: {
-          left:  { lbl: 'Periode Ini', val: p.kegiatanPeriode + ' keg.' },
-          right: { lbl: 'Satelit Aktif', val: _dashConnectedCount(agg.satellites) + ' sumber' }
+          left:  { lbl: 'Bulan ini', val: String(p.kegiatanPeriode) },
+          right: { lbl: 'Unit terhubung', val: _dashConnectedCount(agg.satellites) + ' aktif' }
         },
         pct: Math.round(nMelapor / 7 * 100)
       }
@@ -116,8 +120,8 @@ function dashboard_getOverview(token, filter) {
         order: 0,
         span: 6,
         metrics: [
-          { lbl: 'Realisasi SP2D (YTD)',   val: ang.sp2dPct,   unit: '%',   prog: true },
-          { lbl: 'Realisasi Akrual (YTD)', val: ang.akrualPct, unit: '%',   prog: true },
+          { lbl: 'Realisasi SP2D (s.d. bulan ini)',   val: ang.sp2dPct,   unit: '%',   prog: true },
+          { lbl: 'Realisasi Akrual (s.d. bulan ini)', val: ang.akrualPct, unit: '%',   prog: true },
           { lbl: 'Sisa Pagu SP2D',         val: ang.sisaSP2D,  unit: 'Rp',  prog: false,
             badge: s.connected ? (Math.max(0, 100 - ang.sp2dPct) + '% Sisa') : 'Belum Terhubung',
             tone: s.connected ? 'info' : 'warn' }
@@ -132,7 +136,7 @@ function dashboard_getOverview(token, filter) {
         viz: {
           type: 'cols',
           fmt: 'rp',
-          caption: 'Realisasi per bulan (YTD)',
+          caption: 'Realisasi per bulan (Tahun berjalan)',
           series: [{ name: 'SP2D', tone: 'deep' }, { name: 'Akrual', tone: 'light' }],
           groups: months.map(function (m, i) {
             return { label: m, vals: [ang.sp2dMonthly[i] || 0, ang.akrualMonthly[i] || 0] };
@@ -140,7 +144,7 @@ function dashboard_getOverview(token, filter) {
         }
       },
       {
-        title: 'Cakupan Laporan & Satelit',
+        title: 'Cakupan Laporan Unit',
         order: 1,
         span: 6,
         metrics: [
@@ -194,26 +198,26 @@ function dashboard_getOverview(token, filter) {
         order: 4,
         span: 6,
         metrics: [
-          { lbl: 'Kegiatan Terlaksana (YTD)', val: p.kegiatanYtd,     unit: 'kegiatan', prog: false },
+          { lbl: 'Kegiatan Terlaksana (Tahun berjalan)', val: p.kegiatanYtd,     unit: 'kegiatan', prog: false },
           { lbl: 'Kegiatan Periode Ini',      val: p.kegiatanPeriode, unit: 'kegiatan', prog: false },
           { lbl: 'Pencatatan Terakhir',       val: p.terakhirDicatat ? _dashFmtDate(p.terakhirDicatat) : '\u2014', unit: '', prog: false }
         ],
         stack: {
           caption: 'Intensitas Kegiatan Direktorat',
           segments: [
-            { label: 'YTD',         val: p.kegiatanYtd,     tone: 'deep' },
+            { label: 'Tahun berjalan', val: p.kegiatanYtd,     tone: 'deep' },
             { label: 'Periode Ini', val: p.kegiatanPeriode, tone: 'soft' }
           ]
         },
         viz: null
       },
       {
-        title: 'Satelit Dalam Integrasi (Sistik, Siaga, Operasi)',
+        title: 'Aplikasi Unit Dalam Integrasi (Sistik, Siaga, Operasi)',
         order: 5,
         span: 6,
         metrics: [
           { lbl: 'Sistik (Logistik)', val: agg.satellites.SISTIK.connected ? 'Terhubung' : 'Menunggu Integrasi', unit: '', prog: false },
-          { lbl: 'Siaga (Harwat)',    val: agg.satellites.SIAGA.connected ? 'Terhubung' : 'Menunggu Integrasi',  unit: '', prog: false },
+          { lbl: 'Siaga (Pemeliharaan)',    val: agg.satellites.SIAGA.connected ? 'Terhubung' : 'Menunggu Integrasi',  unit: '', prog: false },
           { lbl: 'Operasi & Pantau',  val: agg.satellites.OPERASI.connected ? 'Terhubung' : 'Menunggu Integrasi', unit: '', prog: false }
         ],
         stack: null,
@@ -222,7 +226,9 @@ function dashboard_getOverview(token, filter) {
     ];
 
     var aknLabels = AKN_KATEGORI_LIST.map(function (kat) {
-      return kat === 'P3K_PARUH_WAKTU' ? 'P3K Paruh' : kat.replace(/_/g, ' ');
+      if (kat === 'P3K') return 'PPPK';
+      if (kat === 'P3K_PARUH_WAKTU') return 'PPPK Paruh';
+      return kat.replace(/_/g, ' ');
     });
     var aknKes = AKN_KATEGORI_LIST.map(function (kat) {
       return Number(((n.akn.byKategori && n.akn.byKategori[kat]) || {}).keseluruhan) || 0;
@@ -233,80 +239,87 @@ function dashboard_getOverview(token, filter) {
 
     var executiveGrid = [
       {
-        unit: 'Tata Usaha \u2014 Anggaran',
+        unit: 'Tata Usaha',
         satelit: 'SIKAP',
         satTone: 'sikap',
+        drill: 'anggaran',
         connected: !!s.connected,
-        indikatorKunci: 'Serapan SP2D & Akrual YTD',
+        indikatorKunci: 'Anggaran SP2D',
         capaian: 'Rp ' + _dashCompact(ang.realisasiSP2D) + ' (' + _dashFmtDecId(ang.sp2dPct, 1) + '%)',
-        pembanding: 'Pagu Rp ' + _dashCompact(ang.paguTotal) + ' \u00B7 Akrual ' + _dashFmtDecId(ang.akrualPct, 1) + '%',
-        statusTeks: s.connected ? 'Tersinkron' : 'Belum Terhubung',
+        pembanding: 'Akrual ' + _dashFmtDecId(ang.akrualPct, 1) + '% \u00B7 Pagu Rp ' + _dashCompact(ang.paguTotal),
+        statusTeks: s.connected ? 'Data Terbaru' : 'Terputus',
         statusTone: s.connected ? 'ok' : 'warn'
       },
       {
-        unit: 'Tata Usaha \u2014 BMN & Pengadaan',
+        unit: 'BMN & Pengadaan',
         satelit: 'SIKAP',
         satTone: 'sikap',
+        drill: 'bmn',
         connected: !!s.connected,
-        indikatorKunci: 'Aset BMN & Paket Pengadaan',
+        indikatorKunci: 'Aset & Paket',
         capaian: _dashIntId(s.bmn.totalUnit) + ' unit \u00B7 ' + _dashIntId(s.paket.totalPaket) + ' paket',
-        pembanding: 'Rusak berat ' + s.bmn.kondisi.RUSAK_BERAT + ' \u00B7 Progres fisik ' + _dashFmtDecId(s.paket.avgProgresFisik, 1) + '%',
-        statusTeks: s.bmn.dalamPenghapusan > 0 ? (s.bmn.dalamPenghapusan + ' Penghapusan') : 'Terkendali',
-        statusTone: s.bmn.kondisi.RUSAK_BERAT > 0 ? 'warn' : 'ok'
+        pembanding: 'Rusak berat ' + s.bmn.kondisi.RUSAK_BERAT + ' \u00B7 Fisik ' + _dashFmtDecId(s.paket.avgProgresFisik, 1) + '%',
+        statusTeks: !s.connected ? 'Terputus' : (s.bmn.dalamPenghapusan > 0 ? (s.bmn.dalamPenghapusan + ' Penghapusan') : 'Terkendali'),
+        statusTone: !s.connected ? 'warn' : (s.bmn.kondisi.RUSAK_BERAT > 0 ? 'warn' : 'ok')
       },
       {
-        unit: 'Pengawakan & Kompetensi',
+        unit: 'Pengawakan',
         satelit: 'Nakhoda',
         satTone: 'nakhoda',
+        drill: 'awak',
         connected: !!n.connected,
-        indikatorKunci: 'Postur AKN POA & Sijil Kapal',
-        capaian: _dashIntId(n.akn.poa) + ' / ' + _dashIntId(n.akn.keseluruhan) + ' personel',
-        pembanding: n.sijil.laikAwak + '/' + (n.sijil.totalKapalEvaluasi || totalArmada) + ' laik sijil \u00B7 ' + n.kompetensi.kedaluwarsa + ' sert. kedaluwarsa',
-        statusTeks: s.kepegawaian.disparitasNakhoda > 0 ? (s.kepegawaian.disparitasNakhoda + ' Disparitas TU') : 'Sinkron',
-        statusTone: s.kepegawaian.disparitasNakhoda > 0 ? 'warn' : 'ok'
+        indikatorKunci: 'AKN & Sijil',
+        capaian: _dashIntId(n.akn.poa) + ' / ' + _dashIntId(n.akn.keseluruhan) + ' awak',
+        pembanding: n.sijil.laikAwak + '/' + (n.sijil.totalKapalEvaluasi || totalArmada) + ' laik sijil \u00B7 ' + n.kompetensi.kedaluwarsa + ' habis',
+        statusTeks: !n.connected ? 'Terputus' : (s.kepegawaian.disparitasNakhoda > 0 ? (s.kepegawaian.disparitasNakhoda + ' Disparitas') : 'Sesuai'),
+        statusTone: !n.connected ? 'warn' : (s.kepegawaian.disparitasNakhoda > 0 ? 'warn' : 'ok')
       },
       {
-        unit: 'Kegiatan Direktorat',
+        unit: 'Direktorat',
         satelit: 'Pusat',
         satTone: 'pusat',
+        drill: 'kegiatan',
         connected: true,
-        indikatorKunci: 'Agenda Strategis Pimpinan (YTD)',
+        indikatorKunci: 'Kegiatan Tahun Berjalan',
         capaian: _dashIntId(p.kegiatanYtd) + ' kegiatan',
-        pembanding: 'Periode ini ' + _dashIntId(p.kegiatanPeriode) + ' \u00B7 Terakhir ' + (p.terakhirDicatat ? _dashFmtDateId(p.terakhirDicatat) : '\u2014'),
+        pembanding: _dashIntId(p.kegiatanPeriode) + ' periode ini' + (p.terakhirDicatat ? (' \u00B7 ' + _dashFmtDateId(p.terakhirDicatat)) : ''),
         statusTeks: 'Aktif',
         statusTone: 'ok'
       },
       {
-        unit: 'Logistik Armada',
+        unit: 'Logistik',
         satelit: 'Sistik',
         satTone: 'neut',
+        drill: null,
         connected: !!(agg.satellites.SISTIK && agg.satellites.SISTIK.connected),
-        indikatorKunci: 'BBM, Amunisi & Perbekalan',
+        indikatorKunci: 'BBM & Perbekalan',
         capaian: (agg.satellites.SISTIK && agg.satellites.SISTIK.connected) ? 'Terhubung' : '\u2014',
-        pembanding: 'Integrasi konektor satelit terjadwal',
-        statusTeks: (agg.satellites.SISTIK && agg.satellites.SISTIK.connected) ? 'Tersinkron' : 'Menunggu Integrasi',
+        pembanding: (agg.satellites.SISTIK && agg.satellites.SISTIK.connected) ? 'Aktif' : 'Belum terhubung',
+        statusTeks: (agg.satellites.SISTIK && agg.satellites.SISTIK.connected) ? 'Data Terbaru' : 'Menunggu Integrasi',
         statusTone: (agg.satellites.SISTIK && agg.satellites.SISTIK.connected) ? 'ok' : 'neut'
       },
       {
-        unit: 'Pemeliharaan & Perawatan',
+        unit: 'Pemeliharaan',
         satelit: 'Siaga',
         satTone: 'neut',
+        drill: 'armada',
         connected: !!(agg.satellites.SIAGA && agg.satellites.SIAGA.connected),
-        indikatorKunci: 'Status Docking & Harwat Kapal',
-        capaian: galanganCount + ' kapal galangan',
-        pembanding: 'Kesiapan dasar ' + siapCount + '/' + totalArmada + ' kapal besar',
-        statusTeks: (agg.satellites.SIAGA && agg.satellites.SIAGA.connected) ? 'Tersinkron' : 'Menunggu Integrasi',
+        indikatorKunci: 'Pemeliharaan & Galangan',
+        capaian: galanganCount + ' galangan',
+        pembanding: siapCount + '/' + totalArmada + ' siap',
+        statusTeks: (agg.satellites.SIAGA && agg.satellites.SIAGA.connected) ? 'Data Terbaru' : 'Menunggu Integrasi',
         statusTone: (agg.satellites.SIAGA && agg.satellites.SIAGA.connected) ? 'ok' : 'neut'
       },
       {
-        unit: 'Operasi & Pemantauan',
+        unit: 'Operasi',
         satelit: 'Operasi',
         satTone: 'neut',
+        drill: 'armada',
         connected: !!(agg.satellites.OPERASI && agg.satellites.OPERASI.connected),
-        indikatorKunci: 'Hari Layar & Disposisi WPPNRI',
-        capaian: opCount + ' operasional \u00B7 ' + pangkalanCount + ' pangkalan',
-        pembanding: 'WPPNRI 571\u2013718 (' + totalArmada + ' kapal besar)',
-        statusTeks: (agg.satellites.OPERASI && agg.satellites.OPERASI.connected) ? 'Tersinkron' : 'Menunggu Integrasi',
+        indikatorKunci: 'Hari Layar & WPP',
+        capaian: opCount + ' operasi \u00B7 ' + pangkalanCount + ' pangkalan',
+        pembanding: 'WPP 571\u2013718',
+        statusTeks: (agg.satellites.OPERASI && agg.satellites.OPERASI.connected) ? 'Data Terbaru' : 'Menunggu Integrasi',
         statusTone: (agg.satellites.OPERASI && agg.satellites.OPERASI.connected) ? 'ok' : 'neut'
       }
     ];
@@ -440,8 +453,16 @@ function dashboard_profilKapal(token, params) {
       };
     });
 
+    var totalNilaiBmn = asetKapal.reduce(function (sum, b) {
+      return sum + (Number(b['NilaiBuku']) || 0);
+    }, 0);
     var statusKesiapan = fleetSeed ? (fleetSeed.status !== 'GALANGAN') : kapalInfo.statusAktif;
     var dockingAktif = fleetSeed ? (fleetSeed.status === 'GALANGAN') : false;
+    var statusTaktis = fleetSeed ? fleetSeed.status : (statusKesiapan ? 'OPERASIONAL' : 'GALANGAN');
+    var statusLabel = statusTaktis === 'OPERASIONAL' ? 'Operasional di Laut'
+      : (statusTaktis === 'SIAP_PANGKALAN' ? 'Siap di Pangkalan' : 'Pemeliharaan Galangan');
+    kapalInfo.statusTaktis = statusTaktis;
+    kapalInfo.statusLabel = statusLabel;
 
     return {
       success: true,
@@ -449,14 +470,17 @@ function dashboard_profilKapal(token, params) {
         kapal: kapalInfo,
         summary: {
           statusKesiapan: statusKesiapan,
-          statusTaktis: fleetSeed ? fleetSeed.status : (statusKesiapan ? 'SIAP' : 'GALANGAN'),
+          statusTaktis: statusTaktis,
+          statusLabel: statusLabel,
           statusKesiapanPeriode: getCurrentPeriode(),
           penyebabTidakSiap: dockingAktif ? 'Pemeliharaan terencana di galangan' : '',
           dockingAktif: dockingAktif,
           lokasiDocking: dockingAktif && fleetSeed ? fleetSeed.pangkalan : '',
           totalHariOperasiLaut: fleetSeed ? fleetSeed.hari : 0,
           totalKruAktif: kruAktif.length,
-          totalBmnKapal: asetKapal.length
+          totalBmnKapal: asetKapal.length,
+          totalNilaiBmn: totalNilaiBmn,
+          totalNilaiBmnLabel: totalNilaiBmn > 0 ? ('Rp ' + _dashCompact(totalNilaiBmn)) : '\u2014'
         },
         kruAktif: kruAktif,
         asetKapal: asetList,
@@ -725,6 +749,8 @@ function dashboard_getScoringKapalTerbaik(token, filter) {
 
     var rawList = FLEET_34_TACTICAL_SEED.map(function (k, idx) {
       var clsInfo = _dashResolveShipClass(k.kelasKapal, k.kelas, k.panjangMeter);
+      var statusLabel = k.status === 'OPERASIONAL' ? 'Operasional di Laut'
+        : (k.status === 'SIAP_PANGKALAN' ? 'Siap di Pangkalan' : 'Pemeliharaan Galangan');
       var hari = Math.round(k.hari / 3.5);
       var kia = idx % 4 === 0 ? (idx % 8 === 0 ? 2 : 1) : 0;
       var kii = idx % 3 === 0 ? (idx % 6 === 0 ? 3 : 1) : 0;
@@ -736,7 +762,8 @@ function dashboard_getScoringKapalTerbaik(token, filter) {
         id: k.id, nama: k.nama, kelas: k.kelas,
         kelasKapal: clsInfo.kelasKapal, kelasRomawi: clsInfo.kelasRomawi,
         kelasLabel: clsInfo.kelasLabel, panjangMeter: clsInfo.panjangMeter,
-        wpp: k.wpp, pangkalan: k.pangkalan, komandan: k.komandan, status: k.status,
+        wpp: k.wpp, pangkalan: k.pangkalan, komandan: k.komandan,
+        status: k.status, statusLabel: statusLabel, eligiblePodium: k.status !== 'GALANGAN',
         hariLayar: hari, kia: kia, kii: kii, rumpon: rump,
         poinPenindakan: poinPenindakan, volumeRiksa: riksa, valuasi: valuasi
       };
@@ -759,17 +786,21 @@ function dashboard_getScoringKapalTerbaik(token, filter) {
     });
 
     rawList.sort(function (a, b) {
+      if (a.eligiblePodium !== b.eligiblePodium) return a.eligiblePodium ? -1 : 1;
       if (b.skor !== a.skor) return b.skor - a.skor;
       if (b.hariLayar !== a.hariLayar) return b.hariLayar - a.hariLayar;
       return b.poinPenindakan - a.poinPenindakan;
     });
 
     var sumHari = 0, sumTangkapan = 0, sumSkor = 0;
+    var eligibleCount = 0, galanganCount = 0;
     rawList.forEach(function (r, idx) {
       r.rank = idx + 1;
       sumHari += r.hariLayar;
       sumTangkapan += (r.kia + r.kii);
       sumSkor += r.skor;
+      if (r.eligiblePodium) eligibleCount++;
+      else galanganCount++;
     });
 
     var twNames = ['TW I (Jan \u2013 Mar)', 'TW II (Apr \u2013 Jun)', 'TW III (Jul \u2013 Sep)', 'TW IV (Okt \u2013 Des)'];
@@ -780,10 +811,12 @@ function dashboard_getScoringKapalTerbaik(token, filter) {
         triwulan: triwulan,
         triwulanLabel: twNames[triwulan - 1] + ' ' + year,
         totalArmada: 34,
+        eligibleCount: eligibleCount,
+        galanganCount: galanganCount,
         totalHariLayar: sumHari,
         totalTangkapan: sumTangkapan,
         rerataSkor: rawList.length > 0 ? Math.round((sumSkor / rawList.length) * 10) / 10 : 0,
-        top3: rawList.slice(0, 3),
+        top3: rawList.filter(function (r) { return r.eligiblePodium; }).slice(0, 3),
         leaderboard: rawList
       }
     };

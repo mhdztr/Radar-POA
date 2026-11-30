@@ -13,9 +13,9 @@ Agar **Radar POA** langsung dikenali sebagai portal agregasi tingkat Direktorat 
 
 | Dimensi Visual | **SIKAP** *(Subbag TU)* | **Nakhoda** *(Timja Pengawakan)* | **Radar POA v2.0** *(Pusat Agregasi Dit. POA)* |
 |---|---|---|---|
-| **Dunia Visual** | Portal Bendahara Frosted Mineral | Buku Besar Akromatik (*Achromatic Ledger*) | **Full-Width Hydrographic Briefing & Floating Maritime Dock** |
-| **Navigasi Utama** | Top-Bar putih bersekat + glassmorphic subnav | Sidebar kiri terang `#F2F4F7` | **Top Institutional Bar (`56px`, `#FFFFFF`) + Floating Bottom Maritime Dock (`#0E1722`)** berindikator `#C88A2E` |
-| **Kanvas & Ruang Kerja** | Porcelain `#F8FAFC` + blur header | Cool slate `#F2F4F7` | **Kanvas Hidrografis Penuh (`#F4F7F9`, `max-width: 1440px`, margin kiri-kanan seimbang)** tanpa bilah samping permanen |
+| **Dunia Visual** | Portal Bendahara Frosted Mineral | Buku Besar Akromatik (*Achromatic Ledger*) | **Full-Width Hydrographic Briefing & Two-Tier Deep Admiralty Header** |
+| **Navigasi Utama** | Top-Bar putih bersekat + glassmorphic subnav | Sidebar kiri terang `#F2F4F7` | **Two-Tier Header (`56px` Deep Admiralty Brand Bar berwatermark grid radar + `44px` Frosted Nav Tab Bar bergaris bawah `#0B4F6C`)** di desktop; **Flush Mobile Bottom Tab Bar (`<= 768px`)** |
+| **Kanvas & Ruang Kerja** | Porcelain `#F8FAFC` + blur header | Cool slate `#F2F4F7` | **Kanvas Hidrografis Penuh (`#F4F7F9` + tekstur Asymmetric Delaunay Constellation Mesh `--pattern-constellation` `1600×960` full-bleed `cover`, `max-width: 1440px`)** berbingkai kedalaman optik konsentris (`12px/10px/8px/6px`) |
 | **Layar Autentikasi** | Kartu 2-ruang bergradasi hijau | Kartu form terpusat abu-abu dingin | **50/50 Photographic Split Screen** (#FAFCFD panel kanan berjangkar footer KKP/PSDKP + foto personel fokus tengah tanpa wajah terpotong) |
 | **Warna Aksi Primer** | Forest Jade `#064E3B` | Hitam Arang `#0F1720` | **Deep Admiralty Blue `#0B4F6C`** (`hover: #083B52`), hemat & fokus |
 | **Keluarga Huruf** | `Plus Jakarta Sans` | `Geist` + `Geist Mono` | **`Public Sans` tunggal** (`400 / 500 / 600`), **`<= 6` skala ukuran (`>= 12px`)**, wajib `tabular-nums`, format koma Indonesia |
@@ -27,14 +27,14 @@ Agar **Radar POA** langsung dikenali sebagai portal agregasi tingkat Direktorat 
 
 1. **Product (Produk):** Portal rekapitulasi data strategis dan monitoring disposisi armada nasional bagi Direktur POA, Pejabat Eselon, dan Kepala Divisi untuk mengawasi konsolidasi dari **SIKAP**, **Nakhoda**, **Sistik**, **Siaga**, dan **Operasi**, serta mencatat **Kegiatan Direktorat**.
 2. **Character (Karakter):** *Berwibawa, tenang, ringkas, presisi — berformat briefing eksekutif negara, bukan tumpukan kartu SaaS.*
-3. **World (Dunia & Material):** **Peta Hidrografis Resmi & Briefing Maritim Negara** — kanvas biru-abu sejuk yang netral dan tenang (`#F4F7F9`), pelat tabel putih bertepi tajam (`#FFFFFF`), aksen primer biru maritim (`#0B4F6C`), serta Floating Dark-Ink Maritime Dock (`#0E1722`) beraksen kuningan kompas (`#C88A2E`).
+3. **World (Dunia & Material):** **Peta Hidrografis Resmi & Briefing Maritim Negara** — kanvas biru-abu sejuk yang netral dan tenang (`#F4F7F9`), Tier 1 header maritim *Deep Admiralty* (`56px`) bermotif grid radar nautikal dengan kontrol kaca translusen, Tier 2 bilah tab *frosted glass* (`44px`), pelat kartu berbayangan optik berlapis (`12px` konsentris) dan bevel cahaya atas, serta aksen primer biru maritim (`#0B4F6C`).
 4. **Moments (Hanya 2 Momen Visual Utama, Sisanya Tenang):**
    - **Momen 1 — Peta Taktis 34 Kapal Berikon Siluet Kelas I–V (`68% / 32%`):** Peta Indonesia berskala jelas dengan **5 bentuk/skala ikon kapal berbeda** berdasarkan Kelas I–V PSDKP, warna status taktis, 0 pil label bertumpuk (`markerOverlaps === 0`), berdampingan dengan panel ringkasan WPP & disposisi armada di kanan.
-   - **Momen 2 — Analitik Asimetris (`65% / 35%`) & Tabel Monitoring Eksekutif Lintas Satelit:** Satu grafik kurva garis ganda SIKAP dominan (tanpa tumpukan area keruh) didampingi daftar postur AKN Nakhoda di sisi kanan, diikuti tepat **1 Tabel Terpadu Lintas Satelit** di bawah (menggantikan 6 kartu divisi duplikatif).
+   - **Momen 2 — Analitik Asimetris (`65% / 35%`) & Tabel Monitoring Eksekutif Lintas Satelit:** Satu grafik kurva garis ganda SIKAP dominan (gradien area vertikal halus + titik berbingkai putih) didampingi daftar postur AKN Nakhoda di sisi kanan, diikuti tepat **1 Tabel Terpadu Lintas Satelit** di bawah (menggantikan 6 kartu divisi duplikatif).
 5. **Signature (Detail Khas Konsisten):**
-   - **Floating Bottom Maritime Dock (`#0E1722` + `#C88A2E`)** di dasar layar utama.
-   - **Lambang Resmi Ditjen PSDKP (`#psdkp-crest-outline`)** pada panel masuk (`58×66px`), Top Bar (`28×32px`), dan Loading Splash (`48×54px`), tanpa lencana `[Dit. POA]` di sebelah merek.
-   - **Garis Tajuk Publikasi (`2px solid #0E1722`)** khusus untuk **1 strip ringkasan utama** per halaman, dipadukan angka `tabular-nums` rata kanan dengan koma desimal Indonesia.
+   - **Two-Tier Deep Admiralty + Frosted Header** (desktop `56px` Deep Admiralty + `44px` frosted nav bar berindikator pegas `#0B4F6C`) & **Flush Mobile Bottom Tab Bar** (`<= 768px`) menempel rapi di dasar layar.
+   - **Lambang Resmi Ditjen PSDKP (`#psdkp-crest-outline`)** pada panel masuk (`58×66px`), Top Bar (`30×34px`), dan Loading Splash (`48×54px`), tanpa lencana `[Dit. POA]` di sebelah merek.
+   - **Garis Tajuk Publikasi (`2.5px solid #0B4F6C`)** khusus untuk **1 strip ringkasan utama** per halaman, dipadukan angka `tabular-nums` rata kanan dengan koma desimal Indonesia.
 
 ---
 
@@ -43,30 +43,30 @@ Agar **Radar POA** langsung dikenali sebagai portal agregasi tingkat Direktorat 
 > [!IMPORTANT]
 > Audit visual membuktikan terlalu banyak pil warna pastel (`32` warna latar di `Ikhtisar`) merusak ketenangan dan fokus pimpinan. Dalam desain v2.0, **jumlah warna latar berbeda pada satu layar `Ikhtisar` wajib ditekan menjadi `<= 16`**.
 
-### 3.1 Floating Bottom Frosted Dock (`#app-dock`)
+### 3.1 Tinta Korporat & Permukaan Navigasi Terang (`#app-topbar` & `#app-dock`)
 - `--maritime-ink`: `#0E1722` (tinta gelap korporat untuk bingkai autentikasi, wordmark, dan tooltip peta)
 - `--maritime-ink-text`: `#F5F2EB`
-- `--dock-bg`: `rgba(255, 255, 255, 0.76)` (*Frosted White Glass* dengan `backdrop-filter: blur(22px) saturate(185%)`)
-- `--dock-hover`: `rgba(14, 23, 34, 0.06)`
-- `--dock-active`: `#0B4F6C` (*Deep Admiralty Blue* lewat pill meluncur `.dock-active-pill`, teks `#FFFFFF`)
-- `--dock-active-ink`: `#FFFFFF`
+- `--dock-bg`: `rgba(255, 255, 255, 0.96)` (Flush Mobile Bottom Tab Bar `<= 768px` bergaris batas atas `--border-card`)
+- `--dock-hover`: `#F4F7F9`
+- `--dock-active`: `#E1EFF5` (latar lembut tab aktif mobile, ikon & teks `#0B4F6C`)
+- `--dock-active-ink`: `#0B4F6C`
 - `--dock-ink`: `#14191F`
 - `--dock-ink-muted`: `#535D68`
 - `--dock-accent`: `#0B4F6C`
-- `--dock-border`: `rgba(14, 23, 34, 0.10)`
-- `--dock-highlight`: `inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 0 0 0 1px rgba(255, 255, 255, 0.45)`
-- `--dock-shadow`: `0 14px 36px -6px rgba(14, 23, 34, 0.16), 0 4px 12px -2px rgba(14, 23, 34, 0.07), 0 1px 2px rgba(14, 23, 34, 0.04)`
+- `--dock-border`: `#D1DCE5`
+- `--dock-highlight`: `inset 0 1px 0 rgba(255, 255, 255, 0.94)`
+- `--dock-shadow`: `0 -2px 10px rgba(14, 23, 34, 0.05)`
 
 ### 3.2 Kanvas Hidrografis & Permukaan Kerja
-- `--bg-ground`: `#F4F7F9` (kanvas kerja utama aplikasi — sangat netral agar konten berbicara)
-- `--bg-header`: `#FFFFFF` (Top Institutional Bar solid `56px`, hairline bawah `1px solid #D9E2EA`)
-- `--bg-surface`: `#FFFFFF` (pelat KPI, tabel, kontainer peta/grafik, modal, drawer)
+- `--bg-ground`: `#F4F7F9` (kanvas kerja utama aplikasi — sejuk dengan pendar atmosferik & pola *Asymmetric Delaunay Constellation Mesh* `--pattern-constellation` `1600×960` full-bleed `cover`)
+- `--bg-header`: `#FFFFFF` & `--bg-header-frost`: `rgba(255, 255, 255, 0.88)` (Tier 1 Deep Admiralty `#0B4F6C` + Tier 2 Frosted Nav Tab Bar `44px` + legenda peta kaca)
+- `--bg-surface`: `#FFFFFF` (pelat KPI, tabel, kontainer peta/grafik, modal, drawer dengan bayangan ambient berlapis & inner top specular bevel)
 - `--bg-raised`: `#E6EDF2` (trek segmen pasif, baris selang-seling, header kontrol netral)
 - `--bg-active`: `#D9E4EC`
-- `--bg-auth-panel`: `#FAFCFD` (latar panel form autentikasi kanan — tidak menyilaukan)
-- `--border-card`: `#D1DCE5` (tepi pelat tunggal `1px`, **tanpa `box-shadow` pada kartu statis**)
-- `--border-rule`: `#E2EAF0` (pemisah baris tabel & antarsel KPI)
-- `--border-ctl`: `#B5C4D1` (tepi jelas input, select, dan tombol sekunder — kontras lebih tegas pada Login & Filter)
+- `--bg-auth-panel`: `#FAFCFD` (latar panel form autentikasi kanan — bertekstur *Asymmetric Delaunay Constellation Mesh* `1600×960` full-bleed `cover` dengan radial vignette tengah agar form tetap bersih)
+- `--border-card`: `rgba(14, 23, 34, 0.09)` (border optik translusen + bayangan ambient halus, menggantikan tampilan flat kaku)
+- `--border-rule`: `rgba(14, 23, 34, 0.065)` (pemisah baris tabel & antarsel KPI)
+- `--border-ctl`: `rgba(14, 23, 34, 0.14)` (tepi jelas input, select, dan tombol sekunder + inner highlight)
 - `--ink-primary`: `#14191F` (kontras AAA pada `#FFFFFF`)
 - `--ink-secondary`: `#3E4752`
 - `--ink-muted`: `#535D68`
@@ -107,27 +107,27 @@ Agar **Radar POA** langsung dikenali sebagai portal agregasi tingkat Direktorat 
 
 ---
 
-## 5. Arsitektur Shell Baru (`#app-topbar` + `#app-dock` + Kontrol 3-Tier)
+## 5. Arsitektur Shell Baru (Two-Tier Top Header + Flush Mobile Bar + Kontrol 3-Tier)
 
-### 5.1 Top Institutional Bar (`#app-topbar`, sticky `56px`)
-- **Kontainer:** `position: sticky; top: 0; z-index: 300; height: 56px; background: #FFFFFF; border-bottom: 1px solid #D9E2EA;` dengan kontainer isi `max-width: 1440px; margin: 0 auto; padding: 0 28px; display: flex; align-items: center; justify-content: space-between;`.
-- **Kiri:** Crest resmi Ditjen PSDKP (`28×32px`, filter `#psdkp-crest-outline`) + lockup **`RADAR POA`** + `· Rekapitulasi Data Strategis`. **Dilarang memasang pil lencana `[Dit. POA]`**.
-- **Kanan (`.ctl-row.ctl-md`, semua tombol tepat `32px`):**
-  1. **`#sync-indicator` (`32px`):** Menampilkan dot status (`Tersinkron` / `Menyinkronkan` / `Tertunda`) + label ringkas. **Klik `#sync-indicator` HANYA membuka/menutup `#sync-popover`** (menampilkan cap waktu terakhir dan daftar status 6 satelit: `Pusat`, `SIKAP`, `Nakhoda`, `Sistik`, `Siaga`, `Operasi`). Di bagian bawah `#sync-popover` ditempatkan tombol eksplisit **`Sinkronkan Data Satelit`** (`_triggerManualSync()`) — mencegah sinkronisasi ganda & double-toast saat menutup popover.
-  2. **Pintasan Notifikasi (`#topbar-notif-btn`, `32px`):** Ikon bel garis `16px` + lencana angka unread tenang bila `> 0`.
-  3. **Akun Pengguna (`#user-menu-btn`, `32px`):** Inisial/ikon user + nama singkat + chevron yang membuka dropdown menu akun (Identitas & Role, Admin Panel bila `SUPERADMIN`/`DIREKTUR`, dan tombol `Keluar`).
+### 5.1 Baris Atas Institusional (`#app-topbar`, Tier 1 `56px` Deep Admiralty)
+- **Kontainer:** Tier 1 bertinggi `56px` berlatar gradien maritim *Deep Admiralty* (`#092234 → #0B3B54 → #0B4F6C`) dengan watermark grid radar nautikal tipis (`::before`), terintegrasi di dalam `<header id="app-topbar" class="app-topbar">` (`position: sticky; top: 0; z-index: 120;`).
+- **Kiri:** Crest resmi Ditjen PSDKP (`30×34px`, filter `#psdkp-crest-outline`) + lockup **`RADAR POA`** dan subjudul **`Rekapitulasi Data Strategis · Dit. POA`**. **Dilarang memasang pil lencana `[Dit. POA]`**.
+- **Kanan (`.ctl-row.ctl-md`, kontrol kaca translusen tepat `32px`):**
+  1. **`#sync-indicator` (`32px`):** Menampilkan dot live status berdenyut halus (`.sync-live-dot`) + label ringkas di atas kaca translusen (`rgba(255,255,255,0.13)`). **Klik `#sync-indicator` HANYA membuka/menutup `#sync-popover`** (menampilkan cap waktu terakhir dan daftar status 6 satelit: `Pusat`, `SIKAP`, `Nakhoda`, `Sistik`, `Siaga`, `Operasi`). Di bagian bawah `#sync-popover` ditempatkan tombol eksplisit **`Sinkronkan Data Satelit`** (`_triggerManualSync()`).
+  2. **Pintasan Notifikasi (`#topbar-notif-btn`, `32px`):** Satu-satunya pintu masuk `Notifikasi` pada bilah utama (dengan badge angka unread bila `> 0` dan status aktif kontras tinggi saat halaman Notifikasi terbuka).
+  3. **Akun Pengguna (`#topbar-user-btn`, `32px`):** Avatar inisial 2-huruf putih kontras tinggi + nama singkat + chevron berotasi pegas yang membuka popover kaca menu akun (Identitas & Role, Admin Panel bila `SUPERADMIN`/`DIREKTUR`, dan tombol `Keluar`).
 
-### 5.2 Floating Bottom Frosted Dock (`#app-dock`)
-- **Desktop (`> 768px`):**
-  - `position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 130;` dengan kapsul kaca putih buram (`rgba(255, 255, 255, 0.76)`, `backdrop-filter: blur(22px) saturate(185%)`, `border-radius: 999px`, highlight atas `inset 0 1px 0 rgba(255, 255, 255, 0.94)`).
-  - Memuat grup terpisah garis vertikal `1px` (`rgba(14, 23, 34, 0.12)`):
+### 5.2 Navigasi Utama: Tier 2 Frosted Tab Bar (Desktop) & Flush Bottom Tab Bar (Mobile)
+- **Desktop (`> 768px`, `#app-nav-bar` bertinggi `44px` *frosted glass* di bawah Tier 1):**
+  - Berlatar kaca translusen (`--bg-header-frost`, `backdrop-filter: blur(20px) saturate(180%)`) dengan bayangan lembut dan garis bawah sejajar lurus pada grid `28px`:
     - **Utama:** `Ikhtisar` (`overview`), `Kegiatan` (`kegiatan` — hanya `SUPERADMIN`/`DIREKTUR`/`KADIV`), `Kapal Terbaik` (`kapal-terbaik`), `Riwayat` (`riwayat`).
-    - **Sistem:** `Notifikasi` (`notifikasi` + badge angka), `Master Data` (`master-data` — hanya `SUPERADMIN`/`DIREKTUR`), `Admin` (`kelola-akun` — hanya `SUPERADMIN`/`DIREKTUR`).
-  - Setiap item bertinggi `36px`, padding horizontal `13px`, ikon garis SVG `15px` stroke `1.5`, jarak ikon–teks `6px`, sudut `999px`. Tab aktif dilatarbelakangi **1 pill meluncur `#0B4F6C` (`.dock-active-pill`)** dengan teks & ikon `#FFFFFF` (tanpa garis bawah tambahan).
-- **Mobile (`<= 768px`):**
-  - Dock melebar penuh (`left: 12px; right: 12px; bottom: max(10px, env(safe-area-inset-bottom)); transform: none; border-radius: 22px; background-color: rgba(255, 255, 255, 0.80)`) dengan 4 slot utama (`Ikhtisar`, `Kegiatan` atau `Kapal`, `Riwayat`, `Lainnya`) bersudut kapsul konsentris `17px`.
-  - Tombol `Lainnya` membuka **Mobile Overflow Sheet** (`#dock-more-sheet`) kaca putih buram (`rgba(255, 255, 255, 0.88)`, `backdrop-filter: blur(24px) saturate(185%)`, sudut `20px`) untuk mengakses `Notifikasi`, `Master Data`, `Admin`, dan `Keluar`.
-- **Padding Bawah Kanvas:** `.app-main` (`max-width: 1440px; margin: 0 auto; padding: 24px 28px 108px;` desktop; `16px 16px 96px;` mobile) menjamin tepi kiri-kanan seimbang dan tidak ada tabel atau kartu terbawah yang tertutup dock.
+    - **Sistem (dipisah garis vertikal `#D1DCE5`):** `Master Data` (`master-data` — hanya `SUPERADMIN`/`DIREKTUR`), `Admin` (`kelola-akun` — hanya `SUPERADMIN`/`DIREKTUR`). *`Notifikasi` tidak diduplikasi sebagai tab.*
+  - Tab aktif memakai teks `#0B4F6C` (`font-weight: 600`) dengan indikator garis bawah meluncur `2px solid #0B4F6C` (`.topnav-indicator`).
+  - `#app-dock` disembunyikan di desktop (`display: none`) agar 0% menutupi peta maupun tabel.
+- **Mobile (`<= 768px`, `#app-dock` Flush Bottom Tab Bar):**
+  - `#app-nav-bar` disembunyikan; `#app-dock` menempel penuh di tepi dasar layar (`left: 0; right: 0; bottom: 0; border-top: 1px solid #D1DCE5; border-radius: 0; background-color: rgba(255, 255, 255, 0.96); backdrop-filter: blur(16px)`) dengan 4 slot utama (`Ikhtisar`, `Kegiatan`, `Kapal`, `Riwayat`) + tombol `Lainnya`.
+  - Tombol `Lainnya` membuka **Mobile Overflow Sheet** (`#dock-more-sheet`) menempel bawah penuh (`left: 0; right: 0; bottom: 0; border-radius: 18px 18px 0 0`) untuk mengakses `Master Data`, `Admin Panel`, dan `Keluar`.
+- **Padding Bawah Kanvas:** `.app-main` (`max-width: 1440px; margin: 0 auto; padding: 20px 28px 40px;` desktop; `16px 16px 84px;` mobile) menjamin margin seimbang dan bebas tabrakan navigasi.
 
 ### 5.3 Pemisahan Header Layar & Kontrol Toolbar (`brokenControlRows === 0`)
 - **`#page-header` Diperamping (`0` selisih tinggi):** Baris judul hanya memuat `h1.page-title` di kiri dan kelompok kontrol `.page-controls.ctl-row.ctl-md` di kanan — seluruh elemen di dalamnya (`Bulanan | Rentang` wrapper `32px`, `select.filter-sel` `32px`, `input[type="date"]` `32px`, dan tombol aksi halaman `32px`) **wajib tepat `32px`** agar tidak ada lagi mismatch `26px` vs `32px`.
@@ -210,6 +210,41 @@ Setiap dari **34 Kapal Pengawas Besar** di peta diwakili oleh **ikon SVG siluet 
   - **`Master Data`:** Hapus teks internal `(PRD §6)`, ganti 3 pil mini inline menjadi strip ringkasan standar, dan tampilkan kolom `Kelas Kapal (I–V)` + ikon siluet di tabel Master Kapal.
   - **`Riwayat`:** Judul menjadi **`Riwayat Transaksi Terfederasi`** (hapus **`Seluruh Entri (& incl. SUPERSEDED & VOID)`**), satukan 5 kotak menjadi 1 strip ringkasan 4 metrik, dan perbaiki keterangan status `Ditimpa` dari `"Berlaku saat ini"` → **`Digantikan revisi`**.
 
+### 8.3 Pola Halaman `Rincian Data` (`#rincian` — Fase 8) & Affordance Drill-Down
+- **Navigasi & Affordance:**
+  - Tidak menambah tab pada menu utama; `#rincian` dibuka lewat klik dari `Ikhtisar` (nav aktif tetap `Ikhtisar`). Elemen interaktif (KPI, `Rincian ›`, baris AKN/Status Armada/WPP/Ringkasan Satelit) memakai `.is-drill` dengan ikon `›` (`.drill-chev`) selalu terlihat untuk perangkat sentuh dan transisi warna latar `120ms`. Seluruh affordance disembunyikan untuk peran `STAF`.
+- **Susunan Halaman Penuh (`.rc-*`):**
+  - Header berisi tautan balik `← Kembali ke ...`, `h1` judul domain, dan filter periode global (menjaga keseragaman tinggi kontrol `32px` di dalam `.page-header`), diikuti bar tab 7 domain `.rc-tabs` (dapat digulir horizontal di mobile).
+  - Konten seragam per domain: bar metadata + `Cetak Nota Dinas`, strip ringkasan `.rc-summary` (otomatis `2` kolom di `<= 1200px` dan `1` kolom di `<= 640px`), daftar **Temuan Kunci** bertitik nada semantik (`<= 5` kalimat tanpa titik akhir), grafik analitik (`line`/`bar`/`stack`/`hbar`), matriks kepatuhan `.rc-matrix`, dan seksi tabel `.rc-sec`.
+  - Setiap `.rc-sec` menempatkan `Unduh CSV` di kanan atas `.rc-sec-hd`, toolbar kontrol seragam `32px` (`.rc-search`, `.rc-filter` dengan ruang kanan `32px` bebas tabrakan chevron, dan `.rc-count`), kolom pertama sticky di `<= 640px`, nilai nominal & tanggal `white-space: nowrap`, paginasi 25 baris, serta modal detail `#modal-hd` (menyembunyikan blok Lampiran bila `refSheet` kosong).
+
+### 8.4 Sistem Cetak Naskah Dinas Resmi (Fase 9 — Permen KP No. 13 Tahun 2025)
+- **Isolasi Mutlak dari Dasbor Web:** Seluruh output cetak dibangun ke `#nd-print-root` di luar `#app-wrapper` (`display: none` di `@media screen`; `@media print` menyembunyikan `#app-wrapper`, `#app-topbar`, `#app-nav-bar`, `.n-overlay`, dan `.n-drawer`).
+- **Kontrak Tata Naskah Dinas Ditjen PSDKP (`DJPSDKP.3`):**
+  - **Kop Resmi:** Logo Ditjen PSDKP (`18mm × 20mm`, opsi centang untuk naskah dengan/tanpa logo), teks institusi `KEMENTERIAN KELAUTAN DAN PERIKANAN` / `DIREKTORAT JENDERAL PENGAWASAN` / `SUMBER DAYA KELAUTAN DAN PERIKANAN` / `DIREKTORAT PENGENDALIAN OPERASI ARMADA`, alamat `Gedung Mina Bahari IV Lantai 11, Jalan Medan Merdeka Timur Nomor 16, Jakarta 10110`, kontak `Telepon (021) 3519070, Faksimile (021) 3520346, Laman kkp.go.id`, dan garis ganda `2.25pt / 0.75pt`.
+  - **Dua Bentuk Naskah:** `NOTA DINAS` (kepala `Yth.`, `Dari`, `Sifat`, `Lampiran`, `Hal`, `Tanggal`, tanpa pengulangan `Jakarta, ...` di kaki TTD) dan `LAPORAN` (`A. PENDAHULUAN` s.d. `D. PENUTUP` dengan `Jakarta, [Tanggal]` di kaki TTD).
+  - **Kertas, Tipografi, & Lampiran:** Font cetak standar `Arial, Helvetica, sans-serif` tinta `#000000` di atas `#FFFFFF` (tidak memengaruhi audit `nonPublicSansCount === 0` layar karena `#nd-print-root` terpisah dan tersembunyi di layar), margin arsip kiri `25mm` pada A4 potret, serta named page `@page nd-land` (A4 lanskap) otomatis bagi lampiran tabel lebar `>= 7` kolom (`LAMPIRAN I NOTA DINAS`).
+  - **Integritas Data Cetak:** Nol karangan nomor urut/NIP/PII, nol HTML mentah, nol ikon sortir, nol `NaN`/`undefined`, penyertaan catatan sumber jujur bila satelit terputus, opsi penanda TTE SRIKANDI `${ttd_pengirim}`, opsi hapus gelar sesuai Permen KP, serta baris `JUMLAH` hanya untuk kolom arus/nilai non-kumulatif.
+  - **7 Titik Cetak Terpadu:** `Ikhtisar`, `Rincian Data` (7 domain), `Kapal Terbaik`, `Profil Kapal`, `Kegiatan Direktorat`, `Riwayat Laporan`, dan Modal Detail `#modal-hd` (seluruh tombol pemicu berseragam tinggi `32px`).
+
+### 8.5 Standar Bahasa Non-Teknis, Tab `Rincian`, & Penyederhanaan Alur (Fase 10 — Selesai)
+Untuk memastikan pegawai ASN dan pimpinan Dit. POA tanpa latar belakang TI dapat langsung mengoperasikan Radar POA tanpa pelatihan teknis:
+- **Kamus Pengganti Jargon UI:**
+  | Teks Lama (Teknis) | Standar Teks Baru (Bahasa Kerja Dit. POA) |
+  |---|---|
+  | `Satelit` / `Federasi Satelit` / `Konektor Satelit` | `Sumber Data Unit` / `Aplikasi Unit` / `Koneksi Sumber Data` |
+  | `Tersinkron` / `Sinkronkan Data Satelit` | `Data Terbaru` / `Perbarui Data Sekarang` |
+  | `Riwayat Transaksi Terfederasi` | `Riwayat Laporan Masuk` |
+  | `Ditimpa` / `Dianulir` | `Direvisi` / `Dibatalkan` |
+  | `2026-W24` / `YTD` / `P3K` | `Minggu 2 Jun 2026` / `s.d. bulan ini` / `PPPK` |
+  | `Password` / `Jabatan yang Dilamar` | `Kata Sandi` / `Peran / Jabatan` |
+  | `Master Data` / `Audit Log` / `Admin Panel` / `Unduh CSV` | `Data Acuan` / `Jejak Audit` / `Pengaturan & Akses` / `Unduh Excel (CSV)` |
+- **Keterlihatan `Rincian Data`:** Tab **`Rincian`** tampil langsung di `#app-nav-bar` dan `#app-dock` (eksklusif `SUPERADMIN`, `DIREKTUR`, `KADIV`; tersembunyi untuk `STAF`), dilengkapi ajakan klik jelas di kartu KPI & daftar sumber data unit pada `Ikhtisar`, serta 1 baris catatan cakupan akses saat login sebagai `STAF`.
+- **Drawer Persetujuan Registrasi (`#dr-drawer`):** Menggunakan daftar kartu vertikal ringkas (identitas, email/NIP, unit kerja, jabatan, tanggal daftar, serta baris aksi `Setujui` / `Tolak`) sehingga tombol tidak pernah terpotong tepi kanan drawer.
+- **Penyederhanaan Form & Dialog Cetak:**
+  - Modal `#modal-nd-print` hanya menampilkan **6 pengaturan inti** di muka (Bentuk Naskah, Tanggal, Yth., Dari, Hal, Penandatangan) dan melipat field **Nomor Naskah**, NIP, Orientasi, Mode TTE SRIKANDI, Tembusan, serta 4 opsi centang di balik toggle **`Pengaturan Lanjutan`** yang tertutup secara default.
+  - Modal `Catat Kegiatan` memakai tombol tutup `×`, pemilih berkas kustom **`Pilih Berkas`** (menggantikan tombol bawaan `Choose Files`), label **`Tidak ada lampiran berkas`**, serta petunjuk mikro kalender di bawah `<input type="date">` terkunci.
+
 ---
 
 ## 9. Daftar Larangan Mutlak & Playwright Quality Gates
@@ -218,7 +253,7 @@ Setiap dari **34 Kapal Pengawas Besar** di peta diwakili oleh **ikon SVG siluet 
 2. **Zero Huruf Teknis / Non-`Public Sans`:** Termasuk di dalam Leaflet map & Chart.js tooltips (`Helvetica Neue`/`Lucida Console` terlarang).
 3. **Zero Jargon Developer & Database di UI:** Dilarang tampil `PRD §6`, `SUPERSEDED & VOID`, `USR-DIR-01`, `RUSAK_RINGAN`, `715 (OPERASIONAL)` tanpa konversi label manusiawi.
 4. **Zero Kata Terlarang:** Dilarang keras memakai istilah non-resmi atau singkatan keliru terkait ruang kemudi/direktorat di kode, CSS, dan dokumen.
-5. **Zero Anti-Patterns Teknis:** Tidak ada `transition: all`, `text-transform: uppercase`, `scale(0)`, `backdrop-filter` blur header, warna violet `#2B3674`, inline `style="height:..."`, maupun form input harian satelit.
+5. **Zero Anti-Patterns Teknis:** Tidak ada `transition: all`, `text-transform: uppercase`, `scale(0)`, backdrop blur tak terkendali yang membuat teks kabur, warna violet `#2B3674`, inline `style="height:..."`, maupun form input harian satelit.
 
 ### Automated Playwright Acceptance Gates (`tests/visual_audit.js` — 12 Skenario)
 | Gate | Target Ambang Batas Kelulusan |

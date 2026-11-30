@@ -1,5 +1,40 @@
 # CHANGELOG.md
 
+## [Fase 10 — Pembenahan Bahasa Non-Teknis, Tab Rincian Pimpinan, Drawer Persetujuan, & Penyederhanaan Form] — 30 Nov 2026
+**Status:** Selesai
+
+**Pencapaian:**
+- **Bahasa Non-Teknis Menyeluruh (*Plain Indonesian*):** Menghapus istilah teknis (`Satelit`/`Federasi Satelit`/`Konektor Satelit` → `Sumber Data Unit`/`Aplikasi Unit`/`Data Terpadu`, `Tersinkron`/`Sinkronkan` → `Data Terbaru`/`Perbarui Data Sekarang`, `Riwayat Transaksi Terfederasi` → `Riwayat Laporan Masuk`, `Ditimpa` → `Direvisi`, `Dianulir`/`Anulir` → `Dibatalkan`/`Batalkan`, `P3K` → `PPPK` seragam, `YTD` → `s.d. bulan ini` / `Tahun Berjalan`, `Password` → `Kata Sandi`, `Jabatan yang Dilamar` → `Peran / Jabatan`, `Master Data` → `Data Acuan`, `Audit Log` → `Jejak Audit`, `Admin Panel` → `Pengaturan & Akses`, `Unduh CSV` → `Unduh Excel (CSV)`) serta mengubah kode minggu `YYYY-Wnn` menjadi label manusiawi (contoh: `Minggu 2 Jun 2026`).
+- **Tab Navigasi `Rincian` Pimpinan:** Menambahkan tab `Rincian` langsung pada bilah navigasi desktop & mobile (eksklusif `SUPERADMIN`, `DIREKTUR`, `KADIV`; tersembunyi untuk `STAF`), menyinkronkan active state `_updateActiveNav('rincian')`, serta menambahkan banner keterangan peran tenang pada `Ikhtisar` mode `STAF`.
+- **Perbaikan Drawer Persetujuan (`#dr-drawer`) & UX Sekunder:** Mengubah tabel 5 kolom di drawer persetujuan menjadi kartu vertikal (`.dr-app-list`/`.dr-app-card`) sehingga tombol `Setujui` & `Tolak` tampil penuh tanpa terpotong; menambahkan bantuan lupa kata sandi di layar Masuk, tombol tutup cepat `×` & auto-dismiss navigasi pada toast, suffix `(data terakhir)` pada tabel unit terputus, dan menghapus menu duplikat dari dropdown profil pengguna.
+- **Penyederhanaan Form & Dialog Cetak:** Menambahkan tombol tutup `×` & picker berkas khusus berbahasa Indonesia (`Pilih Berkas` + `Tidak ada lampiran berkas`) pada modal Kegiatan, serta melipat opsi lanjutan `#modal-nd-print` (termasuk `Nomor Naskah`) ke dalam `<details id="nd-adv-box">` (**`Pengaturan Lanjutan`**) yang tertutup secara default saat dibuka.
+- **Verifikasi QA:** Seluruh assertion `tests/visual_audit.js`, `lint_ui.js` (10/10 PASS), `node --test tests/*.test.js` (29/29 PASS), dan `impeccable detect --json` (`[]`) terverifikasi hijau berikut inspeksi visual 13 screenshot PNG.
+
+---
+
+## [Fase 9 — Sistem Cetak Naskah Dinas Resmi (Permen KP No. 13 Tahun 2025)] — 30 Nov 2026
+**Status:** Selesai
+
+**Pencapaian:**
+- Membangun modul `html/Script_Print.html` (`NDPrint`) beserta fungsi murni `NDPrint.buildHtml(docSpec, formCfg)` yang merender Naskah Dinas terpisah ke `#nd-print-root` tanpa artefak UI dasbor web.
+- Menerapkan standar Tata Naskah Dinas **Permen KP No. 13 Tahun 2025** untuk **Direktorat Pengendalian Operasi Armada (`DJPSDKP.3`)**, Ditjen PSDKP, KKP RI: Kop resmi dengan Logo Ditjen PSDKP & garis ganda *thin-thick*, mode `NOTA DINAS` & `LAPORAN`, konversi bulan Romawi otomatis, dialog pracetak `#modal-nd-print` ber-*Calendar Picker Anti-Ketik Manual* (`#nd-f-tgl`), opsi TTE SRIKANDI `${ttd_pengirim}`, opsi hapus gelar, preferensi lokal per peran, snapshot grafik `<canvas>` PNG, catatan jujur satelit terputus/taktis, baris `JUMLAH` non-kumulatif, dan pemisahan otomatis `LAMPIRAN I` lanskap (`@page nd-land`) untuk tabel lebar `>= 7` kolom.
+- Mengintegrasikan tombol `Cetak Nota Dinas` (`32px`) pada seluruh 7 titik cetak (`Ikhtisar`, `Rincian Data`, `Kapal Terbaik`, `Profil Kapal`, `Kegiatan Direktorat`, `Riwayat Laporan`, dan Modal Detail `#modal-hd`).
+- Menambahkan 7 unit test di `tests/print_formal.test.js` dan memperluas `tests/visual_audit.js` untuk menguji modal pracetak, isi `#nd-print-root`, `@media print`, serta keluaran `page.pdf({ format: 'A4' })`.
+
+---
+
+## [Fase 8 — Rincian Data (Drill-Down Pimpinan)] — 30 Nov 2026
+**Status:** Selesai
+
+**Pencapaian:**
+- Menambahkan backend `services/RincianService.js` (`rincian_get(token, domain, filter)`) dan konstanta `RC_DOMAINS`, `RC_THRESHOLD`, serta `RC_LABEL` di `utils/Constants.js` dengan RBAC eksklusif pimpinan (`SUPERADMIN`, `DIREKTUR`, `KADIV`), cache berpotongan (`90.000` karakter per chunk, TTL 15 menit), serialisasi tanggal aman `yyyy-MM-dd`, humanisasi seluruh enum teknis, dan penyaringan ketat data pribadi.
+- Membangun 7 domain analitik rinci (`Anggaran`, `Pengadaan`, `Aset BMN`, `Awak Kapal`, `Armada`, `Kegiatan`, `Kepatuhan Lapor`) lengkap dengan **Temuan Kunci** otomatis berbasis ambang kebijakan, grafik interaktif (`opts.onClick`, `opts.stacked`), serta riwayat progres dan tautan bukti.
+- Membangun controller & mesin tabel client-side di `html/Script_Rincian.html` dengan gaya `.rc-*` dan `@media print` di `html/Style.html`: pencarian instan, filter dropdown, kolom dapat diurutkan, paginasi 25 baris, detail baris via `#modal-hd`, ekspor CSV pemisah `;` ber-BOM `\uFEFF`, dan tombol **Cetak A4**.
+- Menghubungkan titik masuk drill-down dari `Ikhtisar` (`services/DashboardService.js` & `html/Script_Main.html`): KPI headline, tombol `Rincian ›` kartu analitik, klik titik grafik, baris kategori AKN, status & peringkat WPP peta, serta baris `Ringkasan Satelit` (tersembunyi untuk `STAF`).
+- Menambahkan fixture (`tests/fixtures/rincian_fixtures.js`), 11 unit test (`tests/rincian.test.js`), serta skenario E2E & audit Playwright lintas viewport (`tests/visual_audit.js`).
+
+---
+
 ## [Fase R0 — Penyelarasan Dokumentasi & Kontrak Redesign UI v2.0] — 23 Nov 2026
 **Status:** Selesai
 

@@ -31,7 +31,8 @@ Radar-POA/
 │   └── SheetAccess.js                   # RBAC assertScope(), SHA-256 hashPassword(), ensurePusatSpreadsheet(), _autoCreateMasterSheet(), _ensureSuperadminSeeded(), readSatelliteRows(), applyFormalSheetFormatting()
 ├── services/
 │   ├── AggregatorService.js             # Engine federasi lintas spreadsheet (SIKAP, Nakhoda, Pusat) & CacheService 15 menit
-│   ├── DashboardService.js              # Kalkulasi Dasbor Strategis, klasifikasi Kelas I–V 34 Kapal, executiveGrid, Scoring Kapal Terbaik (podium non-Galangan), & Profil Kapal
+│   ├── DashboardService.js              # Kalkulasi Dasbor Strategis, klasifikasi Kelas I–V 34 Kapal, executiveGrid (ber-drill), Scoring Kapal Terbaik, & Profil Kapal
+│   ├── RincianService.js                # Drill-down pimpinan 7 domain (rincian_get), temuan otomatis, humanisasi enum, & cache berpotongan (Fase 8)
 │   ├── KegiatanDirektoratService.js     # CRUD eksklusif Kegiatan Direktorat (SUPERADMIN, DIREKTUR, KADIV)
 │   ├── LookerMartService.js             # Batch ETL sinkronisasi tabel flat bersih ke RadarPOA_Looker_Mart (Fase 6)
 │   ├── RiwayatService.js                # Feed riwayat transaksi terfederasi (Pusat + SIKAP + Nakhoda)
@@ -42,10 +43,12 @@ Radar-POA/
 │   └── NotifikasiService.js             # Pusat notifikasi in-app & pengingat mingguan otomatis
 ├── html/
 │   ├── AuthPhoto.html                   # Partial foto personel resmi Ditjen PSDKP (base64 inline untuk Split Auth 50/50)
-│   ├── Index.html                       # Shell SPA v2.0: 50/50 Split Auth, Top Institutional Bar (56px), & Floating Bottom Maritime Dock (#0E1722) dengan Logo PSDKP
-│   ├── Style.html                       # Design System v2.0 CSS (Public Sans 6 skala >= 12px, budget warna <= 16, kontrol 3-tier 40/32/26px, Leaflet override)
-│   ├── Script_Charts.html               # Engine visualisasi Chart.js (_RADAR_CHARTS) kurva garis ganda bersih & konteks terukur (0 gauge/3D)
-│   ├── Script_Main.html                 # SPA Controller, router hash, dock + mobile sheet, peta Leaflet 34 kapal berikon SVG Kelas I–V, & renderer seluruh halaman
+│   ├── Index.html                       # Shell SPA v2.0: 50/50 Split Auth, Two-Tier Top Header (56px + 44px), & Flush Mobile Bottom Bar dengan Logo PSDKP
+│   ├── Style.html                       # Design System v2.0 CSS (Public Sans 6 skala >= 12px, budget warna <= 16, kontrol 3-tier 40/32/26px, .rc-*, @media print)
+│   ├── Script_Charts.html               # Engine visualisasi Chart.js (_RADAR_CHARTS): line, bar, stacked bar, donut, onClick & hover pointer (0 gauge/3D)
+│   ├── Script_Rincian.html              # Controller & mesin tabel halaman penuh #rincian (cari, filter, sortir, paginasi 25, CSV BOM, pemicu cetak Nota Dinas, detail baris)
+│   ├── Script_Print.html                # Mesin Naskah Dinas resmi NDPrint (Permen KP 13/2025): Kop Dit. POA (DJPSDKP.3), dialog pracetak #modal-nd-print, pure builder buildHtml(), 7 adapter halaman, & #nd-print-root terisolasi
+│   ├── Script_Main.html                 # SPA Controller, router hash, header navigasi desktop + flush mobile bottom bar, peta Leaflet 34 kapal, titik klik drill-down, & renderer modul
 │   └── views/
 │       ├── Kegiatan.html                # Daftar Kegiatan Direktorat, pencarian/status filter, & Calendar Picker Anti-Ketik Manual
 │       ├── KapalTerbaik.html            # Podium Top 3 (non-Galangan) & leaderboard 34 Kapal Pengawas berklasifikasi Kelas I–V
@@ -55,7 +58,8 @@ Radar-POA/
 │       └── Admin.html                   # Panel Admin (persetujuan, pengguna, audit log, pengingat mingguan, konektor satelit)
 ├── lint_ui.js                           # Linter otomatis 10-gerbang penjamin mutu desain & arsitektur (Fase 7)
 └── tests/
-    ├── visual_audit.js                  # Harness Playwright Chromium (12 skenario 1440px/1024px/390px + DOM assertions)
+    ├── print_formal.test.js             # Unit test Node VM NDPrint.buildHtml & konversi formal Permen KP 13/2025 (Fase 9)
+    ├── visual_audit.js                  # Harness Playwright Chromium (1440px/1024px/390px + audit @media print & page.pdf())
     └── screenshots/                     # Artefak screenshot verifikasi visual (dikecualikan dari push GAS via .claspignore)
 ```
 
@@ -71,6 +75,7 @@ Radar-POA/
 - `kegiatanDirektorat_getKPI`, `kegiatanDirektorat_getHistory`, `kegiatanDirektorat_submit`, `kegiatanDirektorat_revisi`, `kegiatanDirektorat_anulir`: Siklus hidup lengkap pencatatan Kegiatan Direktorat.
 - `looker_syncMart(token)` & `looker_scheduledSyncMart()` *(Fase 6)*: Eksekusi batch ETL menulis tabel flat bersih `Mart_Ikhtisar_Nasional` ke `RadarPOA_Looker_Mart`.
 - `admin_getSatelliteConfig(token)` & `admin_saveSatelliteConfig(token, params)` *(Fase 7)*: Konfigurasi ID spreadsheet satelit oleh Superadmin.
+- `rincian_get(token, domain, filter)` *(Fase 8)*: Endpoint terpadu drill-down 7 domain (`anggaran`, `pengadaan`, `bmn`, `awak`, `armada`, `kegiatan`, `kepatuhan`) eksklusif untuk `SUPERADMIN`, `DIREKTUR`, dan `KADIV` dengan payload generik (`summary`, `findings`, `charts`, `sections`, `matrix`), konversi tanggal string `yyyy-MM-dd`, humanisasi enum server-side, pembatasan 2.000 baris per seksi, serta penyaringan penuh kolom pribadi (`NIP`, `NomorIdentitas`, `UkuranBaju`, `UkuranSepatu`).
 
 ---
 
@@ -81,3 +86,4 @@ Radar-POA/
    - Membuka spreadsheet satelit yang terkonfigurasi (`RadarPOA_SIKAP_DB`, `RadarPOA_Nakhoda_DB`, `RadarPOA_Pusat_DB`) melalui `_openSsCached(ssId)`.
    - Menyaring baris `Status == 'ACTIVE'` secara batch di memori server.
    - Menghitung seluruh metrik nasional, `executiveGrid`, dan metrik temuan; menyimpan hasil ke `CacheService` (TTL `900` detik); lalu mengirimkannya ke frontend.
+4. **Cache Berpotongan Rincian (`_rcCacheGet` / `_rcCachePut`):** Mengantisipasi payload tabel rinci di atas 100 KB per kunci `CacheService`, JSON hasil `rincian_get()` dipecah per potongan `90.000` karakter (`RC_{aggVer}_{txVer}_{domain}_{filterKey}_n` & `_0..k`) dengan TTL `900` detik dan ikut terinvalidasi otomatis saat sinkronisasi manual.

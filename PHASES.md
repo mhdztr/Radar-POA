@@ -19,14 +19,17 @@ ROADMAP PENGEMBANGAN RADAR POA v2.0
 ├── [Fase 4]  Selesai [x] — Dasbor Strategis Awal, Kalimat Temuan, Peta 34 Kapal, & Playwright Visual Audit
 │
 ├── [Fase R0] Selesai [x] — Penyelarasan Dokumentasi & Kontrak Redesign Ultra-Detail di Seluruh *.md
-├── [Fase R1] Selesai [x] — Shell Baru (Top Bar 56px + Floating Bottom Maritime Dock), Toolbar 32px, Sync Popover, & Login 50/50
+├── [Fase R1] Selesai [x] — Shell Baru (Two-Tier Deep Admiralty + Frosted Nav Header & Flush Mobile Bar), Toolbar 32px, Sync Popover, & Login 50/50
 ├── [Fase R2] Selesai [x] — Redesign Ikhtisar: Peta 68/32 Berikon Siluet Kapal Kelas I–V, Grafik Asimetris 65/35, & Tabel Eksekutif Lintas Satelit
-├── [Fase R3] [ ]         — Redesign Kapal Terbaik (Non-Galangan Podium & Sync TW) & Profil Kapal (h1 Kapal + Enum Manusiawi)
-├── [Fase R4] [ ]         — Standarisasi 5 Halaman Sekunder, Fix Error .map(), Jargon Clean-Up, Calendar Anti-Ketik, & 12-Screen Playwright Gate
+├── [Fase R3] Selesai [x] — Redesign Kapal Terbaik (Non-Galangan Podium & Sync TW) & Profil Kapal (h1 Kapal + Enum Manusiawi)
+├── [Fase R4] Selesai [x] — Standarisasi 5 Halaman Sekunder, Fix Error .map(), Jargon Clean-Up, Calendar Anti-Ketik, & 12-Screen Playwright Gate
 │
-├── [Fase 5]  [ ]         — Pengujian E2E Siklus Kegiatan Direktorat (Submit -> Revisi SUPERSEDED -> Anulir VOID) & Multi-Evidence Drive
-├── [Fase 6]  [ ]         — Pipeline Data Mart Looker Studio (LookerMartService.js), applyFormalSheetFormatting(), & Scheduled Trigger
-└── [Fase 7]  [ ]         — Admin Konektor Satelit, Linter Otomatis (lint_ui.js 10 Gates), & Automated Test Suite (tests/*.test.js)
+├── [Fase 5]  Selesai [x] — Pengujian E2E Siklus Kegiatan Direktorat (Submit -> Revisi SUPERSEDED -> Anulir VOID) & Multi-Evidence Drive
+├── [Fase 6]  Selesai [x] — Pipeline Data Mart Looker Studio (LookerMartService.js), applyFormalSheetFormatting(), & Scheduled Trigger
+├── [Fase 7]  Selesai [x] — Admin Konektor Satelit, Linter Otomatis (lint_ui.js 10 Gates), & Automated Test Suite (tests/*.test.js)
+├── [Fase 8]  Selesai [x] — Rincian Data (Drill-Down Pimpinan): Halaman Penuh #rincian 7 Domain, CSV + Cetak A4, & Titik Klik Ikhtisar
+├── [Fase 9]  Selesai [x] — Sistem Cetak Naskah Dinas Resmi (Permen KP No. 13 Tahun 2025) & PDF Output pada 7 Titik Cetak
+└── [Fase 10] Selesai [x] — Pembenahan UX & Bahasa Non-Teknis (Plain Indonesian), Tab Rincian Pimpinan, Perbaikan Drawer Persetujuan, & Penyederhanaan Form/Cetak
 ```
 
 ---
@@ -51,17 +54,15 @@ ROADMAP PENGEMBANGAN RADAR POA v2.0
 
 ---
 
-### Fase R1: Shell Baru (Top Institutional Bar `56px` + Floating Bottom Maritime Dock), Toolbar `32px`, Sync Popover, & Login 50/50
+### Fase R1: Shell Baru (Two-Tier Deep Admiralty + Frosted Nav Header & Flush Mobile Bar), Toolbar `32px`, Sync Popover, & Login 50/50
 - **Status:** **Selesai (`[x]`)**
-- **Tujuan Utama:** Mengganti navigasi sidebar rail kiri dengan **Floating Bottom Maritime Dock (`#0E1722`)** + **Top Institutional Bar (`56px`)**, merampingkan sticky header agar tidak pecah di lebar `1024px`, menseragamkan kontrol `32px`, dan menyempurnakan layar autentikasi 50/50.
+- **Tujuan Utama:** Mengganti navigasi sidebar rail kiri dengan **Two-Tier Deep Admiralty Institutional Header (`56px` Deep Admiralty Brand Bar + `44px` Frosted Nav Bar)** di desktop dan **Flush Mobile Bottom Tab Bar (`<= 768px`)**, merampingkan sticky header agar tidak pecah di lebar `1024px`, menseragamkan kontrol `32px`, menyuntikkan kedalaman optik Apple HIG (`v2.1`), dan menyempurnakan layar autentikasi 50/50.
 - **Komponen yang Harus Dikerjakan:**
   1. **Shell HTML & CSS Baru (`html/Index.html`, `html/Style.html`, `html/Script_Main.html`):**
      - Hapus `<aside class="sidebar">`, `#mobile-topbar`, dan `#sidebar-backdrop`.
-     - Bangun `#app-topbar` (`56px` solid `#FFFFFF`, hairline `#D9E2EA`): crest PSDKP (`28×32px`) + lockup `RADAR POA · Rekapitulasi Data Strategis` (**tanpa pil `[Dit. POA]`**), `#sync-indicator` (`32px`), `#topbar-notif-btn` (`32px`), dan `#user-menu-btn` (`32px`) dengan dropdown menu akun.
-     - Bangun `#app-dock` (*Floating Bottom Maritime Dock*):
-       - Desktop (`> 768px`): terpusat di bawah (`bottom: 18px`), permukaan `#0E1722`, radius `14px`, highlight atas `inset 0 1px 0 rgba(255,255,255,0.08)`, item terfilter RBAC (`Ikhtisar`, `Kegiatan`, `Kapal Terbaik`, `Riwayat` | `Notifikasi`, `Master Data`, `Admin`) berindikator aktif `#1D2E42` + bar bawah `2px solid #C88A2E`.
-       - Mobile (`<= 768px`): dock melebar penuh berisi 4 menu inti + tombol `Lainnya` yang membuka `#dock-more-sheet`.
-     - Atur `.app-main` (`max-width: 1440px; margin: 0 auto; padding: 24px 28px 108px;` desktop; `16px 16px 96px` mobile).
+     - Bangun `#app-topbar`: Tier 1 (`56px` gradien *Deep Admiralty* + watermark grid radar nautikal, crest PSDKP `30×34px`, lockup `RADAR POA` + subjudul `Rekapitulasi Data Strategis · Dit. POA` tanpa pil `[Dit. POA]`), kontrol kaca `32px` (`#sync-indicator` ber-live-dot, `#topbar-notif-btn`, `#topbar-user-btn` berinisial 2-huruf) serta Tier 2 `#app-nav-bar` (`44px` *frosted glass*) berindikator pegas `#0B4F6C`.
+     - Bangun `#app-dock` (*Flush Mobile Bottom Tab Bar*, tampil khusus `<= 768px`): menempel penuh di dasar layar berisi 4 menu inti + tombol `Lainnya` yang membuka `#dock-more-sheet`.
+     - Atur `.app-main` (`max-width: 1440px; margin: 0 auto; padding: 20px 28px 40px;` desktop; `16px 16px 84px` mobile).
   2. **Perampingan Header, Kontrol `32px`, & Popover Sync (`html/Script_Main.html`, `html/Style.html`):**
      - Pindahkan `#page-finding` keluar dari baris toolbar sticky ke bawah `h1` di area konten halaman agar header tetap 1 baris bersih di `1440px` maupun `1024px`.
      - Samakan tinggi semua kontrol dalam satu baris (`Bulanan | Rentang`, `select.filter-sel`, `input[type="date"]`, tombol aksi halaman) ke **`32px` tepat** (`brokenControlRows === 0`).
@@ -101,7 +102,7 @@ ROADMAP PENGEMBANGAN RADAR POA v2.0
 ---
 
 ### Fase R3: Redesain `Kapal Terbaik` & `Profil Kapal`
-- **Status:** **Siap Dikerjakan (`[ ]`)**
+- **Status:** **Selesai (`[x]`)**
 - **Tujuan Utama:** Menuntaskan kontradiksi data Triwulan & kapal Galangan sebagai Juara 1, menyeragamkan angka desimal & kelas kapal, dan mengangkat identitas kapal di `Profil Kapal`.
 - **Komponen yang Harus Dikerjakan:**
   1. **Scoring Backend (`services/DashboardService.js`):**
@@ -115,13 +116,13 @@ ROADMAP PENGEMBANGAN RADAR POA v2.0
      - Ganti 3 kartu putih identik dengan 1 strip spesifikasi broadsheet horizontal (`Status`, `WPP & Pangkalan`, `Hari Layar`, `Awak Nakhoda`, `Aset BMN SIKAP`).
      - Konversi seluruh enum teknis ke label bahasa Indonesia bersih (`Rusak Ringan`, `Operasional di Laut`, `P3K Paruh Waktu`).
 - **Kriteria Verifikasi:**
-  - [ ] Tidak ada kapal `GALANGAN` di podium Top 3; filter Triwulan sinkron dengan kalimat temuan; format angka koma Indonesia konsisten.
-  - [ ] Screenshot `kapal-terbaik` dan `profil-kapal` desktop & mobile lolos inspeksi visual via `read_file`.
+  - [x] Tidak ada kapal `GALANGAN` di podium Top 3; filter Triwulan sinkron dengan kalimat temuan; format angka koma Indonesia konsisten.
+  - [x] Screenshot `kapal-terbaik` dan `profil-kapal` desktop & mobile lolos inspeksi visual via `read_file`.
 
 ---
 
 ### Fase R4: Standarisasi 5 Halaman Sekunder + Calendar Picker Anti-Ketik + Full Playwright Suite
-- **Status:** **Siap Dikerjakan (`[ ]`)**
+- **Status:** **Selesai (`[x]`)**
 - **Tujuan Utama:** Membereskan runtime error `(rows || []).map is not a function`, menyamakan komponen UI seluruh halaman sekunder, membuang jargon developer, menerapkan Calendar Picker Anti-Ketik Manual, dan memperluas `tests/visual_audit.js` ke seluruh 12 skenario layar.
 - **Komponen yang Harus Dikerjakan:**
   1. **Perbaikan Error & Penyelarasan Komponen (`html/Script_Main.html`, `html/Style.html`):**
@@ -137,22 +138,22 @@ ROADMAP PENGEMBANGAN RADAR POA v2.0
      - Lengkapi mock RPC seluruh halaman sekunder dan tangkap **12 skenario** (`login-desktop`, `login-mobile`, `overview-1440`, `overview-1024`, `overview-mobile`, `kapal-terbaik-desktop`, `profil-kapal-desktop`, `kegiatan-desktop`, `notifikasi-desktop`, `admin-desktop`, `master-data-desktop`, `riwayat-desktop`) ke `tests/screenshots/`.
      - Terapkan gate otomatis: `pageErrors === 0`, `overflowX === 0`, `markerOverlaps === 0`, `brokenControlRows === 0`, `tinyTextCount === 0`, `clippedCount === 0`, `distinctBg <= 16` (`Ikhtisar`), `docHeight <= 2100` (`Ikhtisar 1440px`), `impeccable detect --json === []`.
 - **Kriteria Verifikasi:**
-  - [ ] `node tests/visual_audit.js` keluar kode `0` dengan 0 kegagalan assertion pada 12 skenario dan `[PAGE ERRORS]: 0`.
-  - [ ] Seluruh 12+ screenshot di `tests/screenshots/` dibuka & diverifikasi langsung lewat `read_file`.
+  - [x] `node tests/visual_audit.js` keluar kode `0` dengan 0 kegagalan assertion pada 12 skenario dan `[PAGE ERRORS]: 0`.
+  - [x] Seluruh 12+ screenshot di `tests/screenshots/` dibuka & diverifikasi langsung lewat `read_file`.
 
 ---
 
 ### Fase 5: Verifikasi E2E Modul Kegiatan Direktorat & Multi-Evidence Google Drive
-- **Status:** **Siap Dikerjakan (`[ ]`)** *(UX, pencarian, status filter, dan calendar picker anti-ketik telah digabungkan ke **Fase R4**)*
+- **Status:** **Selesai (`[x]`)** *(UX, pencarian, status filter, dan calendar picker anti-ketik telah digabungkan ke **Fase R4**)*
 - **Tujuan Utama:** Memastikan siklus penuh `Submit -> Revisi (SUPERSEDED + carry evidence) -> Anulir (VOID + VoidReason)` dan integrasi upload multi-file Google Drive folder `POA_Evidence_Pusat` (`EvidenceService.js` + `KegiatanDirektoratService.js`) teruji tuntas secara server-side maupun end-to-end.
 - **Kriteria Verifikasi:**
-  - [ ] Input tanggal tidak dapat diketik manual dan selalu membuka kalender.
-  - [ ] Siklus `Submit -> Revisi -> Anulir` beserta carry-over lampiran Drive berjalan dengan RBAC `SUPERADMIN`, `DIREKTUR`, dan `KADIV` di Node VM.
+  - [x] Input tanggal tidak dapat diketik manual dan selalu membuka kalender (diverifikasi di `tests/visual_audit.js` via `showPicker()` + keystrokes lock).
+  - [x] Siklus `Submit -> Revisi -> Anulir` beserta carry-over lampiran Drive idempoten & RBAC `SUPERADMIN`, `DIREKTUR`, dan `KADIV` lintas divisi teruji penuh di Node VM (`tests/kegiatan_e2e.test.js`) dan Playwright.
 
 ---
 
 ### Fase 6: Pipeline Data Mart Looker Studio (`LookerMartService.js`), Sheet Formal, & Scheduled Trigger
-- **Status:** **Siap Dikerjakan (`[ ]`)**
+- **Status:** **Selesai (`[x]`)**
 - **Tujuan Utama:** Mengimplementasikan pipeline ETL terjadwal menuju spreadsheet `RadarPOA_Looker_Mart` (`Mart_Ikhtisar_Nasional`) sesuai `PRD.md` §3.4, `ARCHITECTURE.md` §2–§3, dan `DATA_SCHEMA.md` §2, serta menerapkan pemformatan Google Sheet formal (`applyFormalSheetFormatting`).
 - **Komponen yang Harus Dikerjakan:**
   1. **Pembuatan `services/LookerMartService.js`:**
@@ -163,12 +164,12 @@ ROADMAP PENGEMBANGAN RADAR POA v2.0
   2. **Standarisasi Format Fisik Google Sheet (`applyFormalSheetFormatting` di `data/SheetAccess.js`):**
      - Memformat `TX_KegiatanDirektorat`, `Mart_Ikhtisar_Nasional`, `Audit_Log`, `Users`, dan `Kapal` (`#0E1722` header teks putih `34px`, `setFrozenRows(1)`, baris data `26px` *zebra banding* `#FFFFFF`/`#F4F7F9`, format `@` untuk `NIP`, `yyyy-mm-dd`, dan `#,##0`).
 - **Kriteria Verifikasi:**
-  - [ ] `looker_syncMart()` menghasilkan baris `Mart_Ikhtisar_Nasional` yang akurat sesuai `agg_collectAll()` dan cocok 100% dengan `DATA_SCHEMA.md` §2.
+  - [x] `looker_syncMart()` menghasilkan baris `Mart_Ikhtisar_Nasional` yang akurat sesuai `agg_collectAll()` dan cocok 100% dengan `DATA_SCHEMA.md` §2 (teruji di `tests/looker_mart.test.js`).
 
 ---
 
 ### Fase 7: Admin Panel Konektor Satelit, Linter Otomatis (`lint_ui.js`), & Final QA Audit
-- **Status:** **Siap Dikerjakan (`[ ]`)**
+- **Status:** **Selesai (`[x]`)**
 - **Tujuan Utama:** Menyediakan antarmuka konfigurasi ID Spreadsheet Satelit bagi Superadmin di Admin Panel, membangun engine audit mutu `lint_ui.js`, serta menyiapkan unit test suite otomatis `tests/`.
 - **Komponen yang Harus Dikerjakan:**
   1. **Tab Konfigurasi Satelit & Data Mart di Admin Panel (`services/AdminService.js` & `html/views/Admin.html`):**
@@ -187,9 +188,57 @@ ROADMAP PENGEMBANGAN RADAR POA v2.0
   3. **Automated Test Suite (`tests/radar_poa.test.js`):**
      - Pengujian `node --test` untuk `AuthService.js`, `AggregatorService.js`, `DashboardService.js`, `KegiatanDirektoratService.js`, `LookerMartService.js`, dan `RiwayatService.js`.
 - **Kriteria Verifikasi:**
-  - [ ] `node lint_ui.js` lulus **10 / 10 PASS (0 errors)**.
-  - [ ] `node --test tests/*.test.js` lulus **100% PASS**.
-  - [ ] `node -c Code.js services/*.js utils/*.js data/*.js lint_ui.js` lulus **0 syntax errors**.
+  - [x] `node lint_ui.js` lulus **10 / 10 PASS (0 errors)**.
+  - [x] `node --test tests/*.test.js` lulus **100% PASS**.
+  - [x] `node -c Code.js services/*.js utils/*.js data/*.js lint_ui.js` lulus **0 syntax errors**.
+
+---
+
+### Fase 8: Rincian Data (Drill-Down Pimpinan)
+- **Status:** **Selesai (`[x]`)**
+- **Tujuan Utama:** Memberikan akses pimpinan (`SUPERADMIN`, `DIREKTUR`, `KADIV`) untuk menelusuri setiap angka agregasi di `Ikhtisar` sampai tingkat baris melalui halaman penuh `#rincian` dengan 7 tab domain (`Anggaran`, `Pengadaan`, `Aset BMN`, `Awak Kapal`, `Armada`, `Kegiatan`, `Kepatuhan Lapor`).
+- **Komponen yang Dikerjakan:**
+  - [x] **8.0 Fondasi & Konstanta (`utils/Constants.js`, `services/RincianService.js`):** Menambahkan `RC_DOMAINS`, `RC_THRESHOLD`, `RC_LABEL`, RBAC khusus pimpinan, kontekstualisasi periode, cache berpotongan (`_RC_CACHE_CHUNK_LEN = 90000` char), dan konversi tanggal `yyyy-MM-dd` bebas objek `Date`.
+  - [x] **8.1 Kerangka UI (`html/Script_Rincian.html`, `html/Style.html`, `html/Index.html`, `lint_ui.js`):** Halaman penuh `#rincian` dengan tab domain, strip ringkasan, daftar temuan otomatis, grafik analitik, serta mesin tabel client-side (cari dengan debounce 200 ms, filter dropdown, sortir `aria-sort`, paginasi 25 baris, dan modal detail via `#modal-hd`).
+  - [x] **8.2–8.5 Builder 7 Domain (`services/RincianService.js`):** Kalkulasi server-side untuk `_rcAnggaran`, `_rcPengadaan`, `_rcBmn`, `_rcAwak` (tanpa PII `NIP`/`NomorIdentitas`/`UkuranBaju`/`UkuranSepatu`), `_rcArmada`, `_rcKegiatan`, dan `_rcKepatuhan` (matriks 7 divisi × 8 minggu).
+  - [x] **8.6 Ekspor CSV & Cetak A4 (`html/Script_Rincian.html`, `html/Script_Charts.html`, `html/Style.html`):** Ekspor CSV pemisah `;` + BOM `\uFEFF` dengan fallback clipboard TSV, tombol `Cetak A4` (`@media print` mencetak seluruh baris terfilter), serta dukungan klik titik grafik (`opts.onClick`) & bar bertumpuk (`opts.stacked`).
+  - [x] **8.7 Titik Masuk Drill-Down di `Ikhtisar` (`services/DashboardService.js`, `html/Script_Main.html`):** Menambahkan `drill` pada KPI headline dan `executiveGrid`, tombol `Rincian ›` pada kartu Realisasi & Postur Awak, klik baris AKN/Status Armada/5 WPP Teratas/Ringkasan Satelit (disembunyikan penuh untuk peran `STAF`).
+  - [x] **8.8 Verifikasi QA & Visual Self-Judgment (`tests/fixtures/rincian_fixtures.js`, `tests/rincian.test.js`, `tests/visual_audit.js`):** 11 unit test Node VM + 23 skenario screenshot Playwright lintas `1440×900`, `1024×768`, dan `390×844` serta inspeksi langsung `read_file`.
+  - [x] **8.9 Dokumentasi:** Pembaruan `PHASES.md`, `ARCHITECTURE.md`, `DESIGN.md`, `DATA_SCHEMA.md`, dan `CHANGELOG.md`.
+
+---
+
+### Fase 9: Sistem Cetak Naskah Dinas Resmi (Nota Dinas & Laporan Kedinasan)
+- **Status:** **Selesai (`[x]`)**
+- **Tujuan Utama:** Menggantikan cetak DOM dasbor dengan sistem pembangkitan Naskah Dinas resmi berbasis **Permen KP No. 13 Tahun 2025** untuk Direktorat Pengendalian Operasi Armada (`DJPSDKP.3`), Ditjen PSDKP, KKP RI pada seluruh 7 titik cetak Radar POA.
+- **Komponen yang Dikerjakan:**
+  - [x] **9.0 Mesin Naskah Dinas (`html/Script_Print.html`):** Modul `NDPrint` beserta fungsi murni `NDPrint.buildHtml(docSpec, formCfg)` (Kop resmi KKP/Ditjen PSDKP/Dit. POA + Logo Ditjen PSDKP, garis ganda *thin-thick*, mode `NOTA DINAS` dengan `Yth.`/`Dari`/`Sifat`/`Lampiran`/`Hal`/`Tanggal` serta mode `LAPORAN` `A. PENDAHULUAN` s.d. `D. PENUTUP`, nomor default `....../DJPSDKP.3/....../[Romawi]/[Tahun]`, konversi bulan Romawi, penghapus gelar Permen KP `stripTitle`, opsi TTE SRIKANDI `${ttd_pengirim}`, baris `JUMLAH` otomatis tanpa menjumlahkan kolom kumulatif/snapshot, pemisahan otomatis tabel `>= 7` kolom menjadi `LAMPIRAN I` lanskap, snapshot grafik `<canvas>` PNG, catatan satelit terputus/taktis transparan, preferensi lokal `radar_poa_nd_prefs`, dan 7 adapter halaman).
+  - [x] **9.1 Shell & Dialog Pracetak (`html/Index.html`, `lint_ui.js`):** Penambahan kontainer `#nd-print-root` di luar `#app-wrapper`, modal pracetak `#modal-nd-print` (dilengkapi input tanggal `#nd-f-tgl` ber-`Calendar Picker Anti-Ketik Manual` yang tercakup Gate 9 `lint_ui.js`), tombol `Cetak Nota Dinas` di `#modal-hd`, serta penyertaan `html/Script_Print.html` pada Gate 10 `lint_ui.js`.
+  - [x] **9.2 Tata Gaya Cetak Formal (`html/Style.html`):** Menyembunyikan `#nd-print-root` di `@media screen`, mengatur dialog `#modal-nd-print` dan tombol `Cetak Nota Dinas` seragam `32px`, serta mengganti `@media print` dengan aturan kertas A4 potret (margin arsip kiri `25mm`) & named page `@page nd-land` (A4 lanskap), font `Arial`, ulangan `thead`, dan `.nd-closing-wrap` *anti-orphan*.
+  - [x] **9.3 Integrasi 7 Titik Cetak (`html/Script_Rincian.html`, `html/Script_Main.html`, `html/views/KapalTerbaik.html`, `html/views/Kegiatan.html`, `html/views/Riwayat.html`):** Pemasangan pemicu `Cetak Nota Dinas` di `Ikhtisar`, `Rincian Data` (7 domain), `Kapal Terbaik`, `Profil Kapal`, `Kegiatan Direktorat`, `Riwayat Laporan`, dan `#modal-hd` (beserta metadata polos `rawMeta` di `_hdPush`).
+  - [x] **9.4 Verifikasi Unit & Audit Playwright PDF (`tests/print_formal.test.js`, `tests/visual_audit.js`):** 7 kelompok unit test Node VM + skenario Playwright dialog pracetak, verifikasi `#nd-print-root` bebas token/PII/slop/NaN, ekspor PDF `page.pdf({ format: 'A4' })`, tangkapan layar `13a`–`13e`, serta inspeksi visual langsung via `read_file`.
+  - [x] **9.5 Dokumentasi:** Pembaruan `PHASES.md`, `ARCHITECTURE.md`, `DESIGN.md`, dan `CHANGELOG.md`.
+
+---
+
+### Fase 10: Pembenahan Bahasa Non-Teknis, Keterlihatan Rincian Pimpinan, & Penyederhanaan Alur Pengguna
+- **Status:** **Selesai (`[x]`)**
+- **Tujuan Utama:** Menghilangkan jargon teknis developer dari antarmuka pengguna (berdasarkan temuan audit `/critique` via Playwright), mempermudah pegawai ASN dan pimpinan tanpa latar belakang TI dalam mengoperasikan seluruh alur, memperbaiki cacat fisik pada drawer persetujuan, serta menyederhanakan form dan dialog cetak.
+- **Keputusan Produk Terkunci:**
+  1. Istilah teknis **"Satelit"** dihapus dari teks UI dan diganti menjadi **`Aplikasi Unit`** / **`Sumber Data Unit`** agar tidak rancu dengan istilah VMS/citra satelit kapal pengawas di Ditjen PSDKP *(nama kunci/fungsi backend tetap kompatibel)*.
+  2. Tab navigasi **`Rincian`** ditambahkan langsung pada bilah menu utama (khusus `SUPERADMIN`, `DIREKTUR`, dan `KADIV`; tetap tersembunyi untuk `STAF`).
+  3. Dialog **`Cetak Naskah Dinas`** tetap menyediakan pengisian **Nomor Naskah** dan opsi lengkap, namun field lanjutan (Nomor Naskah, NIP, Orientasi Halaman, Mode TTE SRIKANDI, Tembusan, serta kotak centang opsional) dilipat di balik toggle **`Pengaturan Lanjutan`** yang tertutup secara default.
+- **Komponen yang Diterapkan:**
+  - [x] **10.1 Kamus Bahasa Non-Teknis Menyeluruh (Plain Indonesian):** Seluruh teks antarmuka teknis diganti menjadi bahasa kerja Dit. POA: `Satelit`/`Federasi Satelit` → `Sumber Data Unit`/`Aplikasi Unit`/`Data Terpadu`; `Tersinkron`/`Sinkronkan Data Satelit` → `Data Terbaru`/`Perbarui Data Sekarang`; `Riwayat Transaksi Terfederasi` → `Riwayat Laporan Masuk`; `Ditimpa` → `Direvisi`; `Dianulir` → `Dibatalkan`; kode minggu `2026-W24` → label manusiawi (`Minggu 2 Jun 2026`); `YTD` → `s.d. bulan ini` / `Tahun berjalan`; `P3K` → `PPPK` seragam; `Password` → `Kata Sandi`; `Jabatan yang Dilamar` → `Peran / Jabatan`; `Unduh CSV` → `Unduh Excel (CSV)`; `Audit Log` → `Jejak Audit`; `Master Data` → `Data Acuan`; `Admin Panel` → `Pengaturan & Akses`; ditambah petunjuk praktis menyalin URL Google Sheets pada tab koneksi unit.
+  - [x] **10.2 Perbaikan Drawer Persetujuan Registrasi (`#dr-drawer`):** Isi drawer diubah dari tabel 5 kolom yang terpotong secara horizontal menjadi **daftar kartu vertikal ringkas** (`.dr-app-list`/`.dr-app-card`) agar tombol **`Setujui`** dan **`Tolak`** selalu tampil penuh dan nyaman ditekan.
+  - [x] **10.3 Tab Navigasi `Rincian` & Keterlihatan Aksi Pimpinan:** Tab **`Rincian`** (`nav-rincian`) ditambahkan pada navigasi desktop dan bilah bawah mobile khusus pimpinan (dengan sinkronisasi status aktif `_updateActiveNav('rincian')`), ajakan klik eksplisit pada kartu & subjudul tabel `Ikhtisar`, serta 1 baris keterangan peran tenang (`.ov-role-note`) pada tampilan `STAF`.
+  - [x] **10.4 Penyederhanaan Form Kegiatan & Dialog Cetak Nota Dinas:** Tombol tutup `×` standar ditambahkan pada modal Kegiatan (`.n-modal-close-bar`), kontrol unggah berkas dibungkus tombol **`Pilih Berkas`** berbahasa Indonesia (menggantikan browser native `Choose Files`), label centang diubah menjadi **`Tidak ada lampiran berkas`**, placeholder diganti agenda nyata Dit. POA, petunjuk mikro pilih kalender ditambahkan di bawah input tanggal terkunci, dan opsi lanjutan `#modal-nd-print` dilipat di dalam `<details id="nd-adv-box">` (**`Pengaturan Lanjutan`**) yang tertutup default saat dibuka.
+  - [x] **10.5 Penyempurnaan UX Sekunder & Kondisi Tepi:** Baris bantuan *"Lupa kata sandi? Hubungi Admin Direktorat untuk penyetelan ulang."* ditambahkan di layar Masuk, suffix `(data terakhir)` ditampilkan pada nilai tabel unit terputus di `Ikhtisar`, tombol tutup cepat `×` serta auto-dismiss saat perpindahan halaman ditambahkan pada toast, `Opsi Daftar` dirapikan dengan titik status dan tombol `Ubah`/`Nonaktifkan`, menu duplikat dihapus dari dropdown profil pengguna (ditambah info unit kerja `#sb-menu-unit`), dan catatan periode data tersedia ditampilkan di `Rincian`.
+  - [x] **10.6 Verifikasi QA & Audit Playwright Fase 10:** `tests/visual_audit.js` diperbarui dan lulus seluruh 12+ gerbang audit (tombol `#dr-drawer` fit 100%, `navWrapped1024 === false`, `#nd-adv-box` tertutup default dan ubah nomor naskah berfungsi, `STAF` tanpa `#nav-rincian`, nol kebocoran istilah teknis di `Ikhtisar`), serta 13 screenshot diverifikasi visual langsung via `read_file`.
+- **Kriteria Verifikasi:**
+  - [x] `0` kemunculan jargon UI teknis (`Satelit`, `Terfederasi`, `Tersinkron`, `Password`, `Ditimpa`, `2026-W24`, `P3K` yang tidak seragam, `Choose Files`) pada teks antarmuka tampak di Playwright.
+  - [x] Tombol `Setujui` dan `Tolak` pada `#dr-drawer` tampil utuh di layar `1440×900`, `1024×768`, dan `390×844`.
+  - [x] `node lint_ui.js` (**10 / 10 PASS**), `node --test tests/*.test.js` (**29 / 29 PASS**), `.agents/skills/impeccable/scripts/impeccable detect --json` (**`[]`**), dan `node tests/visual_audit.js` (**ALL 12 FASE R4 GATES GREEN**).
 
 ---
 
@@ -199,7 +248,7 @@ ROADMAP PENGEMBANGAN RADAR POA v2.0
 |---|---|---|---|
 | **Playwright 12-Screen & DOM Gates** | Zero page errors, `overflowX === 0`, `markerOverlaps === 0`, `brokenControlRows === 0`, `tinyTextCount === 0`, `distinctBg <= 16` | `node tests/visual_audit.js` + inspeksi PNG `read_file` | **12 / 12 Layar PASS** |
 | **Detektor Anti-Slop** | Zero violet/glow/slop, kontras tipografi, hierarki bersih | `.agents/skills/impeccable/scripts/impeccable detect --json` | **`[]` (0 temuan)** |
-| **Audit Linter UI & Arsitektur** | Zero-Emoji, 3-Tier Scale, Dock & Top Bar, Logo PSDKP, `Public Sans` | `node lint_ui.js` *(Fase 7)* | **10 / 10 PASS (100%)** |
-| **Pemeriksaan Sintaksis JS** | Validasi kompilasi seluruh `.js` backend, utils, data, & script HTML | `node -c Code.js services/*.js utils/*.js data/*.js tests/visual_audit.js` | **0 Syntax Errors** |
-| **Unit & Integration Test** | Auth Auto-Seed, Multi-Identifier Login, Federasi SIKAP/Nakhoda, Sync, Kegiatan, Looker Mart | `node --test tests/*.test.js` *(Fase 7)* | **100% Tests Pass** |
+| **Audit Linter UI & Arsitektur** | Zero-Emoji, 3-Tier Scale, Dock & Top Bar, Logo PSDKP, `Public Sans` | `node lint_ui.js` | **10 / 10 PASS (100%)** |
+| **Pemeriksaan Sintaksis JS** | Validasi kompilasi seluruh `.js` backend, utils, data, & script HTML | `node -c Code.js services/*.js utils/*.js data/*.js lint_ui.js tests/*.js` | **0 Syntax Errors** |
+| **Unit & Integration Test** | Auth Auto-Seed, Multi-Identifier Login, Federasi SIKAP/Nakhoda, Sync, Kegiatan, Looker Mart | `node --test tests/*.test.js` | **100% Tests Pass** |
 | **Audit Kohesi Kontrol Runtime** | Pemeriksaan kesamaan tinggi kontrol sebaris (`40px`, `32px`, `26px`) di DOM | `window._uiAudit()` | **0 Violations** |

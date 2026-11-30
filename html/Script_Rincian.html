@@ -1,0 +1,860 @@
+<script>
+  // ============================================================================
+  // HALAMAN RINCIAN DATA (DRILL-DOWN PIMPINAN — FASE 8)
+  // ============================================================================
+
+  var RC = {
+    domain: 'anggaran',
+    preset: null,
+    from: 'overview',
+    data: null,
+    key: null,
+    tables: {},
+    searchTimers: {},
+    reqSeq: 0,
+    printing: false
+  };
+
+  var RC_TABS = [
+    { id: 'anggaran',  label: 'Anggaran' },
+    { id: 'pengadaan', label: 'Pengadaan' },
+    { id: 'bmn',       label: 'Aset BMN' },
+    { id: 'awak',      label: 'Awak Kapal' },
+    { id: 'armada',    label: 'Armada' },
+    { id: 'kegiatan',  label: 'Kegiatan' },
+    { id: 'kepatuhan', label: 'Kepatuhan Lapor' }
+  ];
+
+  function _rcCanAccess() {
+    return !!(APP.user && ['SUPERADMIN', 'DIREKTUR', 'KADIV'].indexOf(APP.user.role) !== -1);
+  }
+
+  function _rcTabMeta(domain) {
+    for (var i = 0; i < RC_TABS.length; i++) {
+      if (RC_TABS[i].id === domain) return RC_TABS[i];
+    }
+    return RC_TABS[0];
+  }
+
+  function _openRincian(domain, preset) {
+    if (!_rcCanAccess()) return;
+    if (APP.currentView && APP.currentView !== 'rincian') {
+      RC.from = APP.currentView;
+    }
+    var meta = _rcTabMeta(domain);
+    RC.domain = meta.id;
+    RC.preset = preset || null;
+    try { sessionStorage.setItem('rc_domain', RC.domain); } catch (e) {}
+    _routeRincian();
+  }
+
+  function _routeRincian() {
+    if (!_rcCanAccess()) {
+      _routeTo('overview');
+      return;
+    }
+    if (!RC.domain) {
+      var saved = '';
+      try { saved = sessionStorage.getItem('rc_domain') || ''; } catch (e) {}
+      RC.domain = _rcTabMeta(saved).id;
+    }
+    var prevView = APP.currentView;
+    APP.currentView = 'rincian';
+    if (window.location.hash !== '#rincian') {
+      window.location.hash = 'rincian';
+    }
+    _closeDockMore();
+    _closeUserMenu();
+    _closeSyncPopover();
+    _updateMobileRouteLabel('rincian');
+    _updateActiveNav('rincian');
+    if (prevView && prevView !== 'rincian') window.scrollTo(0, 0);
+    _renderPageHeader('rincian');
+    _renderViewContent('rincian');
+    _triggerViewFade(prevView, 'rincian');
+    _applyShellStatus();
+  }
+
+  function _rcSetTab(domain) {
+    var meta = _rcTabMeta(domain);
+    if (RC.domain === meta.id && RC.data && RC.data.domain === meta.id && !RC.preset) return;
+    RC.domain = meta.id;
+    RC.preset = null;
+    try { sessionStorage.setItem('rc_domain', RC.domain); } catch (e) {}
+
+    var h1 = document.getElementById('rc-h1');
+    if (h1) h1.textContent = 'Rincian ' + meta.label;
+
+    var tabs = document.querySelectorAll('.rc-tab');
+    for (var i = 0; i < tabs.length; i++) {
+      var on = tabs[i].getAttribute('data-rc-tab') === meta.id;
+      tabs[i].classList.toggle('active', on);
+      tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on && typeof tabs[i].scrollIntoView === 'function') {
+        try { tabs[i].scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) {}
+      }
+    }
+    _rcLoad(false, false);
+  }
+
+  function _renderRincianHeader() {
+    var backView = (RC.from && RC.from !== 'rincian') ? RC.from : 'overview';
+    var meta = _rcTabMeta(RC.domain);
+
+    document.getElementById('page-header').innerHTML =
+      '<div class="pk-header-wrap rc-header">' +
+      '<a href="#' + _esc(backView) + '" class="pk-back-btn" data-no-ico onclick="event.preventDefault();_routeTo(\'' + _esc(backView) + '\')">&larr; Kembali ke ' + _esc(_viewTitle(backView)) + '</a>' +
+      '<div class="page-header-inner">' +
+      '<div class="page-title-wrap">' +
+      '<h1 class="page-title" id="rc-h1">Rincian ' + _esc(meta.label) + '</h1>' +
+      '</div>' +
+      '<div class="filter-periode">' +
+      '<div class="filter-box">' + _buildFilterHtml() + '</div>' +
+      '<span id="filter-busy" class="filter-busy" title="Memuat data&hellip;"></span>' +
+      '</div>' +
+      '</div>' +
+      '</div>';
+
+    _syncBusy();
+    _syncUpdateIndicator(APP_SYNC.deferredReload ? 'deferred' : 'synced');
+    _updateTelemetryTimestampUI();
+    _updateSyncSatellitesUI(APP_SYNC.satellites);
+  }
+
+  function _renderRincian(el) {
+    if (!_rcCanAccess()) {
+      _routeTo('overview');
+      return;
+    }
+    var meta = _rcTabMeta(RC.domain);
+    var tabsHtml = RC_TABS.map(function (t) {
+      var on = t.id === meta.id;
+      return '<button type="button" role="tab" class="rc-tab' + (on ? ' active' : '') + '" ' +
+        'aria-selected="' + (on ? 'true' : 'false') + '" data-rc-tab="' + _esc(t.id) + '" ' +
+        'onclick="_rcSetTab(\'' + _esc(t.id) + '\')">' + _esc(t.label) + '</button>';
+    }).join('');
+    el.innerHTML =
+      '<div class="rc-tabs" role="tablist" aria-label="Domain rincian">' + tabsHtml + '</div>' +
+      '<div id="rc-root" class="rc-root">' +
+      '<div class="n-card rc-skeleton">' + _loadingInline('Memuat rincian data\u2026') + '</div>' +
+      '</div>';
+    RC.key = null;
+    _rcLoad(true, false);
+  }
+
+  function _rcLoad(force, silent) {
+    var root = document.getElementById('rc-root');
+    if (!root) return;
+    var key = RC.domain + '|' + _ovFilterKey();
+    if (!force && RC.key === key && RC.data) {
+      _rcRender(RC.data);
+      return;
+    }
+
+    if (!silent) {
+      root.innerHTML = '<div class="n-card rc-skeleton">' + _loadingInline('Memuat rincian data\u2026') + '</div>';
+    }
+
+    var seq = ++RC.reqSeq;
+    _busyInc();
+    google.script.run
+      .withSuccessHandler(function (res) {
+        try {
+          if (seq !== RC.reqSeq) return;
+          if (!res || !res.success) {
+            var errMsg = (res && res.error) || 'Gagal memuat rincian data';
+            if (/UNAUTHORIZED|sesi/i.test(errMsg)) {
+              _failOrLogout(errMsg);
+              return;
+            }
+            if (!silent) _rcRenderError(errMsg);
+            return;
+          }
+          RC.key = key;
+          RC.data = res.data;
+          _rcRender(res.data, silent);
+        } finally {
+          _busyDec();
+        }
+      })
+      .withFailureHandler(function (err) {
+        try {
+          if (seq !== RC.reqSeq) return;
+          var msg = (err && err.message) || 'Gagal menghubungi server';
+          if (/UNAUTHORIZED/i.test(msg)) {
+            _failOrLogout(msg);
+            return;
+          }
+          if (!silent) _rcRenderError(msg);
+        } finally {
+          _busyDec();
+        }
+      })
+      .rincian_get(APP.token, RC.domain, APP.filter);
+  }
+
+  function _rcRenderError(msg) {
+    var root = document.getElementById('rc-root');
+    if (!root) return;
+    root.innerHTML =
+      '<div class="n-msg error show">' +
+      _esc(msg) +
+      ' <button type="button" class="btn-mini" onclick="_rcLoad(true, false)">Coba lagi</button>' +
+      '</div>';
+  }
+
+  function _rcCompactRp(v) {
+    var n = Number(v) || 0;
+    var abs = Math.abs(n);
+    var sign = n < 0 ? '-' : '';
+    if (abs >= 1e12) return sign + 'Rp ' + _fmtDecId(abs / 1e12, 1) + ' T';
+    if (abs >= 1e9)  return sign + 'Rp ' + _fmtDecId(abs / 1e9, 1) + ' M';
+    if (abs >= 1e6)  return sign + 'Rp ' + _fmtDecId(abs / 1e6, 1) + ' jt';
+    if (abs >= 1e3)  return sign + 'Rp ' + _fmtDecId(abs / 1e3, 1) + ' rb';
+    return sign + 'Rp ' + _idNum(abs);
+  }
+
+  function _rcSummaryValue(item) {
+    var fmt = item.fmt || 'text';
+    if (item.value === null || item.value === undefined || item.value === '' || item.value === '\u2014') {
+      return { val: '\u2014', unit: '' };
+    }
+    if (fmt === 'rp')  return { val: _rcCompactRp(item.value), unit: '' };
+    if (fmt === 'pct') return { val: _fmtDecId(item.value, 1), unit: '%' };
+    if (fmt === 'num') return { val: _idNum(item.value), unit: '' };
+    return { val: _esc(String(item.value)), unit: '' };
+  }
+
+  function _rcRender(d, preserveTableState) {
+    var root = document.getElementById('rc-root');
+    if (!root || !d) return;
+
+    var h1 = document.getElementById('rc-h1');
+    if (h1 && d.title) h1.textContent = d.title;
+
+    _chartTeardownAll();
+
+    if (d.source && d.source.connected === false) {
+      root.innerHTML =
+        '<div class="chart-cell">' +
+        '<div class="chart-empty">' +
+        _ovEmptyCardHtml(
+          'Sumber data ' + (d.source.label || '') + ' belum terhubung',
+          'Tempel tautan Google Sheets pada menu Pengaturan agar rincian domain ini tampil otomatis',
+          false
+        ) +
+        '</div>' +
+        '</div>';
+      return;
+    }
+
+    var savedState = {};
+    if (preserveTableState) {
+      Object.keys(RC.tables).forEach(function (k) {
+        savedState[k] = {
+          q: RC.tables[k].q,
+          filters: RC.tables[k].filters,
+          sortKey: RC.tables[k].sortKey,
+          sortDir: RC.tables[k].sortDir,
+          page: RC.tables[k].page
+        };
+      });
+    }
+    RC.tables = {};
+
+    var html = '';
+    var src = d.source || {};
+    var dotCls = src.tone === 'sikap' ? 'dot-sikap' : (src.tone === 'nakhoda' ? 'dot-nakhoda' : (src.tone === 'pusat' ? 'dot-pusat' : 'dot-radar'));
+    var genTime = d.generatedAt ? _fmtSyncTime(d.generatedAt) : '';
+    var perDisp = d.periodeLabel || '';
+    if (perDisp && typeof APP !== 'undefined' && APP.filter && APP.filter.mode === 'monthly' && typeof MONTHS !== 'undefined') {
+      var selPer = MONTHS[(Number(APP.filter.month) || 1) - 1] + ' ' + APP.filter.year;
+      if (d.domain !== 'armada' && /^[A-Za-z]+\s+\d{4}$/.test(perDisp) && perDisp !== selPer) {
+        perDisp = 'Data terbaru tersedia: ' + perDisp;
+      }
+    }
+
+    html +=
+      '<div class="rc-meta-bar">' +
+      '<div class="rc-meta-left">' +
+      '<span class="kpi-src"><i class="kpi-src-dot ' + dotCls + '"></i>' + _esc(src.label || 'Radar POA') + '</span>' +
+      (perDisp ? '<span class="rc-meta-sep">&middot;</span><span>' + _esc(perDisp) + '</span>' : '') +
+      (genTime ? '<span class="rc-meta-sep">&middot;</span><span>Diperbarui ' + _esc(genTime) + '</span>' : '') +
+      '</div>' +
+      '<div class="rc-meta-act">' +
+      (d.domain === 'kegiatan'
+        ? '<button type="button" class="btn-outline" data-no-ico onclick="_routeTo(\'kegiatan\')">Kelola di Kegiatan &rarr;</button>'
+        : '') +
+      '<button type="button" class="btn-outline nd-print-btn" data-no-ico onclick="_rcPrint()">Cetak Nota Dinas</button>' +
+      '</div>' +
+      '</div>';
+
+    if (src.note) {
+      html += '<div class="rc-note">' + _esc(src.note) + '</div>';
+    }
+
+    // 1. Strip Ringkasan
+    if (d.summary && d.summary.length) {
+      var nSum = d.summary.length;
+      html += '<div class="ov-kpi-row rc-summary" style="--rc-cols:' + nSum + ';">' +
+        d.summary.map(function (item) {
+          var v = _rcSummaryValue(item);
+          return _kpiHeadline(item.label, v.val, v.unit, item.sub || '', {});
+        }).join('') +
+        '</div>';
+    }
+
+    // 2. Temuan Kunci
+    var fList = d.findings || [];
+    html +=
+      '<section class="n-card rc-findings">' +
+      '<h2 class="rc-h2">Temuan Kunci</h2>' +
+      '<ul class="rc-find-list">' +
+      (fList.length
+        ? fList.map(function (f) {
+            return '<li class="rc-find is-' + _esc(f.tone || 'info') + '">' +
+              '<i class="rc-find-dot" aria-hidden="true"></i>' +
+              '<span>' + _esc(f.text) + '</span>' +
+              '</li>';
+          }).join('')
+        : '<li class="rc-find is-ok"><i class="rc-find-dot" aria-hidden="true"></i><span>Tidak ada temuan yang perlu perhatian</span></li>') +
+      '</ul>' +
+      '</section>';
+
+    // 3. Grafik Analitik
+    var charts = d.charts || [];
+    if (charts.length) {
+      var gridCls = charts.length === 1 ? 'rc-charts is-single' : 'rc-charts';
+      html += '<div class="' + gridCls + '">' +
+        charts.map(function (ch) {
+          var chips = (ch.datasets || []).map(function (ds) {
+            var col = _rcChartColor(ds.tone);
+            return '<span class="chart-chip"><i' + (ds.dashed ? ' class="is-dashed"' : ' style="background:' + col + ';"') + '></i>' + _esc(ds.label) + '</span>';
+          }).join('');
+          return '<div class="chart-cell">' +
+            '<div class="chart-cell-hd">' +
+            '<div class="chart-cell-title">' + _esc(ch.title) + '</div>' +
+            (chips ? '<div class="chart-cell-chips">' + chips + '</div>' : '') +
+            '</div>' +
+            '<div class="chart-box rc-chart-box"><canvas id="rc-ch-' + _esc(ch.id) + '"></canvas></div>' +
+            '</div>';
+        }).join('') +
+        '</div>';
+    }
+
+    // 4. Matriks Kepatuhan (khusus kepatuhan)
+    if (d.matrix && d.matrix.cols && d.matrix.rows) {
+      html += _rcRenderMatrixHtml(d.matrix);
+    }
+
+    // 5. Seksi Tabel Rinci
+    var sections = d.sections || [];
+    sections.forEach(function (sec) {
+      html += _rcSectionShellHtml(sec);
+    });
+
+    root.innerHTML = html;
+
+    // Gambar grafik setelah DOM siap
+    charts.forEach(function (ch) { _rcDrawChart(ch); });
+
+    // Pasang state tabel + terapkan preset bila ada
+    sections.forEach(function (sec) {
+      _rcTableMount(sec, savedState[sec.id]);
+    });
+    if (RC.preset) {
+      RC.preset = null;
+    }
+  }
+
+  function _rcChartColor(tone) {
+    if (tone === 'sikap')   return _CHART_COLORS.sikap;
+    if (tone === 'nakhoda') return _CHART_COLORS.nakhoda;
+    if (tone === 'ok')      return _CHART_COLORS.ok;
+    if (tone === 'warn')    return _CHART_COLORS.warn;
+    if (tone === 'crit')    return _CHART_COLORS.crit;
+    if (tone === 'brass')   return _CHART_COLORS.brass;
+    if (tone === 'neut')    return _CHART_COLORS.textMuted;
+    return _CHART_COLORS.primary;
+  }
+
+  function _rcDrawChart(ch) {
+    var canvasId = 'rc-ch-' + ch.id;
+    var fmtFn = ch.fmt === 'rp'
+      ? _chartCompact
+      : (ch.fmt === 'pct' ? function (v) { return _fmtDecId(v, 1) + '%'; } : _chartNum);
+    var yFmtFn = ch.fmt === 'rp'
+      ? _chartYBillions
+      : (ch.fmt === 'pct' ? function (v) { return Math.round(Number(v) || 0) + '%'; } : _chartNum);
+
+    var ds = (ch.datasets || []).map(function (d) {
+      return {
+        label: d.label,
+        data: d.data,
+        color: _rcChartColor(d.tone),
+        dashed: !!d.dashed,
+        fill: false
+      };
+    });
+
+    var yPrec = ch.fmt === 'num' ? 0 : undefined;
+    if (ch.type === 'line') {
+      _chartLine(canvasId, ch.labels || [], ds, { noEndLabel: true, fmt: fmtFn, yFmt: yFmtFn, yPrecision: yPrec });
+      return;
+    }
+    if (ch.type === 'donut') {
+      var vals = ds.length ? ds[0].data : [];
+      var cols = (ch.labels || []).map(function (_, i) {
+        return [_CHART_COLORS.primary, _CHART_COLORS.sikap, _CHART_COLORS.nakhoda, _CHART_COLORS.brass][i % 4];
+      });
+      _chartDonut(canvasId, ch.labels || [], vals, cols, { fmt: fmtFn });
+      return;
+    }
+    _chartBar(canvasId, ch.labels || [], ds, {
+      horizontal: ch.type === 'hbar',
+      stacked: ch.type === 'stack',
+      fmt: fmtFn,
+      yFmt: yFmtFn,
+      yPrecision: yPrec
+    });
+  }
+
+  function _rcRenderMatrixHtml(matrix) {
+    var ths = '<th>Divisi</th>' + matrix.cols.map(function (c) {
+      return '<th class="is-center">' + _esc(c.label) + '</th>';
+    }).join('');
+    var trs = matrix.rows.map(function (r) {
+      var tds = r.cells.map(function (cell, idx) {
+        var colLbl = matrix.cols[idx] ? matrix.cols[idx].label : '';
+        var cls = cell.state === 'ok' ? 'is-ok' : (cell.state === 'miss' ? 'is-miss' : 'is-off');
+        var tip = r.label + ' (' + colLbl + '): ' + cell.text;
+        return '<td class="is-center"><span class="rc-cell ' + cls + '" title="' + _esc(tip) + '" aria-label="' + _esc(tip) + '"></span></td>';
+      }).join('');
+      return '<tr><td class="ov-exec-unit">' + _esc(r.label) + '</td>' + tds + '</tr>';
+    }).join('');
+
+    return '<section class="n-card rc-sec">' +
+      '<div class="rc-sec-hd"><div><h2 class="rc-h2">Matriks Pelaporan 8 Minggu</h2><p class="rc-sec-desc">Kepatuhan pengiriman laporan mingguan setiap unit kerja</p></div></div>' +
+      '<div class="n-table-wrap"><table class="n-table rc-matrix"><thead><tr>' + ths + '</tr></thead><tbody>' + trs + '</tbody></table></div>' +
+      '<div class="rc-matrix-leg">' +
+      '<span><i class="rc-cell is-ok"></i>Melapor</span>' +
+      '<span><i class="rc-cell is-miss"></i>Tidak melapor</span>' +
+      '<span><i class="rc-cell is-off"></i>Belum terhubung</span>' +
+      '</div>' +
+      '</section>';
+  }
+
+  function _rcSectionShellHtml(sec) {
+    var filtersHtml = (sec.filters || []).map(function (flt) {
+      var opts = (flt.options || []).map(function (o) {
+        return '<option value="' + _esc(o.value) + '">' + _esc(o.label) + '</option>';
+      }).join('');
+      return '<select class="rc-filter filter-sel" data-rc-flt="' + _esc(sec.id) + ':' + _esc(flt.key) + '" ' +
+        'aria-label="' + _esc(flt.label) + '" onchange="_rcOnFilter(\'' + _esc(sec.id) + '\', \'' + _esc(flt.key) + '\', this.value)">' +
+        '<option value="">Semua ' + _esc(flt.label) + '</option>' + opts +
+        '</select>';
+    }).join('');
+
+    var ths = (sec.columns || []).map(function (col) {
+      var alignCls = col.align === 'right' ? 'is-right' : (col.align === 'center' ? 'is-center' : 'is-left');
+      return '<th scope="col" class="' + alignCls + '" data-rc-col="' + _esc(col.key) + '" aria-sort="none">' +
+        '<button type="button" class="rc-sort" data-no-ico onclick="_rcSort(\'' + _esc(sec.id) + '\', \'' + _esc(col.key) + '\')">' +
+        '<span>' + _esc(col.label) + '</span><span class="rc-sort-ico" aria-hidden="true"></span>' +
+        '</button></th>';
+    }).join('');
+
+    return '<section class="n-card rc-sec" id="rc-sec-' + _esc(sec.id) + '">' +
+      '<div class="rc-sec-hd">' +
+      '<div><h2 class="rc-h2">' + _esc(sec.title) + '</h2>' +
+      (sec.desc ? '<p class="rc-sec-desc">' + _esc(sec.desc) + '</p>' : '') +
+      '</div>' +
+      '<button type="button" class="btn-outline rc-csv" data-no-ico onclick="_rcExportCsv(\'' + _esc(sec.id) + '\')">Unduh Excel (CSV)</button>' +
+      '</div>' +
+      '<div class="rc-toolbar ctl-row ctl-md">' +
+      '<input type="search" class="rc-search" id="rc-q-' + _esc(sec.id) + '" placeholder="Cari di ' + _esc(sec.title) + '&hellip;" ' +
+      'aria-label="Cari di ' + _esc(sec.title) + '" oninput="_rcOnSearch(\'' + _esc(sec.id) + '\', this.value)">' +
+      filtersHtml +
+      '<span class="rc-count" id="rc-count-' + _esc(sec.id) + '"></span>' +
+      '</div>' +
+      '<div class="n-table-wrap rc-table-wrap">' +
+      '<table class="n-table rc-table" id="rc-tbl-' + _esc(sec.id) + '">' +
+      '<thead><tr>' + ths + '</tr></thead>' +
+      '<tbody id="rc-tb-' + _esc(sec.id) + '"></tbody>' +
+      '</table>' +
+      '</div>' +
+      '<div class="rc-pager" id="rc-pg-' + _esc(sec.id) + '"></div>' +
+      (sec.truncated
+        ? '<div class="rc-trunc">Menampilkan 2.000 dari ' + _idNum(sec.totalRows) + ' baris &mdash; gunakan filter untuk mempersempit</div>'
+        : '') +
+      '</section>';
+  }
+
+  function _rcTableMount(sec, restored) {
+    var defSort = sec.defaultSort || {};
+    var st = {
+      sec: sec,
+      q: restored ? (restored.q || '') : '',
+      filters: restored ? Object.assign({}, restored.filters) : {},
+      sortKey: restored && restored.sortKey ? restored.sortKey : (defSort.key || ''),
+      sortDir: restored && restored.sortDir ? restored.sortDir : (defSort.dir || 'asc'),
+      page: restored ? (restored.page || 1) : 1,
+      size: 25,
+      highlightId: null
+    };
+
+    if (!restored && RC.preset && (!RC.preset.section || RC.preset.section === sec.id)) {
+      if (RC.preset.filters) {
+        Object.keys(RC.preset.filters).forEach(function (fk) {
+          st.filters[fk] = RC.preset.filters[fk];
+        });
+      }
+      if (RC.preset.highlight) {
+        st.highlightId = RC.preset.highlight;
+      }
+    }
+
+    RC.tables[sec.id] = st;
+
+    // Sinkronkan kontrol UI (search & filter dropdown)
+    var qEl = document.getElementById('rc-q-' + sec.id);
+    if (qEl && st.q) qEl.value = st.q;
+    Object.keys(st.filters).forEach(function (fk) {
+      var sel = document.querySelector('[data-rc-flt="' + sec.id + ':' + fk + '"]');
+      if (sel) sel.value = st.filters[fk] || '';
+    });
+
+    if (st.highlightId) {
+      var allFiltered = _rcFilteredSorted(sec.id);
+      for (var i = 0; i < allFiltered.length; i++) {
+        if (allFiltered[i]._id === st.highlightId) {
+          st.page = Math.floor(i / st.size) + 1;
+          break;
+        }
+      }
+    }
+
+    _rcTableDraw(sec.id);
+  }
+
+  function _rcCellPlain(val) {
+    if (val === null || val === undefined) return '';
+    if (typeof val === 'object') {
+      if (val.text !== undefined) return String(val.text);
+      if (val.nama !== undefined) return String(val.nama);
+      if (val.url !== undefined) return String(val.url);
+      return '';
+    }
+    return String(val);
+  }
+
+  function _rcFilteredSorted(id) {
+    var st = RC.tables[id];
+    if (!st) return [];
+    var sec = st.sec;
+    var rows = (sec.rows || []).filter(function (r) {
+      var flts = st.filters || {};
+      for (var fk in flts) {
+        if (!flts[fk]) continue;
+        if (_rcCellPlain(r[fk]) !== String(flts[fk])) return false;
+      }
+      if (st.q) {
+        var qLow = st.q.toLowerCase();
+        var keys = sec.searchKeys && sec.searchKeys.length ? sec.searchKeys : (sec.columns || []).map(function (c) { return c.key; });
+        var hit = false;
+        for (var i = 0; i < keys.length; i++) {
+          if (_rcCellPlain(r[keys[i]]).toLowerCase().indexOf(qLow) !== -1) {
+            hit = true;
+            break;
+          }
+        }
+        if (!hit) return false;
+      }
+      return true;
+    });
+
+    if (st.sortKey) {
+      var sKey = st.sortKey;
+      var dir = st.sortDir === 'desc' ? -1 : 1;
+      rows.sort(function (a, b) {
+        var av = a[sKey];
+        var bv = b[sKey];
+        var aEmpty = av === null || av === undefined || av === '';
+        var bEmpty = bv === null || bv === undefined || bv === '';
+        if (aEmpty && bEmpty) return 0;
+        if (aEmpty) return 1;
+        if (bEmpty) return -1;
+        if (typeof av === 'number' && typeof bv === 'number') {
+          return (av - bv) * dir;
+        }
+        return _rcCellPlain(av).localeCompare(_rcCellPlain(bv), 'id') * dir;
+      });
+    }
+    return rows;
+  }
+
+  function _rcFormatCellHtml(val, type) {
+    if (val === null || val === undefined || val === '') return '<span class="rc-dash">&mdash;</span>';
+    if (type === 'num')  return _idNum(val);
+    if (type === 'rp')   return '<span title="' + _esc(_rupiah(val)) + '">' + _esc(_rupiah(val)) + '</span>';
+    if (type === 'pct')  return _esc(_fmtDecId(val, 1) + '%');
+    if (type === 'date') return _esc(_fmtDateId(val));
+    if (type === 'days') {
+      var d = Number(val);
+      if (isNaN(d)) return '&mdash;';
+      return d < 0 ? _esc('Lewat ' + Math.abs(d) + ' hari') : _esc(d + ' hari');
+    }
+    if (type === 'badge' && typeof val === 'object') {
+      var cls = val.tone === 'ok' ? 'badge-ok'
+        : (val.tone === 'warn' ? 'badge-warn'
+        : (val.tone === 'crit' ? 'badge-danger'
+        : (val.tone === 'info' ? 'badge-info' : 'badge-neutral')));
+      return '<span class="badge ' + cls + '">' + _esc(val.text) + '</span>';
+    }
+    if (type === 'kapal' && typeof val === 'object') {
+      return '<button type="button" class="rc-link" data-no-ico onclick="event.stopPropagation();_openProfilKapal(\'' + _esc(val.id) + '\')">' + _esc(val.nama) + '</button>';
+    }
+    if (type === 'link' && typeof val === 'object') {
+      if (!val.url || !/^https:\/\//i.test(val.url)) return '&mdash;';
+      return '<a class="rc-link" href="' + _esc(val.url) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">' + _esc(val.text || 'Buka') + '</a>';
+    }
+    return _esc(_rcCellPlain(val));
+  }
+
+  function _rcTableDraw(id, allForPrint) {
+    var st = RC.tables[id];
+    if (!st) return;
+    var sec = st.sec;
+    var tb = document.getElementById('rc-tb-' + id);
+    var cntEl = document.getElementById('rc-count-' + id);
+    var pgEl = document.getElementById('rc-pg-' + id);
+    var tbl = document.getElementById('rc-tbl-' + id);
+    if (!tb) return;
+
+    // Update aria-sort header
+    if (tbl) {
+      var ths = tbl.querySelectorAll('thead th[data-rc-col]');
+      for (var h = 0; h < ths.length; h++) {
+        var cKey = ths[h].getAttribute('data-rc-col');
+        var activeSort = cKey === st.sortKey ||
+          (cKey === 'deviasi' && st.sortKey === 'deviasiRank') ||
+          (cKey === 'kondisi' && st.sortKey === 'kondisiRank');
+        ths[h].setAttribute('aria-sort', activeSort ? (st.sortDir === 'desc' ? 'descending' : 'ascending') : 'none');
+      }
+    }
+
+    var all = _rcFilteredSorted(id);
+    var total = all.length;
+    var totalPages = Math.max(1, Math.ceil(total / st.size));
+    if (st.page > totalPages) st.page = totalPages;
+    if (st.page < 1) st.page = 1;
+
+    var startIdx = (st.page - 1) * st.size;
+    var slice = allForPrint ? all : all.slice(startIdx, startIdx + st.size);
+
+    if (cntEl) {
+      if (!total) {
+        cntEl.textContent = '0 baris';
+      } else if (allForPrint) {
+        cntEl.textContent = 'Menampilkan ' + _idNum(total) + ' baris';
+      } else {
+        cntEl.textContent = 'Menampilkan ' + _idNum(startIdx + 1) + '\u2013' + _idNum(startIdx + slice.length) + ' dari ' + _idNum(total);
+      }
+    }
+
+    var cols = sec.columns || [];
+    if (!slice.length) {
+      var emptyTxt = (sec.rows && sec.rows.length) ? 'Tidak ada data yang cocok' : 'Belum ada data pada rentang terpilih';
+      tb.innerHTML = '<tr><td colspan="' + cols.length + '" class="hist-empty">' + emptyTxt + '</td></tr>';
+    } else {
+      tb.innerHTML = slice.map(function (r) {
+        var isHl = (st.highlightId && r._id === st.highlightId) || r._hl;
+        var rowCls = 'rc-row is-click' + (isHl ? ' is-hl' : '');
+        var onClickAttr = r._navKapalId
+          ? '_openProfilKapal(\'' + _esc(r._navKapalId) + '\')'
+          : '_rcOpenRow(\'' + _esc(sec.id) + '\', \'' + _esc(r._id) + '\')';
+
+        var tds = cols.map(function (c) {
+          var isNum = (c.type === 'num' || c.type === 'rp' || c.type === 'pct' || c.type === 'days' || c.align === 'right');
+          var isNowrap = (c.type === 'date' || c.type === 'badge');
+          var tdCls = (isNum ? 'table-num ' : '') + (isNowrap ? 'is-nowrap ' : '') + (c.align === 'right' ? 'is-right' : (c.align === 'center' ? 'is-center' : ''));
+          return '<td' + (tdCls ? ' class="' + tdCls.trim() + '"' : '') + '>' + _rcFormatCellHtml(r[c.key], c.type) + '</td>';
+        }).join('');
+
+        return '<tr class="' + rowCls + '" tabindex="0" onclick="' + onClickAttr + '" ' +
+          'onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();' + onClickAttr + ';}">' +
+          tds + '</tr>';
+      }).join('');
+    }
+
+    if (pgEl) {
+      if (allForPrint || totalPages <= 1) {
+        pgEl.innerHTML = '';
+        pgEl.style.display = 'none';
+      } else {
+        pgEl.style.display = '';
+        pgEl.innerHTML =
+          '<button type="button" class="btn-mini" data-no-ico ' + (st.page <= 1 ? 'disabled ' : '') + 'onclick="_rcPage(\'' + _esc(id) + '\', ' + (st.page - 1) + ')">&lsaquo; Sebelumnya</button>' +
+          '<span class="rc-pg-lbl">Halaman ' + _idNum(st.page) + ' dari ' + _idNum(totalPages) + '</span>' +
+          '<button type="button" class="btn-mini" data-no-ico ' + (st.page >= totalPages ? 'disabled ' : '') + 'onclick="_rcPage(\'' + _esc(id) + '\', ' + (st.page + 1) + ')">Berikutnya &rsaquo;</button>';
+      }
+    }
+  }
+
+  function _rcOnSearch(id, val) {
+    var st = RC.tables[id];
+    if (!st) return;
+    if (RC.searchTimers[id]) clearTimeout(RC.searchTimers[id]);
+    RC.searchTimers[id] = setTimeout(function () {
+      st.q = String(val || '').trim();
+      st.page = 1;
+      _rcTableDraw(id);
+    }, 200);
+  }
+
+  function _rcOnFilter(id, key, val) {
+    var st = RC.tables[id];
+    if (!st) return;
+    st.filters[key] = val;
+    st.page = 1;
+    _rcTableDraw(id);
+  }
+
+  function _rcSort(id, key) {
+    var st = RC.tables[id];
+    if (!st) return;
+    var sortKey = key;
+    if (key === 'deviasi' && st.sec.rows && st.sec.rows[0] && st.sec.rows[0].deviasiRank !== undefined) {
+      sortKey = 'deviasiRank';
+    } else if (key === 'kondisi' && st.sec.rows && st.sec.rows[0] && st.sec.rows[0].kondisiRank !== undefined) {
+      sortKey = 'kondisiRank';
+    }
+    if (st.sortKey === sortKey) {
+      st.sortDir = st.sortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      st.sortKey = sortKey;
+      st.sortDir = 'asc';
+    }
+    st.page = 1;
+    _rcTableDraw(id);
+  }
+
+  function _rcPage(id, p) {
+    var st = RC.tables[id];
+    if (!st) return;
+    st.page = p;
+    _rcTableDraw(id);
+  }
+
+  function _rcOpenRow(secId, rowId) {
+    var st = RC.tables[secId];
+    if (!st || !st.sec) return;
+    var row = null;
+    for (var i = 0; i < st.sec.rows.length; i++) {
+      if (String(st.sec.rows[i]._id) === String(rowId)) {
+        row = st.sec.rows[i];
+        break;
+      }
+    }
+    if (!row) return;
+    if (row._navKapalId) {
+      _openProfilKapal(row._navKapalId);
+      return;
+    }
+
+    var fields = (row._detail || []).map(function (kv) {
+      return [_esc(kv[0]), _esc(kv[1])];
+    });
+    if (row._evidenceUrl && /^https:\/\//i.test(row._evidenceUrl)) {
+      fields.push([
+        'Bukti Dokumen',
+        '<a href="' + _esc(row._evidenceUrl) + '" target="_blank" rel="noopener" class="rc-link">Buka dokumen</a>'
+      ]);
+    }
+    if (row._history && row._history.columns && row._history.rows && row._history.rows.length) {
+      var hCols = row._history.columns;
+      var hTh = hCols.map(function (c) { return '<th>' + _esc(c.label) + '</th>'; }).join('');
+      var hTr = row._history.rows.map(function (hr) {
+        return '<tr>' + hCols.map(function (c) {
+          var tdCls = (c.type === 'rp' || c.type === 'pct' || c.type === 'num') ? ' class="table-num"' : '';
+          return '<td' + tdCls + '>' + _rcFormatCellHtml(hr[c.key], c.type) + '</td>';
+        }).join('') + '</tr>';
+      }).join('');
+      fields.push([
+        'Riwayat Progres',
+        '<div class="n-table-wrap"><table class="n-table rc-hist"><thead><tr>' + hTh + '</tr></thead><tbody>' + hTr + '</tbody></table></div>'
+      ]);
+    }
+
+    var firstCol = st.sec.columns && st.sec.columns[0];
+    var title = firstCol ? (_rcCellPlain(row[firstCol.key]) || st.sec.title) : st.sec.title;
+    var ref = row._ref || null;
+
+    _hdReset();
+    var idx = _hdPush(ref ? ref.sheet : null, ref ? ref.rowId : null, title, fields, null, {
+      title: title,
+      plainFields: row._detail || [],
+      history: row._history || null,
+      evidenceUrl: row._evidenceUrl || ''
+    });
+    _hdOpen(idx);
+  }
+
+  function _rcCsvCell(val, type) {
+    if (val === null || val === undefined || val === '') return '';
+    if (type === 'rp' || type === 'num' || type === 'days') return String(val).replace('.', ',');
+    if (type === 'pct') return _fmtDecId(val, 1);
+    return _rcCellPlain(val);
+  }
+
+  function _rcCsvEsc(s) {
+    var str = String(s === undefined || s === null ? '' : s);
+    if (/[;"\r\n]/.test(str)) {
+      return '"' + str.replace(/"/g, '""') + '"';
+    }
+    return str;
+  }
+
+  function _rcExportCsv(id) {
+    var st = RC.tables[id];
+    if (!st || !st.sec) return;
+    var sec = st.sec;
+    var cols = sec.columns || [];
+    var rows = _rcFilteredSorted(id);
+
+    var lines = [cols.map(function (c) { return _rcCsvEsc(c.label); }).join(';')];
+    var tsvLines = [cols.map(function (c) { return c.label; }).join('\t')];
+    rows.forEach(function (r) {
+      lines.push(cols.map(function (c) { return _rcCsvEsc(_rcCsvCell(r[c.key], c.type)); }).join(';'));
+      tsvLines.push(cols.map(function (c) { return _rcCsvCell(r[c.key], c.type); }).join('\t'));
+    });
+
+    var baseName = (sec.exportName || ('rincian-' + id)) + '-' + (new Date().toISOString().substring(0, 10)) + '.csv';
+    try {
+      var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = baseName;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 1000);
+      return;
+    } catch (eCsv) {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(tsvLines.join('\n')).then(function () {
+          if (typeof toast !== 'undefined') toast.info('Tabel disalin ke clipboard');
+        });
+      } else if (typeof toast !== 'undefined') {
+        toast.error('Unduhan CSV tidak didukung peramban ini');
+      }
+    }
+  }
+
+  function _rcPrint() {
+    if (typeof NDPrint !== 'undefined' && typeof NDPrint.open === 'function') {
+      NDPrint.open('rincian');
+    }
+  }
+</script>

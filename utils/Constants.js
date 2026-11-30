@@ -178,8 +178,10 @@ var PROP_KEY = {
   MASTER_SS_ID:        'MASTER_SS_ID',
   PUSAT_SS_ID:         'PUSAT_SS_ID',
   LOG_SS_ID:           'LOG_SS_ID',
-  LOOKER_MART_SS_ID:   'LOOKER_MART_SS_ID',
-  SIKAP_SS_ID:         'SIKAP_SS_ID',
+  LOOKER_MART_SS_ID:    'LOOKER_MART_SS_ID',
+  LOOKER_TRIGGER_ID:    'LOOKER_TRIGGER_ID',
+  LOOKER_MART_LAST_SYNC:'LOOKER_MART_LAST_SYNC',
+  SIKAP_SS_ID:          'SIKAP_SS_ID',
   TU_SS_ID:            'TU_SS_ID',
   NAKHODA_SS_ID:       'NAKHODA_SS_ID',
   AWAK_SS_ID:          'AWAK_SS_ID',
@@ -222,3 +224,100 @@ function getSpreadsheetIds() {
     operasiId:    props.getProperty(PROP_KEY.OPERASI_SS_ID) || null
   };
 }
+
+// ===========================================================================
+// RINCIAN DATA (DRILL-DOWN PIMPINAN — FASE 8)
+// ===========================================================================
+var RC_DOMAINS = ['anggaran', 'pengadaan', 'bmn', 'awak', 'armada', 'kegiatan', 'kepatuhan'];
+
+var RC_THRESHOLD = {
+  DEVIASI_PAKET_POIN:  10,
+  GAP_AKRUAL_POIN:     5,
+  PROYEKSI_MIN_PCT:    95,
+  SERTIFIKAT_HARI:     90,
+  KONTRAK_HARI:        90,
+  VERIFIKASI_HARI:     365,
+  PAJAK_HARI:          30,
+  PAKET_TELAT_BULAN:   6,
+  PAKET_KRITIS_BULAN:  10,
+  PAKET_KRITIS_FISIK:  50,
+  MAX_ROWS:            2000,
+  KEPATUHAN_MINGGU:    8
+};
+
+var RC_LABEL = {
+  TAHAP_PAKET: {
+    PERSIAPAN:   'Persiapan',
+    PEMILIHAN:   'Pemilihan Penyedia',
+    KONTRAK:     'Kontrak',
+    PELAKSANAAN: 'Pelaksanaan',
+    BAST:        'Serah Terima',
+    SELESAI:     'Selesai'
+  },
+  JENIS_PENGADAAN: {
+    BARANG:       'Barang',
+    KONSTRUKSI:   'Konstruksi',
+    KONSULTANSI:  'Konsultansi',
+    JASA_LAINNYA: 'Jasa Lainnya'
+  },
+  KONDISI: {
+    BAIK:         'Baik',
+    RUSAK_RINGAN: 'Rusak Ringan',
+    RUSAK_BERAT:  'Rusak Berat'
+  },
+  STATUS_ASET: {
+    AKTIF:             'Aktif',
+    DALAM_PENGHAPUSAN: 'Dalam Penghapusan',
+    DIHAPUS:           'Dihapus'
+  },
+  TAHAP_HAPUS: {
+    DRAFT_USULAN:         'Draf Usulan',
+    SURAT_USULAN:         'Surat Usulan',
+    PERSETUJUAN_KEMENKEU: 'Persetujuan Kemenkeu',
+    SK_PENGHAPUSAN:       'SK Penghapusan',
+    BAST_SELESAI:         'Selesai',
+    DITOLAK:              'Ditolak'
+  },
+  ALASAN_HAPUS: {
+    RUSAK_BERAT:      'Rusak Berat',
+    KADALUWARSA:      'Kedaluwarsa',
+    HILANG:           'Hilang',
+    HIBAH:            'Hibah',
+    PENJUALAN_LELANG: 'Penjualan Lelang'
+  },
+  KATEGORI_PEG: {
+    PNS:             'PNS',
+    P3K:             'PPPK',
+    P3K_PARUH_WAKTU: 'PPPK Paruh Waktu',
+    PJLP:            'PJLP',
+    MAGANG:          'Magang'
+  },
+  RUMPUN: {
+    DEK:       'Dek',
+    MESIN:     'Mesin',
+    PENUNJANG: 'Penunjang'
+  },
+  PENEMPATAN: {
+    PUSAT_POA:         'Organik Pusat',
+    DIPERBANTUKAN_UPT: 'Diperbantukan UPT'
+  },
+  STATUS_AKTIF: {
+    AKTIF:         'Aktif',
+    CUTI:          'Cuti',
+    TUGAS_BELAJAR: 'Tugas Belajar',
+    MUTASI_KELUAR: 'Mutasi Keluar',
+    PENSIUN:       'Pensiun',
+    NONAKTIF:      'Nonaktif'
+  },
+  JENIS_KEG_AWAK: {
+    PELATIHAN_TEKNIS:   'Pelatihan Teknis',
+    SERTIFIKASI_LAUT:   'Sertifikasi Laut',
+    PENYEGARAN_TAKTIK:  'Penyegaran Taktik',
+    PEMBINAAN_DISIPLIN: 'Pembinaan Disiplin'
+  },
+  STATUS_TAKTIS: {
+    OPERASIONAL:    'Operasional di Laut',
+    SIAP_PANGKALAN: 'Siap di Pangkalan',
+    GALANGAN:       'Pemeliharaan Galangan'
+  }
+};
