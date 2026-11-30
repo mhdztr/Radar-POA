@@ -27,7 +27,9 @@ ROADMAP PENGEMBANGAN RADAR POA v2.0
 ├── [Fase 5]  Selesai [x] — Pengujian E2E Siklus Kegiatan Direktorat (Submit -> Revisi SUPERSEDED -> Anulir VOID) & Multi-Evidence Drive
 ├── [Fase 6]  Selesai [x] — Pipeline Data Mart Looker Studio (LookerMartService.js), applyFormalSheetFormatting(), & Scheduled Trigger
 ├── [Fase 7]  Selesai [x] — Admin Konektor Satelit, Linter Otomatis (lint_ui.js 10 Gates), & Automated Test Suite (tests/*.test.js)
-└── [Fase 8]  Selesai [x] — Rincian Data (Drill-Down Pimpinan): Halaman Penuh #rincian 7 Domain, CSV + Cetak A4, & Titik Klik Ikhtisar
+├── [Fase 8]  Selesai [x] — Rincian Data (Drill-Down Pimpinan): Halaman Penuh #rincian 7 Domain, CSV + Cetak A4, & Titik Klik Ikhtisar
+├── [Fase 9]  Selesai [x] — Sistem Cetak Naskah Dinas Resmi (Permen KP No. 13 Tahun 2025) & PDF Output pada 7 Titik Cetak
+└── [Fase 10] Direncanakan [ ] — Pembenahan UX & Bahasa Non-Teknis (Plain Indonesian), Tab Rincian Pimpinan, Perbaikan Drawer Persetujuan, & Penyederhanaan Form/Cetak
 ```
 
 ---
@@ -216,6 +218,27 @@ ROADMAP PENGEMBANGAN RADAR POA v2.0
   - [x] **9.3 Integrasi 7 Titik Cetak (`html/Script_Rincian.html`, `html/Script_Main.html`, `html/views/KapalTerbaik.html`, `html/views/Kegiatan.html`, `html/views/Riwayat.html`):** Pemasangan pemicu `Cetak Nota Dinas` di `Ikhtisar`, `Rincian Data` (7 domain), `Kapal Terbaik`, `Profil Kapal`, `Kegiatan Direktorat`, `Riwayat Laporan`, dan `#modal-hd` (beserta metadata polos `rawMeta` di `_hdPush`).
   - [x] **9.4 Verifikasi Unit & Audit Playwright PDF (`tests/print_formal.test.js`, `tests/visual_audit.js`):** 7 kelompok unit test Node VM + skenario Playwright dialog pracetak, verifikasi `#nd-print-root` bebas token/PII/slop/NaN, ekspor PDF `page.pdf({ format: 'A4' })`, tangkapan layar `13a`–`13e`, serta inspeksi visual langsung via `read_file`.
   - [x] **9.5 Dokumentasi:** Pembaruan `PHASES.md`, `ARCHITECTURE.md`, `DESIGN.md`, dan `CHANGELOG.md`.
+
+---
+
+### Fase 10: Pembenahan Bahasa Non-Teknis, Keterlihatan Rincian Pimpinan, & Penyederhanaan Alur Pengguna
+- **Status:** **Direncanakan (`[ ]`)**
+- **Tujuan Utama:** Menghilangkan jargon teknis developer dari antarmuka pengguna (berdasarkan temuan audit `/critique` via Playwright), mempermudah pegawai ASN dan pimpinan tanpa latar belakang TI dalam mengoperasikan seluruh alur, memperbaiki cacat fisik pada drawer persetujuan, serta menyederhanakan form dan dialog cetak.
+- **Keputusan Produk Terkunci:**
+  1. Istilah teknis **"Satelit"** dihapus dari teks UI dan diganti menjadi **`Aplikasi Unit`** / **`Sumber Data Unit`** agar tidak rancu dengan istilah VMS/citra satelit kapal pengawas di Ditjen PSDKP *(nama kunci/fungsi backend tetap kompatibel)*.
+  2. Tab navigasi **`Rincian`** ditambahkan langsung pada bilah menu utama (khusus `SUPERADMIN`, `DIREKTUR`, dan `KADIV`; tetap tersembunyi untuk `STAF`).
+  3. Dialog **`Cetak Naskah Dinas`** tetap menyediakan pengisian **Nomor Naskah** dan opsi lengkap, namun field lanjutan (Nomor Naskah, NIP, Orientasi Halaman, Mode TTE SRIKANDI, Tembusan, serta kotak centang opsional) dilipat di balik toggle **`Pengaturan Lanjutan`** yang tertutup secara default.
+- **Komponen yang Direncanakan:**
+  - [ ] **10.1 Kamus Bahasa Non-Teknis Menyeluruh (Plain Indonesian):** Ganti seluruh teks antarmuka teknis: `Satelit`/`Federasi Satelit` → `Sumber Data Unit`/`Aplikasi Unit`; `Tersinkron`/`Sinkronkan Data Satelit` → `Data Terbaru`/`Perbarui Data`; `Riwayat Transaksi Terfederasi` → `Riwayat Laporan Masuk`; `Ditimpa` → `Direvisi`; `Dianulir` → `Dibatalkan`; kode minggu `2026-W24` → label manusiawi (`Minggu 2 Jun 2026`); `YTD` → `s.d. bulan ini` / `Tahun berjalan`; `P3K` → `PPPK` seragam; `Password` → `Kata Sandi`; `Jabatan yang Dilamar` → `Peran / Jabatan`; `Unduh CSV` → `Unduh Excel (CSV)`; `Audit Log` → `Jejak Audit`; `Master Data` → `Data Acuan`; `Admin Panel` → `Pengaturan & Akses`; serta tambahkan petunjuk menyalin URL Google Sheets secara praktis pada tab koneksi unit.
+  - [ ] **10.2 Perbaikan Drawer Persetujuan Registrasi (`#dr-drawer`):** Ubah isi drawer dari tabel 5 kolom yang terpotong secara horizontal menjadi **daftar kartu vertikal ringkas** per pendaftar agar tombol **`Setujui`** dan **`Tolak`** selalu tampil penuh dan mudah ditekan.
+  - [ ] **10.3 Tab Navigasi `Rincian` & Keterlihatan Aksi Pimpinan:** Tambahkan tab **`Rincian`** pada navigasi desktop dan bilah bawah mobile khusus pimpinan, beri penanda teks eksplisit pada `Ikhtisar` (`Lihat rincian ->` / subjudul tabel unit kerja), serta tambahkan 1 baris keterangan peran tenang pada tampilan `STAF`.
+  - [ ] **10.4 Penyederhanaan Form Kegiatan & Dialog Cetak Nota Dinas:** Tambahkan tombol tutup `×` standar pada modal `Catat Kegiatan Direktorat`, bungkus unggah berkas dengan tombol **`Pilih Berkas`** berbahasa Indonesia (menggantikan `Choose Files | No file chosen`), ubah label centang menjadi **`Tidak ada lampiran berkas`**, ganti contoh placeholder dengan agenda nyata Dit. POA, tambahkan petunjuk mikro pilih kalender di bawah input tanggal terkunci, dan implementasikan lipatan **`Pengaturan Lanjutan`** di `#modal-nd-print`.
+  - [ ] **10.5 Penyempurnaan UX Sekunder & Kondisi Tepi:** Tambahkan baris bantuan *"Lupa kata sandi? Hubungi Admin Direktorat untuk penyetelan ulang."* di layar Masuk, beri keterangan jelas saat angka berasal dari sumber unit terputus (`Data terakhir (terputus)` atau `—`), tambahkan tombol tutup cepat `×` pada toast notifikasi, rapikan label tombol aksi & teks deskripsi `Opsi Daftar`, hapus menu duplikat pada dropdown profil pengguna, dan beri catatan eksplisit bila periode filter menampilkan data bulan terakhir yang tersedia.
+  - [ ] **10.6 Verifikasi QA & Audit Playwright Fase 10:** Perbarui `lint_ui.js`, `tests/*.test.js`, dan `tests/visual_audit.js` untuk memastikan tombol `Setujui`/`Tolak` di `#dr-drawer` berada di dalam viewport (`brokenControlRows === 0`, `clippedCount === 0`), tab `Rincian` berfungsi normal, toggle `Pengaturan Lanjutan` di `#modal-nd-print` berfungsi tanpa memutus cetak 1-klik maupun ubah nomor surat, serta lakukan inspeksi visual seluruh screenshot melalui `read_file`.
+- **Kriteria Verifikasi:**
+  - [ ] `0` kemunculan jargon UI teknis (`Satelit`, `Terfederasi`, `Password`, `Ditimpa`, `2026-W24`, `P3K` yang tidak seragam, `Choose Files`) pada teks tampak di Playwright.
+  - [ ] Tombol `Setujui` dan `Tolak` pada `#dr-drawer` tampil utuh di layar `1440×900`, `1024×768`, dan `390×844`.
+  - [ ] `node lint_ui.js` (**10 / 10 PASS**), `node --test tests/*.test.js` (**100% PASS**), `.agents/skills/impeccable/scripts/impeccable detect --json` (**`[]`**), dan `node tests/visual_audit.js` (**100% Gates Green**).
 
 ---
 

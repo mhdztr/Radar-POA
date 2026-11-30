@@ -48,7 +48,10 @@ Konsekuensi desain ini: tidak ada form input operasional teknis di Radar POA. Sa
 - **Self-healing spreadsheet & auth** — inisialisasi ulang struktur data dan akun saat lingkungan belum siap.
 - **In-memory `CacheService`** — mengurangi baca spreadsheet berulang pada jalur agregasi.
 - **RBAC berjenjang** — `SUPERADMIN`, `DIREKTUR`, `KADIV`, `STAF` dengan kebijakan akses terpisah.
+- **Rincian Data 7 Domain (Fase 8)** — penelusuran tingkat baris untuk pimpinan (`Anggaran`, `Pengadaan`, `Aset BMN`, `Awak Kapal`, `Armada`, `Kegiatan`, `Kepatuhan Lapor`) dengan ekspor CSV dan modal detail.
+- **Cetak Naskah Dinas Resmi (Fase 9)** — pembangkitan **Nota Dinas** dan **Laporan Kedinasan** Direktorat Pengendalian Operasi Armada (`DJPSDKP.3`) sesuai **Permen KP No. 13 Tahun 2025** dengan lampiran lanskap otomatis pada 7 titik cetak.
 - **Audit visual Playwright** — pemeriksaan layout desktop, laptop, dan mobile dengan *quality gates*.
+- **Roadmap Fase 10 (Direncanakan)** — pembenahan bahasa UI ramah pengguna ASN non-TI (menghilangkan istilah `"Satelit"`), penambahan tab **`Rincian`** di navigasi pimpinan, perbaikan kartu drawer persetujuan, serta lipatan **`Pengaturan Lanjutan`** pada dialog cetak Nota Dinas (rincian lengkap di [PHASES.md](PHASES.md)).
 
 ## Identitas Teknis
 

@@ -227,6 +227,24 @@ Setiap dari **34 Kapal Pengawas Besar** di peta diwakili oleh **ikon SVG siluet 
   - **Integritas Data Cetak:** Nol karangan nomor urut/NIP/PII, nol HTML mentah, nol ikon sortir, nol `NaN`/`undefined`, penyertaan catatan sumber jujur bila satelit terputus, opsi penanda TTE SRIKANDI `${ttd_pengirim}`, opsi hapus gelar sesuai Permen KP, serta baris `JUMLAH` hanya untuk kolom arus/nilai non-kumulatif.
   - **7 Titik Cetak Terpadu:** `Ikhtisar`, `Rincian Data` (7 domain), `Kapal Terbaik`, `Profil Kapal`, `Kegiatan Direktorat`, `Riwayat Laporan`, dan Modal Detail `#modal-hd` (seluruh tombol pemicu berseragam tinggi `32px`).
 
+### 8.5 Standar Bahasa Non-Teknis, Tab `Rincian`, & Penyederhanaan Alur (Fase 10 — Direncanakan)
+Untuk memastikan pegawai ASN dan pimpinan Dit. POA tanpa latar belakang TI dapat langsung mengoperasikan Radar POA tanpa pelatihan teknis:
+- **Kamus Pengganti Jargon UI:**
+  | Teks Lama (Teknis) | Standar Teks Baru (Bahasa Kerja Dit. POA) |
+  |---|---|
+  | `Satelit` / `Federasi Satelit` / `Konektor Satelit` | `Sumber Data Unit` / `Aplikasi Unit` / `Koneksi Sumber Data` |
+  | `Tersinkron` / `Sinkronkan Data Satelit` | `Data Terbaru` / `Perbarui Data Sekarang` |
+  | `Riwayat Transaksi Terfederasi` | `Riwayat Laporan Masuk` |
+  | `Ditimpa` / `Dianulir` | `Direvisi` / `Dibatalkan` |
+  | `2026-W24` / `YTD` / `P3K` | `Minggu 2 Jun 2026` / `s.d. bulan ini` / `PPPK` |
+  | `Password` / `Jabatan yang Dilamar` | `Kata Sandi` / `Peran / Jabatan` |
+  | `Master Data` / `Audit Log` / `Admin Panel` / `Unduh CSV` | `Data Acuan` / `Jejak Audit` / `Pengaturan & Akses` / `Unduh Excel (CSV)` |
+- **Keterlihatan `Rincian Data`:** Tab **`Rincian`** tampil langsung di `#app-nav-bar` dan `#app-dock` (eksklusif `SUPERADMIN`, `DIREKTUR`, `KADIV`; tersembunyi untuk `STAF`), dilengkapi ajakan klik jelas di kartu KPI & daftar sumber data unit pada `Ikhtisar`, serta 1 baris catatan cakupan akses saat login sebagai `STAF`.
+- **Drawer Persetujuan Registrasi (`#dr-drawer`):** Menggunakan daftar kartu vertikal ringkas (identitas, email/NIP, unit kerja, jabatan, tanggal daftar, serta baris aksi `Setujui` / `Tolak`) sehingga tombol tidak pernah terpotong tepi kanan drawer.
+- **Penyederhanaan Form & Dialog Cetak:**
+  - Modal `#modal-nd-print` hanya menampilkan **6 pengaturan inti** di muka (Bentuk Naskah, Tanggal, Yth., Dari, Hal, Penandatangan) dan melipat field **Nomor Naskah**, NIP, Orientasi, Mode TTE SRIKANDI, Tembusan, serta 4 opsi centang di balik toggle **`Pengaturan Lanjutan`** yang tertutup secara default.
+  - Modal `Catat Kegiatan` memakai tombol tutup `×`, pemilih berkas kustom **`Pilih Berkas`** (menggantikan tombol bawaan `Choose Files`), label **`Tidak ada lampiran berkas`**, serta petunjuk mikro kalender di bawah `<input type="date">` terkunci.
+
 ---
 
 ## 9. Daftar Larangan Mutlak & Playwright Quality Gates

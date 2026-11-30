@@ -63,6 +63,15 @@ RADAR POA (REKAPITULASI DATA STRATEGIS DIT. POA)
 ### 3.4 Pipeline Pelaporan Looker Studio
 - Penjadwalan ETL berkala yang menghasilkan tabel flat bersih di spreadsheet `RadarPOA_Looker_Mart` (bebas dari baris `SUPERSEDED` dan `VOID`) untuk konsumsi dashboard Looker Studio pimpinan.
 
+### 3.5 Rincian Data Pimpinan (Fase 8) & Cetak Naskah Dinas Resmi (Fase 9)
+- **Halaman Penuh Rincian Data (`#rincian`, Fase 8):** Memberikan akses eksklusif `SUPERADMIN`, `DIREKTUR`, dan `KADIV` untuk menelusuri 7 domain strategis (`Anggaran`, `Pengadaan`, `Aset BMN`, `Awak Kapal`, `Armada`, `Kegiatan`, `Kepatuhan Lapor`) lengkap dengan **Temuan Kunci**, grafik analitik, pencarian, filter, sortir, ekspor CSV, dan modal detail baris.
+- **Sistem Cetak Naskah Dinas Resmi (Fase 9 — Permen KP No. 13 Tahun 2025):** Seluruh 7 titik cetak (`Ikhtisar`, `Rincian Data`, `Kapal Terbaik`, `Profil Kapal`, `Kegiatan Direktorat`, `Riwayat`, dan Modal Detail) mencetak Naskah Dinas resmi Direktorat Pengendalian Operasi Armada (`DJPSDKP.3`), Ditjen PSDKP, KKP RI dalam bentuk **Nota Dinas** maupun **Laporan Kedinasan**, terpisah dari antarmuka dasbor web, lengkap dengan Kop resmi, penomoran otomatis berbasis bulan Romawi, lampiran lanskap otomatis untuk tabel lebar, snapshot grafik, serta dukungan TTE SRIKANDI (`${ttd_pengirim}`).
+
+### 3.6 Standar Bahasa Awam, Akses Tab `Rincian`, & Alur Pengguna Non-Teknis (Fase 10 — Direncanakan)
+- **Penyelarasan Kosakata ASN Non-TI:** Menghapus jargon perangkat lunak dari seluruh teks UI (khususnya mengganti istilah `"Satelit"` menjadi **`Aplikasi Unit`** / **`Sumber Data Unit`**, menyeragamkan `P3K` → `PPPK`, `Password` → `Kata Sandi`, `Ditimpa` → `Direvisi`, `2026-W24` → label minggu manusiawi, dsb.).
+- **Akses Langsung Tab `Rincian`:** Menempatkan tab **`Rincian`** pada bilah menu utama pimpinan agar penelusuran 7 domain data langsung terlihat tanpa bergantung pada klik tersembunyi di kartu `Ikhtisar`.
+- **Penyederhanaan Form, Drawer Persetujuan, & Dialog Cetak:** Merapikan drawer persetujuan agar tombol `Setujui`/`Tolak` tampil utuh dalam format kartu vertikal, melabeli seluruh kontrol unggah berkas dalam bahasa Indonesia, serta melipat pengaturan teknis dialog cetak (termasuk **Nomor Naskah**, TTE, orientasi, & tembusan) di balik toggle **`Pengaturan Lanjutan`** agar cetak cepat 1-klik tetap ringkas namun mudah disesuaikan bila diperlukan.
+
 ---
 
 ## 4. RBAC & Autentikasi Sistem
