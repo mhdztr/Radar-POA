@@ -1534,7 +1534,7 @@
       var titleFallback = APP.profilKapalId || 'Profil Kapal';
       document.getElementById('page-header').innerHTML =
         '<div class="pk-header-wrap">' +
-        '<button type="button" class="pk-back-btn" data-no-ico onclick="_routeTo(\'' + _esc(backView) + '\')">&larr; Kembali ke ' + _esc(_viewTitle(backView)) + '</button>' +
+        '<a href="javascript:void(0)" class="pk-back-btn" onclick="_routeTo(\'' + _esc(backView) + '\');return false;">&larr; Kembali ke ' + _esc(_viewTitle(backView)) + '</a>' +
         '<div class="page-header-inner">' +
         '<div class="pk-h1-row">' +
         '<span class="pk-h1-svg" id="pk-h1-svg" aria-hidden="true"></span>' +
@@ -1542,6 +1542,7 @@
         '<span class="pk-class-badge n-hidden" id="pk-h1-class"></span>' +
         '<span id="filter-busy" class="filter-busy" title="Memuat data&hellip;"></span>' +
         '</div>' +
+        '<div class="ctl-row ctl-md"><button type="button" class="btn-outline nd-print-btn" data-no-ico onclick="NDPrint.open(\'profil-kapal\')">Cetak Nota Dinas</button></div>' +
         '</div>' +
         '<div class="pk-hero-meta" id="pk-sub">Memuat profil kapal&hellip;</div>' +
         '</div>';
@@ -1556,6 +1557,9 @@
     var noFilter = (viewId === 'master-data' || viewId === 'kelola-akun' ||
       viewId === 'notifikasi' || viewId === 'kapal-terbaik');
     var filterHtml = noFilter ? '' : _buildFilterHtml();
+    var ovPrintHtml = (viewId === 'overview' && typeof _rcCanAccess === 'function' && _rcCanAccess())
+      ? '<button type="button" class="btn-outline nd-print-btn" data-no-ico onclick="NDPrint.open(\'overview\')">Cetak Nota Dinas</button>'
+      : '';
 
     document.getElementById('page-header').innerHTML =
       '<div class="page-header-inner">' +
@@ -1565,6 +1569,7 @@
       (filterHtml
         ? '<div class="filter-periode">' +
         '<div class="filter-box">' + filterHtml + '</div>' +
+        ovPrintHtml +
         '<span id="filter-busy" class="filter-busy" title="Memuat data&hellip;"></span>' +
         '</div>'
         : '<span id="filter-busy" class="filter-busy" title="Memuat data&hellip;"></span>') +
@@ -1875,6 +1880,7 @@
 
   function _ovRenderData(d) {
     if (!d) return;
+    APP_OV.lastData = d;
 
     _setPageFinding('');
 
@@ -2110,7 +2116,10 @@
     return v === true || v === 'true' || v === 1 || v === '1' || v === 'TRUE';
   }
 
+  var _PK_DATA = null;
+
   function _pkRender(d) {
+    _PK_DATA = d;
     var k = d.kapal || {};
     var s = d.summary || {};
     var statusTok = s.statusTaktis || k.statusTaktis || (s.statusKesiapan ? 'OPERASIONAL' : 'GALANGAN');
@@ -6972,9 +6981,9 @@
     _HD.cur = null;
   }
 
-  function _hdPush(refSheet, rowId, title, fields, manage) {
+  function _hdPush(refSheet, rowId, title, fields, manage, rawMeta) {
     var i = _HD.stack.length;
-    _HD.stack.push({ refSheet: refSheet, rowId: rowId, title: title, fields: fields || [], manage: manage || null });
+    _HD.stack.push({ refSheet: refSheet, rowId: rowId, title: title, fields: fields || [], manage: manage || null, rawMeta: rawMeta || null });
     return i;
   }
 
@@ -7574,6 +7583,11 @@
     _KGD.statusTab = 'ALL';
     _KGD.query = '';
     _kgdSyncTabs();
+
+    var kgdPrintBtn = document.getElementById('kgd-btn-print');
+    if (kgdPrintBtn && typeof _rcCanAccess === 'function') {
+      kgdPrintBtn.classList.toggle('n-hidden', !_rcCanAccess());
+    }
 
     var tglInput = document.getElementById('kgd-tanggal');
     if (tglInput) {

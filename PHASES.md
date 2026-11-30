@@ -206,6 +206,19 @@ ROADMAP PENGEMBANGAN RADAR POA v2.0
 
 ---
 
+### Fase 9: Sistem Cetak Naskah Dinas Resmi (Nota Dinas & Laporan Kedinasan)
+- **Status:** **Selesai (`[x]`)**
+- **Tujuan Utama:** Menggantikan cetak DOM dasbor dengan sistem pembangkitan Naskah Dinas resmi berbasis **Permen KP No. 13 Tahun 2025** untuk Direktorat Pengendalian Operasi Armada (`DJPSDKP.3`), Ditjen PSDKP, KKP RI pada seluruh 7 titik cetak Radar POA.
+- **Komponen yang Dikerjakan:**
+  - [x] **9.0 Mesin Naskah Dinas (`html/Script_Print.html`):** Modul `NDPrint` beserta fungsi murni `NDPrint.buildHtml(docSpec, formCfg)` (Kop resmi KKP/Ditjen PSDKP/Dit. POA + Logo Ditjen PSDKP, garis ganda *thin-thick*, mode `NOTA DINAS` dengan `Yth.`/`Dari`/`Sifat`/`Lampiran`/`Hal`/`Tanggal` serta mode `LAPORAN` `A. PENDAHULUAN` s.d. `D. PENUTUP`, nomor default `....../DJPSDKP.3/....../[Romawi]/[Tahun]`, konversi bulan Romawi, penghapus gelar Permen KP `stripTitle`, opsi TTE SRIKANDI `${ttd_pengirim}`, baris `JUMLAH` otomatis tanpa menjumlahkan kolom kumulatif/snapshot, pemisahan otomatis tabel `>= 7` kolom menjadi `LAMPIRAN I` lanskap, snapshot grafik `<canvas>` PNG, catatan satelit terputus/taktis transparan, preferensi lokal `radar_poa_nd_prefs`, dan 7 adapter halaman).
+  - [x] **9.1 Shell & Dialog Pracetak (`html/Index.html`, `lint_ui.js`):** Penambahan kontainer `#nd-print-root` di luar `#app-wrapper`, modal pracetak `#modal-nd-print` (dilengkapi input tanggal `#nd-f-tgl` ber-`Calendar Picker Anti-Ketik Manual` yang tercakup Gate 9 `lint_ui.js`), tombol `Cetak Nota Dinas` di `#modal-hd`, serta penyertaan `html/Script_Print.html` pada Gate 10 `lint_ui.js`.
+  - [x] **9.2 Tata Gaya Cetak Formal (`html/Style.html`):** Menyembunyikan `#nd-print-root` di `@media screen`, mengatur dialog `#modal-nd-print` dan tombol `Cetak Nota Dinas` seragam `32px`, serta mengganti `@media print` dengan aturan kertas A4 potret (margin arsip kiri `25mm`) & named page `@page nd-land` (A4 lanskap), font `Arial`, ulangan `thead`, dan `.nd-closing-wrap` *anti-orphan*.
+  - [x] **9.3 Integrasi 7 Titik Cetak (`html/Script_Rincian.html`, `html/Script_Main.html`, `html/views/KapalTerbaik.html`, `html/views/Kegiatan.html`, `html/views/Riwayat.html`):** Pemasangan pemicu `Cetak Nota Dinas` di `Ikhtisar`, `Rincian Data` (7 domain), `Kapal Terbaik`, `Profil Kapal`, `Kegiatan Direktorat`, `Riwayat Laporan`, dan `#modal-hd` (beserta metadata polos `rawMeta` di `_hdPush`).
+  - [x] **9.4 Verifikasi Unit & Audit Playwright PDF (`tests/print_formal.test.js`, `tests/visual_audit.js`):** 7 kelompok unit test Node VM + skenario Playwright dialog pracetak, verifikasi `#nd-print-root` bebas token/PII/slop/NaN, ekspor PDF `page.pdf({ format: 'A4' })`, tangkapan layar `13a`–`13e`, serta inspeksi visual langsung via `read_file`.
+  - [x] **9.5 Dokumentasi:** Pembaruan `PHASES.md`, `ARCHITECTURE.md`, `DESIGN.md`, dan `CHANGELOG.md`.
+
+---
+
 ## 3. Matriks Pengujian & Verifikasi Kualitas (QA Test Suite)
 
 | Kategori Pengujian | Parameter Verifikasi | Perintah / Prosedur Uji | Target Kelulusan |

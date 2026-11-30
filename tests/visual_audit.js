@@ -1452,6 +1452,133 @@ async function inspectPage(page, name) {
       await mPage.screenshot({ path: path.join(OUT_DIR, `12-rincian-${dom}-mobile.png`), fullPage: true });
     }
 
+    // Skenario 13 (Fase 9): Formal Nota Dinas Print & PDF Audit (5 titik utama)
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => {
+      window.__origPrint = window.print;
+      window.__ndPrintCalls = 0;
+      window.print = () => { window.__ndPrintCalls++; };
+    });
+
+    async function runPrintCheck(triggerFn, shotName, extraEval) {
+      await page.evaluate(() => { window.__ndPrintCalls = 0; });
+      await triggerFn();
+      await page.waitForSelector('#modal-nd-print:not(.n-hidden)', { timeout: 6000 });
+      const modalState = await page.evaluate(() => {
+        const tgl = document.getElementById('nd-f-tgl');
+        return {
+          hasHal: Boolean((document.getElementById('nd-f-hal') || {}).value),
+          hasDari: Boolean((document.getElementById('nd-f-dari') || {}).value),
+          tglLocked: Boolean(tgl && /return false/i.test(tgl.getAttribute('onkeydown') || '') && /return false/i.test(tgl.getAttribute('onpaste') || ''))
+        };
+      });
+      if (shotName === '13b-print-rincian-anggaran.png') {
+        await page.screenshot({ path: path.join(OUT_DIR, '13e-print-modal-ui.png'), fullPage: true });
+      }
+      await page.click('#nd-btn-execute');
+      await page.waitForFunction(() => window.__ndPrintCalls > 0 && !!document.querySelector('#nd-print-root .nd-doc'), { timeout: 8000 });
+      await page.waitForTimeout(120);
+
+      const docAudit = await page.evaluate(() => {
+        const root = document.getElementById('nd-print-root');
+        const txt = root ? root.innerText || root.textContent || '' : '';
+        const cleaned = txt.replace(/\$\{ttd_pengirim\}/g, '');
+        const imgs = root ? Array.from(root.querySelectorAll('img')) : [];
+        const rawTokens = cleaned.match(/\b[A-Z][A-Z0-9]+(?:_[A-Z0-9]+)+\b/g) || [];
+        return {
+          hasKop: txt.includes('KEMENTERIAN KELAUTAN DAN PERIKANAN') && txt.includes('DIREKTORAT PENGENDALIAN OPERASI ARMADA'),
+          hasCode: txt.includes('DJPSDKP.3'),
+          hasNotaDinas: txt.includes('NOTA DINAS'),
+          hasAppendixLand: !!root.querySelector('.nd-appendix.is-land'),
+          hasJumlah: txt.includes('JUMLAH'),
+          hasBadTokens: /NaN|undefined|\[object Object\]/.test(cleaned),
+          rawTokens: rawTokens,
+          hasSortArrow: /[\u2191\u2193\u2195\u25B2\u25BC]/.test(txt),
+          imgCount: imgs.length,
+          brokenImgs: imgs.filter((i) => !i.complete || i.naturalWidth === 0).length,
+          extraText: txt
+        };
+      });
+
+      const extraOk = extraEval ? await extraEval(docAudit.extraText) : true;
+      await page.setViewportSize({ width: 820, height: 1120 });
+      await page.emulateMedia({ media: 'print' });
+      await page.waitForTimeout(150);
+      const printVis = await page.evaluate(() => ({
+        topbarHidden: getComputedStyle(document.getElementById('app-topbar')).display === 'none',
+        ndVisible: getComputedStyle(document.getElementById('nd-print-root')).display !== 'none'
+      }));
+      await page.screenshot({ path: path.join(OUT_DIR, shotName), fullPage: true });
+
+      let pdfOk = true;
+      if (shotName === '13b-print-rincian-anggaran.png') {
+        const pdfBuf = await page.pdf({ format: 'A4', printBackground: true });
+        pdfOk = pdfBuf.subarray(0, 5).toString() === '%PDF-' && pdfBuf.length > 5000;
+      }
+
+      await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+      await page.waitForTimeout(100);
+      const cleared = await page.evaluate(() => document.getElementById('nd-print-root').innerHTML === '');
+      await page.emulateMedia({ media: 'screen' });
+      await page.setViewportSize({ width: 1440, height: 900 });
+
+      return { modalState, docAudit, extraOk, printVis, pdfOk, cleared };
+    }
+
+    // 13b: Rincian Anggaran (+ modal UI 13e + page.pdf)
+    await page.evaluate(() => _openRincian('anggaran'));
+    await page.waitForSelector('#rc-root .rc-findings', { timeout: 10000 });
+    await page.waitForTimeout(450);
+    const ndRincianRes = await runPrintCheck(
+      () => page.click('.rc-meta-act .nd-print-btn'),
+      '13b-print-rincian-anggaran.png',
+      async (t) => t.includes('LAMPIRAN I NOTA DINAS')
+    );
+
+    // 13a: Ikhtisar
+    await page.evaluate(() => _routeTo('overview'));
+    await page.waitForSelector('#ov-exec-body tr', { timeout: 10000 });
+    await page.waitForTimeout(450);
+    const ndOverviewRes = await runPrintCheck(
+      () => page.click('.filter-periode .nd-print-btn'),
+      '13a-print-ikhtisar.png',
+      async (t) => t.includes('Ringkasan Kinerja Lintas Satelit') && t.includes('rekapitulasi armada bawaan')
+    );
+
+    // 13c: Profil Kapal
+    await page.evaluate(() => _openProfilKapal('KP-ORCA-01'));
+    await page.waitForSelector('#pk-kpi .pk-spec-strip', { timeout: 10000 });
+    await page.waitForTimeout(450);
+    const ndProfilRes = await runPrintCheck(
+      () => page.click('.pk-header-wrap .nd-print-btn'),
+      '13c-print-profil-kapal.png',
+      async (t) => t.includes('KP. ORCA 01') && t.includes('Awak Kapal Aktif')
+    );
+
+    // 13d: Modal Detail Pengadaan
+    await page.evaluate(() => _openRincian('pengadaan'));
+    await page.waitForSelector('#rc-tb-paket tr', { timeout: 10000 });
+    await page.waitForTimeout(350);
+    await page.click('#rc-tb-paket tr >> nth=0');
+    await page.waitForSelector('#modal-hd:not(.n-hidden)', { timeout: 5000 });
+    const ndModalRes = await runPrintCheck(
+      () => page.click('#modal-hd .nd-print-btn'),
+      '13d-print-modal-detail.png',
+      async (t) => t.includes('Riwayat Progres') && !t.includes('<table') && !t.includes('<td')
+    );
+    await page.evaluate(() => {
+      if (typeof _hdClose === 'function') _hdClose();
+      if (window.__origPrint) window.print = window.__origPrint;
+    });
+
+    const fase9PrintState = { ndRincianRes, ndOverviewRes, ndProfilRes, ndModalRes };
+    console.log('[AUDIT] fase9-print:', JSON.stringify({
+      rincian: { hasKop: ndRincianRes.docAudit.hasKop, imgs: ndRincianRes.docAudit.imgCount, brokenImgs: ndRincianRes.docAudit.brokenImgs, land: ndRincianRes.docAudit.hasAppendixLand, pdfOk: ndRincianRes.pdfOk },
+      overview: { hasKop: ndOverviewRes.docAudit.hasKop, extraOk: ndOverviewRes.extraOk },
+      profil: { hasKop: ndProfilRes.docAudit.hasKop, extraOk: ndProfilRes.extraOk },
+      modal: { hasKop: ndModalRes.docAudit.hasKop, extraOk: ndModalRes.extraOk }
+    }));
+
     // Skenario 11: STAF RBAC (0 .is-drill di Ikhtisar & #rincian dialihkan kembali ke overview)
     await page.evaluate(() => {
       window.__auditSetUser({ role: 'STAF', divisiId: 'DIV-TU' });
@@ -1537,6 +1664,26 @@ async function inspectPage(page, name) {
     }
     if (rcState.stafOvDrillCount !== 0 || !rcState.stafHashBlocked) {
       failures.push('rcStafRbac=' + JSON.stringify({ drill: rcState.stafOvDrillCount, blocked: rcState.stafHashBlocked }));
+    }
+    [
+      ['ndRincian', fase9PrintState.ndRincianRes],
+      ['ndOverview', fase9PrintState.ndOverviewRes],
+      ['ndProfil', fase9PrintState.ndProfilRes],
+      ['ndModal', fase9PrintState.ndModalRes]
+    ].forEach(([lbl, res]) => {
+      if (!res || !res.modalState.hasHal || !res.modalState.hasDari || !res.modalState.tglLocked) {
+        failures.push(lbl + ':modal=' + JSON.stringify(res && res.modalState));
+      }
+      const d = res && res.docAudit;
+      if (!d || !d.hasKop || !d.hasCode || !d.hasNotaDinas || d.hasBadTokens || d.hasSortArrow || d.rawTokens.length || d.brokenImgs !== 0) {
+        failures.push(lbl + ':doc=' + JSON.stringify(d));
+      }
+      if (!res.extraOk || !res.printVis.topbarHidden || !res.printVis.ndVisible || !res.pdfOk || !res.cleared) {
+        failures.push(lbl + ':printState=' + JSON.stringify({ extraOk: res.extraOk, printVis: res.printVis, pdfOk: res.pdfOk, cleared: res.cleared }));
+      }
+    });
+    if (!fase9PrintState.ndRincianRes.docAudit.hasAppendixLand || !fase9PrintState.ndRincianRes.docAudit.hasJumlah || fase9PrintState.ndRincianRes.docAudit.imgCount < 1) {
+      failures.push('ndRincian:extras=' + JSON.stringify(fase9PrintState.ndRincianRes.docAudit));
     }
     if (mobileDockState.navBarDisplay !== 'none' || mobileDockState.dockDisplay !== 'grid' || mobileDockState.dockLeft !== 0 || mobileDockState.dockRight !== 390 || mobileDockState.dockBorderRadius !== '0px') {
       failures.push('mobileDockState=' + JSON.stringify(mobileDockState));

@@ -278,7 +278,7 @@
       (d.domain === 'kegiatan'
         ? '<button type="button" class="btn-outline" data-no-ico onclick="_routeTo(\'kegiatan\')">Kelola di Kegiatan &rarr;</button>'
         : '') +
-      '<button type="button" class="btn-outline" data-no-ico onclick="_rcPrint()">Cetak A4</button>' +
+      '<button type="button" class="btn-outline nd-print-btn" data-no-ico onclick="_rcPrint()">Cetak Nota Dinas</button>' +
       '</div>' +
       '</div>';
 
@@ -783,7 +783,12 @@
     var ref = row._ref || null;
 
     _hdReset();
-    var idx = _hdPush(ref ? ref.sheet : null, ref ? ref.rowId : null, title, fields, null);
+    var idx = _hdPush(ref ? ref.sheet : null, ref ? ref.rowId : null, title, fields, null, {
+      title: title,
+      plainFields: row._detail || [],
+      history: row._history || null,
+      evidenceUrl: row._evidenceUrl || ''
+    });
     _hdOpen(idx);
   }
 
@@ -841,32 +846,8 @@
   }
 
   function _rcPrint() {
-    if (RC.printing) return;
-    RC.printing = true;
-    var title = (RC.data && RC.data.title) || 'Rincian Data';
-    var per = (RC.data && RC.data.periodeLabel) || '';
-    var nowLbl = _fmtSyncTime(new Date().toISOString());
-    document.body.setAttribute('data-print-title', title + (per ? ' \u00B7 ' + per : '') + ' \u00B7 Dicetak ' + nowLbl);
-    document.body.classList.add('rc-printing');
-
-    Object.keys(RC.tables).forEach(function (id) {
-      _rcTableDraw(id, true);
-    });
-
-    var restored = false;
-    var cleanup = function () {
-      if (restored) return;
-      restored = true;
-      RC.printing = false;
-      document.body.classList.remove('rc-printing');
-      document.body.removeAttribute('data-print-title');
-      Object.keys(RC.tables).forEach(function (id) {
-        _rcTableDraw(id, false);
-      });
-    };
-
-    window.addEventListener('afterprint', cleanup, { once: true });
-    setTimeout(cleanup, 1200);
-    window.print();
+    if (typeof NDPrint !== 'undefined' && typeof NDPrint.open === 'function') {
+      NDPrint.open('rincian');
+    }
   }
 </script>

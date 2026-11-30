@@ -46,7 +46,8 @@ Radar-POA/
 │   ├── Index.html                       # Shell SPA v2.0: 50/50 Split Auth, Two-Tier Top Header (56px + 44px), & Flush Mobile Bottom Bar dengan Logo PSDKP
 │   ├── Style.html                       # Design System v2.0 CSS (Public Sans 6 skala >= 12px, budget warna <= 16, kontrol 3-tier 40/32/26px, .rc-*, @media print)
 │   ├── Script_Charts.html               # Engine visualisasi Chart.js (_RADAR_CHARTS): line, bar, stacked bar, donut, onClick & hover pointer (0 gauge/3D)
-│   ├── Script_Rincian.html              # Controller & mesin tabel halaman penuh #rincian (cari, filter, sortir, paginasi 25, CSV BOM, Cetak A4, detail baris)
+│   ├── Script_Rincian.html              # Controller & mesin tabel halaman penuh #rincian (cari, filter, sortir, paginasi 25, CSV BOM, pemicu cetak Nota Dinas, detail baris)
+│   ├── Script_Print.html                # Mesin Naskah Dinas resmi NDPrint (Permen KP 13/2025): Kop Dit. POA (DJPSDKP.3), dialog pracetak #modal-nd-print, pure builder buildHtml(), 7 adapter halaman, & #nd-print-root terisolasi
 │   ├── Script_Main.html                 # SPA Controller, router hash, header navigasi desktop + flush mobile bottom bar, peta Leaflet 34 kapal, titik klik drill-down, & renderer modul
 │   └── views/
 │       ├── Kegiatan.html                # Daftar Kegiatan Direktorat, pencarian/status filter, & Calendar Picker Anti-Ketik Manual
@@ -57,7 +58,8 @@ Radar-POA/
 │       └── Admin.html                   # Panel Admin (persetujuan, pengguna, audit log, pengingat mingguan, konektor satelit)
 ├── lint_ui.js                           # Linter otomatis 10-gerbang penjamin mutu desain & arsitektur (Fase 7)
 └── tests/
-    ├── visual_audit.js                  # Harness Playwright Chromium (12 skenario 1440px/1024px/390px + DOM assertions)
+    ├── print_formal.test.js             # Unit test Node VM NDPrint.buildHtml & konversi formal Permen KP 13/2025 (Fase 9)
+    ├── visual_audit.js                  # Harness Playwright Chromium (1440px/1024px/390px + audit @media print & page.pdf())
     └── screenshots/                     # Artefak screenshot verifikasi visual (dikecualikan dari push GAS via .claspignore)
 ```
 

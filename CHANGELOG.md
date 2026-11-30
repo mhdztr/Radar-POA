@@ -1,5 +1,16 @@
 # CHANGELOG.md
 
+## [Fase 9 — Sistem Cetak Naskah Dinas Resmi (Permen KP No. 13 Tahun 2025)] — 30 Nov 2026
+**Status:** Selesai
+
+**Pencapaian:**
+- Membangun modul `html/Script_Print.html` (`NDPrint`) beserta fungsi murni `NDPrint.buildHtml(docSpec, formCfg)` yang merender Naskah Dinas terpisah ke `#nd-print-root` tanpa artefak UI dasbor web.
+- Menerapkan standar Tata Naskah Dinas **Permen KP No. 13 Tahun 2025** untuk **Direktorat Pengendalian Operasi Armada (`DJPSDKP.3`)**, Ditjen PSDKP, KKP RI: Kop resmi dengan Logo Ditjen PSDKP & garis ganda *thin-thick*, mode `NOTA DINAS` & `LAPORAN`, konversi bulan Romawi otomatis, dialog pracetak `#modal-nd-print` ber-*Calendar Picker Anti-Ketik Manual* (`#nd-f-tgl`), opsi TTE SRIKANDI `${ttd_pengirim}`, opsi hapus gelar, preferensi lokal per peran, snapshot grafik `<canvas>` PNG, catatan jujur satelit terputus/taktis, baris `JUMLAH` non-kumulatif, dan pemisahan otomatis `LAMPIRAN I` lanskap (`@page nd-land`) untuk tabel lebar `>= 7` kolom.
+- Mengintegrasikan tombol `Cetak Nota Dinas` (`32px`) pada seluruh 7 titik cetak (`Ikhtisar`, `Rincian Data`, `Kapal Terbaik`, `Profil Kapal`, `Kegiatan Direktorat`, `Riwayat Laporan`, dan Modal Detail `#modal-hd`).
+- Menambahkan 7 unit test di `tests/print_formal.test.js` dan memperluas `tests/visual_audit.js` untuk menguji modal pracetak, isi `#nd-print-root`, `@media print`, serta keluaran `page.pdf({ format: 'A4' })`.
+
+---
+
 ## [Fase 8 — Rincian Data (Drill-Down Pimpinan)] — 30 Nov 2026
 **Status:** Selesai
 
