@@ -1613,7 +1613,7 @@ async function inspectPage(page, name) {
           hasCode: txt.includes('DJPSDKP.3'),
           hasLaporan: txt.includes('LAPORAN') && !txt.includes('NOTA DINAS'),
           hasDariRow: />\s*Dari\s*</.test(root ? root.innerHTML : ''),
-          hasAiPhrasing: /Memerlukan Perhatian Pimpinan|\[(Prioritas Tinggi|Perhatian|Terkendali|Informasi)\]|\b2026-W\d+\b/.test(txt),
+          hasAiPhrasing: /Memerlukan Perhatian Pimpinan|\[(Prioritas Tinggi|Perhatian|Terkendali|Informasi)\]|\b\d{4}(?:-\d{2})?-W\d+\b/.test(txt),
           hasAppendixLand: !!root.querySelector('.nd-appendix.is-land'),
           hasJumlah: txt.includes('JUMLAH'),
           hasBadTokens: /NaN|undefined|\[object Object\]/.test(cleaned),
@@ -1626,10 +1626,24 @@ async function inspectPage(page, name) {
       });
 
       const extraOk = extraEval ? await extraEval(docAudit.extraText) : true;
-      await page.setViewportSize({ width: 794, height: 1123 });
+      await page.setViewportSize({ width: 605, height: 1123 });
       await page.emulateMedia({ media: 'print' });
+      await page.waitForTimeout(120);
+      const antiShrink = await page.evaluate(() => {
+        const bodyCs = getComputedStyle(document.body);
+        const visibleBodyEls = Array.from(document.body.children).filter((el) => getComputedStyle(el).display !== 'none');
+        const txt = (document.getElementById('nd-print-root') || {}).textContent || '';
+        return {
+          scrollWidthAt605: document.documentElement.scrollWidth,
+          bodyMinHeightZero: bodyCs.minHeight === '0px',
+          onlyPrintRootVisible: visibleBodyEls.length === 1 && visibleBodyEls[0].id === 'nd-print-root',
+          hasRawWeekToken: /\b\d{4}(?:-\d{2})?-W\d+\b/.test(txt)
+        };
+      });
+
+      await page.setViewportSize({ width: 794, height: 1123 });
       await page.waitForTimeout(150);
-      const printVis = await page.evaluate(() => {
+      const printVis = await page.evaluate((asArg) => {
         const bodyCs = getComputedStyle(document.body);
         const l1 = document.querySelector('#nd-print-root .nd-kop-l1');
         const tbl = document.querySelector('#nd-print-root .nd-tbl');
@@ -1639,9 +1653,10 @@ async function inspectPage(page, name) {
           bodyFontPx: parseFloat(bodyCs.fontSize) || 0,
           bodyFontFamily: bodyCs.fontFamily || '',
           kopL1Px: l1 ? (parseFloat(getComputedStyle(l1).fontSize) || 0) : 0,
-          tblFontPx: tbl ? (parseFloat(getComputedStyle(tbl).fontSize) || 0) : 14
+          tblFontPx: tbl ? (parseFloat(getComputedStyle(tbl).fontSize) || 0) : 14,
+          antiShrink: asArg
         };
-      });
+      }, antiShrink);
       await page.screenshot({ path: path.join(OUT_DIR, shotName), fullPage: true });
 
       const pdfMap = {
@@ -1881,6 +1896,10 @@ async function inspectPage(page, name) {
       }
       if (!/Arial/i.test(res.printVis.bodyFontFamily) || res.printVis.bodyFontPx < 15.5 || res.printVis.kopL1Px < 18 || res.printVis.tblFontPx < 13.5) {
         failures.push(lbl + ':printTypo=' + JSON.stringify(res.printVis));
+      }
+      const as = res.printVis.antiShrink;
+      if (!as || as.scrollWidthAt605 > 605 || !as.bodyMinHeightZero || !as.onlyPrintRootVisible || as.hasRawWeekToken) {
+        failures.push(lbl + ':antiShrink=' + JSON.stringify(as));
       }
     });
     if (!fase9PrintState.ndRincianRes.docAudit.hasAppendixLand || !fase9PrintState.ndRincianRes.docAudit.hasJumlah || fase9PrintState.ndRincianRes.docAudit.imgCount < 1) {

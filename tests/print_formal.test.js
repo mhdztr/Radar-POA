@@ -312,12 +312,33 @@ test('9. Kepatuhan Tata Naskah Dinas (Permen KP 13/2025 & ANRI 5/2021): A4/F4, m
   assert.ok(printBlockIdx !== -1, 'Style.html harus memiliki blok @media print');
   const printCss = styleCss.slice(printBlockIdx);
 
-  assert.ok(/size:\s*A4\s+portrait/i.test(printCss), 'Ukuran standar halaman harus A4 portrait');
+  assert.ok(/size:\s*210mm\s+297mm/i.test(printCss), 'Ukuran standar halaman harus A4 portrait (210mm 297mm)');
   assert.ok(/margin:\s*20mm\s+20mm\s+25mm\s+30mm/i.test(printCss), 'Margin A4 harus 2cm atas/kanan, 2,5cm bawah, 3cm kiri');
-  assert.ok(/@page\s+nd-land\s*\{[\s\S]*?size:\s*A4\s+landscape[\s\S]*?margin:\s*20mm\s+20mm\s+25mm\s+25mm/i.test(printCss));
+  assert.ok(/@page\s+nd-land\s*\{[\s\S]*?size:\s*297mm\s+210mm[\s\S]*?margin:\s*20mm\s+20mm\s+25mm\s+25mm/i.test(printCss));
   assert.ok(/@page\s+nd-f4\s*\{[\s\S]*?size:\s*215mm\s+330mm/i.test(printCss), 'Opsi F4/Folio 215x330mm harus tersedia');
-  assert.ok(/font-family:\s*Arial,\s*Helvetica,\s*sans-serif\s*!important;\s*font-size:\s*12pt\s*!important/i.test(printCss), 'Teks isi cetak harus Arial 12pt');
+  assert.ok(/body\s*>\s*:not\(#nd-print-root\)/.test(printCss), 'Elemen luar #nd-print-root (termasuk SVG) harus tersembunyi saat cetak');
+  assert.ok(/table-layout:\s*fixed/i.test(printCss), 'Tabel cetak harus memakai table-layout: fixed agar Chrome tidak menyusutkan skala');
+  assert.ok(/font-family:\s*Arial,\s*Helvetica,\s*sans-serif\s*!important;[\s\S]*?font-size:\s*12pt\s*!important/i.test(printCss), 'Teks isi cetak harus Arial 12pt');
 
   const f4Html = NDPrint.buildHtml({}, { paperSize: 'f4', tanggal: '2026-06-14' });
   assert.ok(f4Html.includes('class="nd-doc is-f4"'));
+
+  assert.equal(NDPrint._helpers.humanPeriode('Periode 2026-12-W01'), 'Periode Minggu 1 Desember 2026');
+
+  const appCols = [
+    { key: 'periode', label: 'Periode' },
+    { key: 'a', label: 'A', fmt: 'rp' },
+    { key: 'b', label: 'B', fmt: 'rp' },
+    { key: 'c', label: 'C', fmt: 'rp' },
+    { key: 'd', label: 'D', fmt: 'rp' },
+    { key: 'e', label: 'E', fmt: 'rp' },
+    { key: 'catatan', label: 'Catatan' },
+    { key: 'dikirim', label: 'Dikirim' }
+  ];
+  const lamHtml = NDPrint.buildHtml({
+    appendices: [{ title: 'Laporan Mingguan', landscape: true, columns: appCols, rows: [{ periode: '2026-12-W01', a: 1000, b: 0, c: 1000, d: 0, e: 5000, catatan: '-', dikirim: '3 Des 2026' }] }]
+  }, { docType: 'laporan_ringkas', lampiran: '-', tanggal: '2026-12-03', includeAppendices: true });
+  assert.ok(lamHtml.includes('1 (satu) berkas'), 'Lampiran tidak boleh tertulis "-" ketika terdapat lampiran');
+  assert.ok(lamHtml.includes('<colgroup>'), 'Tabel cetak harus memiliki <colgroup> eksplisit');
+  assert.ok(lamHtml.includes('class="nd-tbl is-dense"'), 'Lampiran lanskap >= 8 kolom harus memakai class is-dense');
 });

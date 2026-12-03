@@ -95,7 +95,15 @@
     }
 
     function _ndHumanPeriode(str) {
-      return String(str === null || str === undefined ? '' : str).replace(/\b(\d{4})-W(\d{1,2})\b/g, function (_, ys, ws) {
+      var s = String(str === null || str === undefined ? '' : str);
+      s = s.replace(/\b(\d{4})-(\d{2})-W(\d{1,2})\b/g, function (full, ys, ms, ws) {
+        var yr = parseInt(ys, 10);
+        var mo = parseInt(ms, 10);
+        var wk = parseInt(ws, 10);
+        if (!yr || mo < 1 || mo > 12 || wk < 1 || wk > 5) return full;
+        return 'Minggu ' + wk + ' ' + (_MONTHS_ID[mo - 1] || '') + ' ' + yr;
+      });
+      return s.replace(/\b(\d{4})-W(\d{1,2})\b/g, function (_, ys, ws) {
         var yr = parseInt(ys, 10);
         var wk = parseInt(ws, 10);
         if (!yr || wk < 1 || wk > 53) return ys + '-W' + ws;
@@ -327,12 +335,69 @@
       return out;
     }
 
-    function _ndRenderTableHtml(tbl) {
+    function _ndBuildColgroupHtml(cols, rows, isLandscape) {
+      var noPct = isLandscape ? (cols.length >= 8 ? 3.8 : 4.5) : (cols.length >= 6 ? 5.5 : 7);
+      var weights = [];
+      var totalWeight = 0;
+      var sampleLim = Math.min(25, rows.length);
+
+      for (var i = 0; i < cols.length; i++) {
+        var col = cols[i] || {};
+        var fmt = col.fmt || col.type || '';
+        var lblStr = _ndCleanLabel(col.label || col.key || '');
+        var labelLen = lblStr.length;
+        var maxSampleLen = 0;
+        var longestWord = 0;
+        var lblWords = lblStr.split(/\s+/);
+        for (var lw = 0; lw < lblWords.length; lw++) {
+          if (lblWords[lw].length > longestWord) longestWord = lblWords[lw].length;
+        }
+        for (var r = 0; r < sampleLim; r++) {
+          var valStr = _ndFmtVal((rows[r] || {})[col.key], col);
+          if (valStr.length > maxSampleLen) maxSampleLen = valStr.length;
+          var vWords = valStr.split(/\s+/);
+          for (var vw = 0; vw < vWords.length; vw++) {
+            if (vWords[vw].length > longestWord) longestWord = vWords[vw].length;
+          }
+        }
+        var maxLen = Math.min(48, Math.max(labelLen, maxSampleLen));
+        var densePort = (!isLandscape && cols.length >= 6);
+        var wordFloor = Math.max(0.85, Math.min(densePort ? 1.9 : 1.6, longestWord / (densePort ? 6.2 : 8.5)));
+        var w = 1;
+        if (fmt === 'rp') {
+          w = Math.max(1.4, Math.min(2.15, Math.max(labelLen, maxSampleLen) / 9.8));
+        } else if (fmt === 'pct' || fmt === 'int' || fmt === 'num') {
+          w = Math.max(0.85, wordFloor);
+        } else if (fmt === 'date') {
+          w = Math.max(1.05, wordFloor);
+        } else {
+          var lenDiv = densePort ? 17.5 : 13.5;
+          var lenCap = densePort ? 1.85 : 2.3;
+          w = Math.max(wordFloor, Math.min(lenCap, maxLen / lenDiv));
+        }
+        weights.push(w);
+        totalWeight += w;
+      }
+
+      var remPct = 100 - noPct;
+      var html = '<colgroup><col style="width:' + noPct + '%">';
+      for (var wi = 0; wi < weights.length; wi++) {
+        var pct = Math.round(((weights[wi] / (totalWeight || 1)) * remPct) * 100) / 100;
+        html += '<col style="width:' + pct + '%">';
+      }
+      html += '</colgroup>';
+      return html;
+    }
+
+    function _ndRenderTableHtml(tbl, isLandscape) {
       var cols = _ndFilterPiiColumns(tbl.columns || []);
       var rows = tbl.rows || [];
       if (!cols.length) return '';
 
-      var html = '<table class="nd-tbl"><thead><tr>';
+      var tblCls = 'nd-tbl' +
+        (isLandscape && cols.length >= 8 ? ' is-dense' : '') +
+        (!isLandscape && cols.length >= 6 ? ' is-portrait-multi' : '');
+      var html = '<table class="' + tblCls + '">' + _ndBuildColgroupHtml(cols, rows, !!isLandscape) + '<thead><tr>';
       html += '<th class="nd-col-no">No.</th>';
       for (var c = 0; c < cols.length; c++) {
         var cls = _ndIsNumericCol(cols[c]) ? ' class="nd-num"' : (cols[c].align === 'center' ? ' class="nd-center"' : '');
@@ -419,7 +484,9 @@
       if (!rows.length) {
         return '<p class="nd-para">Tidak ada ringkasan indikator pada periode ini.</p>';
       }
-      var html = '<table class="nd-tbl"><thead><tr>' +
+      var html = '<table class="nd-tbl">' +
+        '<colgroup><col style="width:7%"><col style="width:25%"><col style="width:27%"><col style="width:41%"></colgroup>' +
+        '<thead><tr>' +
         '<th class="nd-col-no">No.</th>' +
         '<th>Indikator</th>' +
         '<th class="nd-num">Capaian</th>' +
@@ -447,8 +514,8 @@
         var ch = list[i] || {};
         if (!ch.dataUrl) continue;
         html += '<figure class="nd-chart-fig">' +
-          '<img class="nd-chart-img" src="' + _ndEsc(ch.dataUrl) + '" alt="' + _ndEsc(_ndCleanText(ch.title || 'Grafik')) + '">' +
-          '<figcaption class="nd-chart-cap">Gambar ' + (i + 1) + '. ' + _ndEsc(_ndCleanText(ch.title || 'Visualisasi Data')) + '</figcaption>' +
+          '<img class="nd-chart-img" src="' + _ndEsc(ch.dataUrl) + '" alt="' + _ndEsc(_ndHumanPeriode(_ndCleanText(ch.title || 'Grafik'))) + '">' +
+          '<figcaption class="nd-chart-cap">Gambar ' + (i + 1) + '. ' + _ndEsc(_ndHumanPeriode(_ndCleanText(ch.title || 'Visualisasi Data'))) + '</figcaption>' +
           '</figure>';
       }
       html += '</div>';
@@ -554,7 +621,7 @@
       var appendices = (cfg.includeAppendices !== false) ? rawAppendices : [];
 
       var lampiranStr = String(cfg.lampiran || '').trim();
-      if (!lampiranStr) {
+      if (!lampiranStr || (lampiranStr === '-' && appendices.length > 0)) {
         lampiranStr = appendices.length ? _ndSpellCount(appendices.length) : '-';
       }
 
@@ -703,7 +770,7 @@
           '</div>' +
           '<div class="nd-app-title">' + _ndEsc(String(app.title || 'DAFTAR RINCIAN DATA').toUpperCase()) + '</div>' +
           (app.subtitle ? '<div class="nd-app-sub">' + _ndEsc(app.subtitle) + '</div>' : '') +
-          _ndRenderTableHtml(app) +
+          _ndRenderTableHtml(app, isLand) +
           '</section>';
       }
 
@@ -795,27 +862,27 @@
     var _ACTIVE_PRESET = 'ringkasan';
 
     var _OV_SCOPES = [
-      { id: 'ringkasan',        label: 'Ringkasan Capaian & Unit Kerja',            defaultOn: true,  needsDomain: null },
-      { id: 'ops_ringkas',      label: 'Ringkasan Operasi (KII/KIA, Negara & WPP)', defaultOn: true,  needsDomain: null },
-      { id: 'armada_wpp',       label: 'Sebaran Armada per WPPNRI',                 defaultOn: true,  needsDomain: null },
-      { id: 'armada_kapal',     label: 'Daftar Lengkap 34 Kapal Pengawas',          defaultOn: false, needsDomain: null },
-      { id: 'armada_pangkalan', label: 'Daftar 20 UPT Pangkalan PSDKP',             defaultOn: false, needsDomain: null },
-      { id: 'ops_kapal',        label: 'Data Lengkap Penindakan Kapal (KII/KIA)',   defaultOn: false, needsDomain: 'operasi',   rbac: true },
-      { id: 'ops_rumpon',       label: 'Data Pemantauan Rumpon & Ponton',           defaultOn: false, needsDomain: 'operasi',   rbac: true },
-      { id: 'tu_anggaran',      label: 'Rincian Anggaran SP2D (Tata Usaha)',        defaultOn: false, needsDomain: 'anggaran',  rbac: true },
-      { id: 'tu_pengadaan',     label: 'Rincian Paket Pengadaan (Tata Usaha)',      defaultOn: false, needsDomain: 'pengadaan', rbac: true },
-      { id: 'tu_bmn',           label: 'Rincian Aset BMN (Tata Usaha)',             defaultOn: false, needsDomain: 'bmn',       rbac: true },
-      { id: 'awak_detail',      label: 'Rincian Pengawakan & Sertifikat (Nakhoda)', defaultOn: false, needsDomain: 'awak',      rbac: true },
-      { id: 'kegiatan_detail',  label: 'Daftar Kegiatan Direktorat (Pusat)',        defaultOn: false, needsDomain: 'kegiatan',  rbac: true }
+      { id: 'ringkasan', label: 'Ringkasan Capaian & Unit Kerja', defaultOn: true, needsDomain: null },
+      { id: 'ops_ringkas', label: 'Ringkasan Operasi (KII/KIA, Negara & WPP)', defaultOn: true, needsDomain: null },
+      { id: 'armada_wpp', label: 'Sebaran Armada per WPPNRI', defaultOn: true, needsDomain: null },
+      { id: 'armada_kapal', label: 'Daftar Lengkap 34 Kapal Pengawas', defaultOn: false, needsDomain: null },
+      { id: 'armada_pangkalan', label: 'Daftar 20 UPT Pangkalan PSDKP', defaultOn: false, needsDomain: null },
+      { id: 'ops_kapal', label: 'Data Lengkap Penindakan Kapal (KII/KIA)', defaultOn: false, needsDomain: 'operasi', rbac: true },
+      { id: 'ops_rumpon', label: 'Data Pemantauan Rumpon & Ponton', defaultOn: false, needsDomain: 'operasi', rbac: true },
+      { id: 'tu_anggaran', label: 'Rincian Anggaran SP2D (Tata Usaha)', defaultOn: false, needsDomain: 'anggaran', rbac: true },
+      { id: 'tu_pengadaan', label: 'Rincian Paket Pengadaan (Tata Usaha)', defaultOn: false, needsDomain: 'pengadaan', rbac: true },
+      { id: 'tu_bmn', label: 'Rincian Aset BMN (Tata Usaha)', defaultOn: false, needsDomain: 'bmn', rbac: true },
+      { id: 'awak_detail', label: 'Rincian Pengawakan & Sertifikat (Nakhoda)', defaultOn: false, needsDomain: 'awak', rbac: true },
+      { id: 'kegiatan_detail', label: 'Daftar Kegiatan Direktorat (Pusat)', defaultOn: false, needsDomain: 'kegiatan', rbac: true }
     ];
 
     var _OV_PRESETS = [
-      { id: 'ringkasan',  label: 'Ringkasan Lengkap', hal: 'Laporan Ikhtisar Kinerja Operasional',                     items: ['ringkasan', 'ops_ringkas', 'armada_wpp'] },
-      { id: 'div_tu',     label: 'Tata Usaha',        hal: 'Laporan Kinerja Tata Usaha (Anggaran, Pengadaan & BMN)',  items: ['tu_anggaran', 'tu_pengadaan', 'tu_bmn'], rbac: true },
-      { id: 'div_awak',   label: 'Pengawakan',        hal: 'Laporan Kinerja Pengawakan dan Sertifikasi Awak Kapal',   items: ['awak_detail'], rbac: true },
-      { id: 'div_armada', label: 'Armada',            hal: 'Laporan Kesiapan Armada dan 20 Pangkalan PSDKP',          items: ['armada_wpp', 'armada_kapal', 'armada_pangkalan'] },
-      { id: 'div_ops',    label: 'Operasi',           hal: 'Laporan Kinerja Operasi, Penindakan dan Pemantauan',      items: ['ops_ringkas', 'ops_kapal', 'ops_rumpon'], rbac: true },
-      { id: 'div_pusat',  label: 'Direktorat',        hal: 'Laporan Pelaksanaan Kegiatan Direktorat',                 items: ['kegiatan_detail'], rbac: true }
+      { id: 'ringkasan', label: 'Ringkasan Lengkap', hal: 'Laporan Ikhtisar Kinerja Operasional', items: ['ringkasan', 'ops_ringkas', 'armada_wpp'] },
+      { id: 'div_tu', label: 'Tata Usaha', hal: 'Laporan Kinerja Tata Usaha (Anggaran, Pengadaan & BMN)', items: ['tu_anggaran', 'tu_pengadaan', 'tu_bmn'], rbac: true },
+      { id: 'div_awak', label: 'Pengawakan', hal: 'Laporan Kinerja Pengawakan dan Sertifikasi Awak Kapal', items: ['awak_detail'], rbac: true },
+      { id: 'div_armada', label: 'Armada', hal: 'Laporan Kesiapan Armada dan 20 Pangkalan PSDKP', items: ['armada_wpp', 'armada_kapal', 'armada_pangkalan'] },
+      { id: 'div_ops', label: 'Operasi', hal: 'Laporan Kinerja Operasi, Penindakan dan Pemantauan', items: ['ops_ringkas', 'ops_kapal', 'ops_rumpon'], rbac: true },
+      { id: 'div_pusat', label: 'Direktorat', hal: 'Laporan Pelaksanaan Kegiatan Direktorat', items: ['kegiatan_detail'], rbac: true }
     ];
 
     function _ovFilterKeyStr() {
@@ -1077,13 +1144,13 @@
       }
 
       var domainItemsMap = [
-        { key: 'ops_kapal',       domain: 'operasi',   secIds: ['kapal'] },
-        { key: 'ops_rumpon',      domain: 'operasi',   secIds: ['rumpon'] },
-        { key: 'tu_anggaran',     domain: 'anggaran',  secIds: ['mingguan'] },
-        { key: 'tu_pengadaan',    domain: 'pengadaan', secIds: ['paket'] },
-        { key: 'tu_bmn',          domain: 'bmn',       secIds: ['aset', 'kendaraan', 'penghapusan'] },
-        { key: 'awak_detail',     domain: 'awak',      secIds: ['akn', 'sertifikat', 'kontrak', 'disparitas'] },
-        { key: 'kegiatan_detail', domain: 'kegiatan',  secIds: ['kegiatan'] }
+        { key: 'ops_kapal', domain: 'operasi', secIds: ['kapal'] },
+        { key: 'ops_rumpon', domain: 'operasi', secIds: ['rumpon'] },
+        { key: 'tu_anggaran', domain: 'anggaran', secIds: ['mingguan'] },
+        { key: 'tu_pengadaan', domain: 'pengadaan', secIds: ['paket'] },
+        { key: 'tu_bmn', domain: 'bmn', secIds: ['aset', 'kendaraan', 'penghapusan'] },
+        { key: 'awak_detail', domain: 'awak', secIds: ['akn', 'sertifikat', 'kontrak', 'disparitas'] },
+        { key: 'kegiatan_detail', domain: 'kegiatan', secIds: ['kegiatan'] }
       ];
       var addedDomainSummary = {};
       for (var dm = 0; dm < domainItemsMap.length; dm++) {
@@ -1909,7 +1976,7 @@
 
       var doPrint = function () {
         var prevTitle = document.title;
-        var safeTitle = String(cfg.hal || 'Laporan Dit POA').replace(/[\\/:*?"<>|]/g, '-');
+        var safeTitle = String(_ndHumanPeriode(cfg.hal) || 'Laporan Dit POA').replace(/[\\/:*?"<>|]/g, '-');
         document.title = safeTitle;
 
         var cleanupDone = false;
@@ -1977,6 +2044,8 @@
           }
         }
         if (neededDomains.length && typeof google !== 'undefined' && google.script && google.script.run && typeof APP !== 'undefined') {
+          var appBoxEl = _el('nd-f-app');
+          var hadDisabledApp = !!(appBoxEl && appBoxEl.disabled);
           var btn = _el('nd-btn-execute');
           var origTxt = btn ? btn.textContent : '';
           if (btn) { btn.disabled = true; btn.textContent = 'Menyiapkan data\u2026'; }
@@ -1985,6 +2054,9 @@
             if (idx >= neededDomains.length) {
               if (btn) { btn.disabled = false; btn.textContent = origTxt; }
               _CUR_SPEC = _buildOverviewSpec(selIds, cache);
+              if (hadDisabledApp && _CUR_SPEC && _CUR_SPEC.appendices && _CUR_SPEC.appendices.length) {
+                cfg.includeAppendices = true;
+              }
               _finalizePrint(cfg);
               return;
             }
@@ -2024,6 +2096,7 @@
       _helpers: {
         romanMonth: _ndRomanMonth,
         fullDateId: _ndFullDateId,
+        humanPeriode: _ndHumanPeriode,
         spellCount: _ndSpellCount,
         stripTitle: _ndStripTitle,
         defaultNumber: _ndDefaultNumber,
