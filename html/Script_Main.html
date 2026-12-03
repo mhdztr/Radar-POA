@@ -1721,6 +1721,7 @@
       '</div>' +
       '<div class="ov-map-class-row">' +
       '<div class="ov-fleet-class-bar" id="ov-fleet-class-bar" role="group" aria-label="Filter kelas kapal"></div>' +
+      '<div class="ov-map-chips" id="ov-map-metrics" role="group" aria-label="Metrik peta WPP"></div>' +
       '</div>' +
       '<div class="ov-map-split">' +
       '<div class="ov-map-wrap">' +
@@ -2036,7 +2037,7 @@
       } else {
         execBody.innerHTML = gridRows.map(function (r) {
           var badgeCls = r.statusTone === 'ok' ? 'badge-ok' : (r.statusTone === 'warn' ? 'badge-warn' : 'badge-neutral');
-          var dotCls = r.satTone === 'sikap' ? 'dot-sikap' : (r.satTone === 'nakhoda' ? 'dot-nakhoda' : (r.satTone === 'pusat' ? 'dot-pusat' : 'dot-neut'));
+          var dotCls = r.satTone === 'sikap' ? 'dot-sikap' : (r.satTone === 'nakhoda' ? 'dot-nakhoda' : ((r.satTone === 'pusat' || r.satTone === 'radar') ? 'dot-radar' : 'dot-neut'));
           var canClick = !!(r.drill && canDrillExec);
           var trCls = (r.connected ? '' : 'ov-exec-row-muted') + (canClick ? ' is-drill' : '');
           var trAttr = canClick
@@ -3707,7 +3708,13 @@
       var focus = function () { _ovMapFocus(kode); };
       var activate = function () {
         if (canDrill) {
-          _openRincian('armada', { section: 'kapal', filters: { wpp: wppNama } });
+          if (_OV_MAP.metric === 'penindakan') {
+            _openRincian('operasi', { section: 'kapal', filters: { wpp: wppNama } });
+          } else if (_OV_MAP.metric === 'rumpon') {
+            _openRincian('operasi', { section: 'rumpon', filters: { wpp: wppNama } });
+          } else {
+            _openRincian('armada', { section: 'kapal', filters: { wpp: wppNama } });
+          }
         } else {
           _ovMapZoom(kode);
         }

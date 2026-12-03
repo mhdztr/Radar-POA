@@ -313,14 +313,18 @@ function dashboard_getOverview(token, filter) {
       {
         unit: 'Operasi',
         satelit: 'Operasi',
-        satTone: 'neut',
-        drill: 'armada',
-        connected: !!(agg.satellites.OPERASI && agg.satellites.OPERASI.connected),
-        indikatorKunci: 'Hari Layar & WPP',
-        capaian: opCount + ' operasi \u00B7 ' + pangkalanCount + ' pangkalan',
-        pembanding: 'WPP 571\u2013718',
-        statusTeks: (agg.satellites.OPERASI && agg.satellites.OPERASI.connected) ? 'Data Terbaru' : 'Menunggu Integrasi',
-        statusTone: (agg.satellites.OPERASI && agg.satellites.OPERASI.connected) ? 'ok' : 'neut'
+        satTone: (agg.operasi && agg.operasi.connected) ? 'radar' : 'neut',
+        drill: 'operasi',
+        connected: !!(agg.operasi && agg.operasi.connected),
+        indikatorKunci: (agg.operasi && agg.operasi.connected) ? 'Penindakan & Rumpon' : 'Hari Layar & WPP',
+        capaian: (agg.operasi && agg.operasi.connected)
+          ? (_dashIntId(agg.operasi.kapal.total) + ' kapal \u00B7 ' + _dashIntId(agg.operasi.rumpon.totalObjek) + ' rumpon')
+          : (opCount + ' operasi \u00B7 ' + pangkalanCount + ' pangkalan'),
+        pembanding: (agg.operasi && agg.operasi.connected)
+          ? (_dashIntId(agg.operasi.kapal.kii) + ' KII \u00B7 ' + _dashIntId(agg.operasi.kapal.kia) + ' KIA \u00B7 ' + agg.operasi.kapal.wppAktif + ' WPP')
+          : 'WPP 571\u2013718',
+        statusTeks: (agg.operasi && agg.operasi.connected) ? 'Data Terbaru' : 'Menunggu Integrasi',
+        statusTone: (agg.operasi && agg.operasi.connected) ? 'ok' : 'neut'
       }
     ];
 
@@ -335,7 +339,8 @@ function dashboard_getOverview(token, filter) {
       sikap: s,
       nakhoda: n,
       pusat: p,
-      wppMap: _dashBuildWppMap(fleet),
+      operasi: agg.operasi || null,
+      wppMap: _dashBuildWppMap(fleet, agg.operasi),
       charts: {
         trendMonths: months,
         realisasi: { sp2d: ang.sp2dMonthly, akrual: ang.akrualMonthly },
@@ -845,7 +850,7 @@ function _dashMelaporDetail() {
 function _dashMelaporDetailFromAgg(agg) {
   return [
     { label: 'Tata Usaha', divisiId: DIVISI_ID.TU,     melapor: !!(agg && agg.sikap && agg.sikap.melaporMingguIni) },
-    { label: 'Operasi',    divisiId: DIVISI_ID.OPS,    melapor: false },
+    { label: 'Operasi',    divisiId: DIVISI_ID.OPS,    melapor: !!(agg && agg.operasi && agg.operasi.melaporMingguIni) },
     { label: 'Intelijen',  divisiId: DIVISI_ID.INTEL,  melapor: false },
     { label: 'Pemantauan', divisiId: DIVISI_ID.PANTAU, melapor: false },
     { label: 'Perawatan',  divisiId: DIVISI_ID.RAWAT,  melapor: false },
@@ -858,10 +863,10 @@ function _dashConnectedCount(satellites) {
   return Object.keys(satellites || {}).filter(function (k) { return satellites[k] && satellites[k].connected; }).length;
 }
 
-function _dashBuildWppMap(fleet) {
+function _dashBuildWppMap(fleet, operasi) {
   var rows = {};
   (WPP_NRI || []).forEach(function (w) {
-    rows[w.WPPCode] = { kode: w.WPPCode, nama: w.NamaWilayah, kii: 0, kia: 0, rump: 0, cakupan: 0, laporan: 0, aktivitas: 0 };
+    rows[w.WPPCode] = { kode: w.WPPCode, nama: w.NamaWilayah, kii: 0, kia: 0, penindakan: 0, rump: 0, rumpon: 0, cakupan: 0, laporan: 0, aktivitas: 0 };
   });
   var byClass = { KELAS_I: 0, KELAS_II: 0, KELAS_III: 0, KELAS_IV: 0, KELAS_V: 0 };
   var op = 0, siap = 0, gal = 0;
@@ -873,13 +878,36 @@ function _dashBuildWppMap(fleet) {
     else if (k.status === 'SIAP_PANGKALAN') siap++;
     else if (k.status === 'GALANGAN') gal++;
   });
+
+  var opConnected = !!(operasi && operasi.connected);
+  if (opConnected) {
+    var kWpp = (operasi.kapal && operasi.kapal.byWpp) || {};
+    Object.keys(kWpp).forEach(function (code) {
+      if (!rows[code]) return;
+      rows[code].kii = kWpp[code].kii || 0;
+      rows[code].kia = kWpp[code].kia || 0;
+      rows[code].penindakan = kWpp[code].total || 0;
+    });
+    var rWpp = (operasi.rumpon && operasi.rumpon.byWpp) || {};
+    Object.keys(rWpp).forEach(function (code) {
+      if (!rows[code]) return;
+      rows[code].rump = rWpp[code] || 0;
+      rows[code].rumpon = rWpp[code] || 0;
+    });
+  }
+
+  var metrics = [{ key: 'aktivitas', label: 'Armada WPP', unit: 'kapal' }];
+  if (opConnected) {
+    metrics.push({ key: 'penindakan', label: 'Penindakan Kapal', unit: 'kasus' });
+    metrics.push({ key: 'rumpon', label: 'Objek Rumpon', unit: 'objek' });
+  }
+
   return {
-    metrics: [
-      { key: 'aktivitas', label: 'Armada WPP', unit: 'kapal' }
-    ],
+    metrics: metrics,
     rows: rows,
     tanpaWpp: 0,
     fleet: fleet,
+    operasiPoints: opConnected ? (operasi.points || null) : null,
     fleetSummary: {
       total: (fleet || []).length,
       operasional: op,

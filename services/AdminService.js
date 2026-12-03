@@ -340,8 +340,13 @@ function _adnExtractSpreadsheetId(raw) {
 function _adnBuildSatelliteStatus(props) {
   return _adnSatelliteDefs().map(function (def) {
     var primary = String(props.getProperty(def.key) || '').trim();
+    var disabled = primary === '__DISABLED__';
+    if (disabled) primary = '';
     var fallback = def.fallbackKey ? String(props.getProperty(def.fallbackKey) || '').trim() : '';
     var ssId = primary || fallback;
+    if (!ssId && def.key === PROP_KEY.OPERASI_SS_ID && !disabled && typeof resolveSatelliteSpreadsheetId === 'function') {
+      ssId = resolveSatelliteSpreadsheetId([def.key]) || '';
+    }
     var connected = false;
     var spreadsheetName = '';
     var error = ssId ? null : 'Belum dikonfigurasi';
@@ -443,7 +448,12 @@ function admin_saveSatelliteConfig(token, params) {
             updatedKeys.push(def.key);
           }
         } else {
-          if (prev || prevFallback) {
+          if (def.key === PROP_KEY.OPERASI_SS_ID) {
+            if (prev !== '__DISABLED__') {
+              props.setProperty(def.key, '__DISABLED__');
+              updatedKeys.push(def.key);
+            }
+          } else if (prev || prevFallback) {
             props.deleteProperty(def.key);
             if (def.fallbackKey && prevFallback) props.deleteProperty(def.fallbackKey);
             updatedKeys.push(def.key);

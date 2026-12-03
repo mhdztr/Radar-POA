@@ -12,16 +12,20 @@
     tables: {},
     searchTimers: {},
     reqSeq: 0,
-    printing: false
+    printing: false,
+    opsMap: null,
+    opsLayer: null,
+    opsFilter: 'ALL'
   };
 
   var RC_TABS = [
-    { id: 'anggaran',  label: 'Anggaran' },
+    { id: 'anggaran', label: 'Anggaran' },
     { id: 'pengadaan', label: 'Pengadaan' },
-    { id: 'bmn',       label: 'Aset BMN' },
-    { id: 'awak',      label: 'Awak Kapal' },
-    { id: 'armada',    label: 'Armada' },
-    { id: 'kegiatan',  label: 'Kegiatan' },
+    { id: 'bmn', label: 'Aset BMN' },
+    { id: 'awak', label: 'Awak Kapal' },
+    { id: 'armada', label: 'Armada' },
+    { id: 'operasi', label: 'Operasi' },
+    { id: 'kegiatan', label: 'Kegiatan' },
     { id: 'kepatuhan', label: 'Kepatuhan Lapor' }
   ];
 
@@ -44,7 +48,7 @@
     var meta = _rcTabMeta(domain);
     RC.domain = meta.id;
     RC.preset = preset || null;
-    try { sessionStorage.setItem('rc_domain', RC.domain); } catch (e) {}
+    try { sessionStorage.setItem('rc_domain', RC.domain); } catch (e) { }
     _routeRincian();
   }
 
@@ -55,7 +59,7 @@
     }
     if (!RC.domain) {
       var saved = '';
-      try { saved = sessionStorage.getItem('rc_domain') || ''; } catch (e) {}
+      try { saved = sessionStorage.getItem('rc_domain') || ''; } catch (e) { }
       RC.domain = _rcTabMeta(saved).id;
     }
     var prevView = APP.currentView;
@@ -80,7 +84,7 @@
     if (RC.domain === meta.id && RC.data && RC.data.domain === meta.id && !RC.preset) return;
     RC.domain = meta.id;
     RC.preset = null;
-    try { sessionStorage.setItem('rc_domain', RC.domain); } catch (e) {}
+    try { sessionStorage.setItem('rc_domain', RC.domain); } catch (e) { }
 
     var h1 = document.getElementById('rc-h1');
     if (h1) h1.textContent = 'Rincian ' + meta.label;
@@ -91,7 +95,7 @@
       tabs[i].classList.toggle('active', on);
       tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
       if (on && typeof tabs[i].scrollIntoView === 'function') {
-        try { tabs[i].scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) {}
+        try { tabs[i].scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) { }
       }
     }
     _rcLoad(false, false);
@@ -208,9 +212,9 @@
     var abs = Math.abs(n);
     var sign = n < 0 ? '-' : '';
     if (abs >= 1e12) return sign + 'Rp ' + _fmtDecId(abs / 1e12, 1) + ' T';
-    if (abs >= 1e9)  return sign + 'Rp ' + _fmtDecId(abs / 1e9, 1) + ' M';
-    if (abs >= 1e6)  return sign + 'Rp ' + _fmtDecId(abs / 1e6, 1) + ' jt';
-    if (abs >= 1e3)  return sign + 'Rp ' + _fmtDecId(abs / 1e3, 1) + ' rb';
+    if (abs >= 1e9) return sign + 'Rp ' + _fmtDecId(abs / 1e9, 1) + ' M';
+    if (abs >= 1e6) return sign + 'Rp ' + _fmtDecId(abs / 1e6, 1) + ' jt';
+    if (abs >= 1e3) return sign + 'Rp ' + _fmtDecId(abs / 1e3, 1) + ' rb';
     return sign + 'Rp ' + _idNum(abs);
   }
 
@@ -219,7 +223,7 @@
     if (item.value === null || item.value === undefined || item.value === '' || item.value === '\u2014') {
       return { val: '\u2014', unit: '' };
     }
-    if (fmt === 'rp')  return { val: _rcCompactRp(item.value), unit: '' };
+    if (fmt === 'rp') return { val: _rcCompactRp(item.value), unit: '' };
     if (fmt === 'pct') return { val: _fmtDecId(item.value, 1), unit: '%' };
     if (fmt === 'num') return { val: _idNum(item.value), unit: '' };
     return { val: _esc(String(item.value)), unit: '' };
@@ -233,6 +237,7 @@
     if (h1 && d.title) h1.textContent = d.title;
 
     _chartTeardownAll();
+    _rcTeardownOpsMap();
 
     if (d.source && d.source.connected === false) {
       root.innerHTML =
@@ -312,16 +317,21 @@
       '<ul class="rc-find-list">' +
       (fList.length
         ? fList.map(function (f) {
-            return '<li class="rc-find is-' + _esc(f.tone || 'info') + '">' +
-              '<i class="rc-find-dot" aria-hidden="true"></i>' +
-              '<span>' + _esc(f.text) + '</span>' +
-              '</li>';
-          }).join('')
+          return '<li class="rc-find is-' + _esc(f.tone || 'info') + '">' +
+            '<i class="rc-find-dot" aria-hidden="true"></i>' +
+            '<span>' + _esc(f.text) + '</span>' +
+            '</li>';
+        }).join('')
         : '<li class="rc-find is-ok"><i class="rc-find-dot" aria-hidden="true"></i><span>Tidak ada temuan yang perlu perhatian</span></li>') +
       '</ul>' +
       '</section>';
 
-    // 3. Grafik Analitik
+    // 3. Peta Sebaran Operasi (khusus Operasi)
+    if (d.mapData && ((d.mapData.kapal && d.mapData.kapal.length) || (d.mapData.rumpon && d.mapData.rumpon.length))) {
+      html += _rcOpsMapShellHtml(d.mapData);
+    }
+
+    // 4. Grafik Analitik
     var charts = d.charts || [];
     if (charts.length) {
       var gridCls = charts.length === 1 ? 'rc-charts is-single' : 'rc-charts';
@@ -355,7 +365,10 @@
 
     root.innerHTML = html;
 
-    // Gambar grafik setelah DOM siap
+    // Gambar peta operasi & grafik setelah DOM siap
+    if (d.mapData && ((d.mapData.kapal && d.mapData.kapal.length) || (d.mapData.rumpon && d.mapData.rumpon.length))) {
+      _rcDrawOpsMap(d.mapData);
+    }
     charts.forEach(function (ch) { _rcDrawChart(ch); });
 
     // Pasang state tabel + terapkan preset bila ada
@@ -367,14 +380,167 @@
     }
   }
 
+  function _rcTeardownOpsMap() {
+    if (RC.opsMap && typeof RC.opsMap.remove === 'function') {
+      try { RC.opsMap.remove(); } catch (e) { }
+    }
+    RC.opsMap = null;
+    RC.opsLayer = null;
+  }
+
+  function _rcOpsMapShellHtml(mapData) {
+    var kPts = (mapData && mapData.kapal) || [];
+    var rPts = (mapData && mapData.rumpon) || [];
+    var kia = 0, kii = 0;
+    for (var i = 0; i < kPts.length; i++) {
+      if (kPts[i].klas === 'KIA') kia++;
+      else kii++;
+    }
+    var cur = RC.opsFilter || 'ALL';
+    var btns = [
+      { k: 'ALL', l: 'Semua (' + (kPts.length + rPts.length) + ')' },
+      { k: 'KIA', l: 'KIA (' + kia + ')' },
+      { k: 'KII', l: 'KII (' + kii + ')' },
+      { k: 'RUMPON', l: 'Rumpon & Ponton (' + rPts.length + ')' }
+    ].map(function (b) {
+      var on = cur === b.k;
+      return '<button type="button" class="ov-class-chip rc-map-chip' + (on ? ' is-on' : '') + '" data-no-ico ' +
+        'data-rc-ops-flt="' + b.k + '" aria-pressed="' + (on ? 'true' : 'false') + '" ' +
+        'onclick="_rcSetOpsMapFilter(\'' + b.k + '\')">' + _esc(b.l) + '</button>';
+    }).join('');
+
+    return '<section class="chart-cell rc-map-cell">' +
+      '<div class="rc-map-hd">' +
+      '<div class="chart-cell-title">Peta Sebaran Operasi &amp; Pemantauan</div>' +
+      '<div class="rc-map-chips" id="rc-ops-map-chips">' + btns + '</div>' +
+      '</div>' +
+      '<div class="rc-map-wrap">' +
+      '<div id="rc-ops-map" role="img" aria-label="Peta sebaran lokasi penindakan kapal dan pemantauan rumpon"></div>' +
+      '</div>' +
+      '<div class="rc-map-leg">' +
+      '<span><i class="rc-map-dot is-kii"></i>Kapal Indonesia (KII)</span>' +
+      '<span><i class="rc-map-dot is-kia"></i>Kapal Asing (KIA)</span>' +
+      '<span><i class="rc-map-dot is-rumpon"></i>Rumpon / Ponton</span>' +
+      '</div>' +
+      '</section>';
+  }
+
+  function _rcSetOpsMapFilter(flt) {
+    RC.opsFilter = flt || 'ALL';
+    var host = document.getElementById('rc-ops-map-chips');
+    if (host) {
+      var btns = host.querySelectorAll('[data-rc-ops-flt]');
+      for (var i = 0; i < btns.length; i++) {
+        var on = btns[i].getAttribute('data-rc-ops-flt') === RC.opsFilter;
+        btns[i].classList.toggle('is-on', on);
+        btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+    if (RC.data && RC.data.mapData) _rcDrawOpsMarkers(RC.data.mapData);
+  }
+
+  function _rcDrawOpsMap(mapData) {
+    _rcTeardownOpsMap();
+    var host = document.getElementById('rc-ops-map');
+    if (!host || typeof L === 'undefined' || !L.map) return;
+
+    RC.opsFilter = 'ALL';
+    try {
+      RC.opsMap = L.map('rc-ops-map', {
+        zoomControl: true,
+        attributionControl: true,
+        scrollWheelZoom: false,
+        worldCopyJump: false
+      });
+      RC.opsMap.fitBounds([[-11.2, 94.5], [6.8, 141.2]], { padding: [10, 10] });
+
+      if (typeof _ensureCartoKey === 'function' && typeof _cartoTileUrl === 'function') {
+        _ensureCartoKey(function (key) {
+          if (!RC.opsMap) return;
+          var tileOpts = {
+            attribution: key ? '&copy; OpenStreetMap contributors &copy; CARTO' : '&copy; Esri, HERE, Garmin, OpenStreetMap',
+            maxZoom: 20
+          };
+          if (key) tileOpts.subdomains = 'abcd';
+          L.tileLayer(_cartoTileUrl(key), tileOpts).addTo(RC.opsMap);
+        });
+      }
+
+      if (typeof window !== 'undefined' && window._WPP_GEOJSON_EMBEDDED && window._WPP_GEOJSON_EMBEDDED.features) {
+        L.geoJSON(window._WPP_GEOJSON_EMBEDDED, {
+          interactive: false,
+          style: { color: '#94A3B8', weight: 0.9, fillColor: '#E2EDF5', fillOpacity: 0.18 }
+        }).addTo(RC.opsMap);
+      }
+
+      RC.opsLayer = L.layerGroup().addTo(RC.opsMap);
+      _rcDrawOpsMarkers(mapData);
+      setTimeout(function () {
+        if (RC.opsMap && typeof RC.opsMap.invalidateSize === 'function') RC.opsMap.invalidateSize();
+      }, 150);
+    } catch (eMap) {
+      host.innerHTML = '<div class="n-pad-muted">Peta sebaran tidak dapat dimuat pada peramban ini.</div>';
+    }
+  }
+
+  function _rcDrawOpsMarkers(mapData) {
+    if (!RC.opsMap || !RC.opsLayer || typeof L === 'undefined') return;
+    RC.opsLayer.clearLayers();
+    var flt = RC.opsFilter || 'ALL';
+    var kPts = (mapData && mapData.kapal) || [];
+    var rPts = (mapData && mapData.rumpon) || [];
+
+    kPts.forEach(function (p) {
+      if (flt === 'RUMPON') return;
+      if (flt === 'KIA' && p.klas !== 'KIA') return;
+      if (flt === 'KII' && p.klas !== 'KII') return;
+      var col = p.klas === 'KIA' ? '#B91C1C' : '#0B4F6C';
+      var m = L.circleMarker([p.lat, p.lng], {
+        radius: p.klas === 'KIA' ? 6.5 : 5,
+        color: '#FFFFFF',
+        weight: 1.5,
+        fillColor: col,
+        fillOpacity: 0.9
+      });
+      var popHtml = '<div class="rc-map-pop">' +
+        '<strong>' + _esc(p.nama) + '</strong>' +
+        '<div>' + _esc(p.klas) + ' &middot; ' + _esc(p.kebangsaan || 'Indonesia') + '</div>' +
+        '<div>' + _esc(p.wpp || '-') + ' &middot; ' + _esc(p.tgl) + '</div>' +
+        '<div>' + _esc(p.kat) + '</div>' +
+        '<button type="button" class="rc-link mt-sm" data-no-ico onclick="_rcOpenRow(\'kapal\', \'' + _esc(p.id) + '\')">Lihat Detail &rarr;</button>' +
+        '</div>';
+      m.bindPopup(popHtml);
+      m.addTo(RC.opsLayer);
+    });
+
+    if (flt === 'ALL' || flt === 'RUMPON') {
+      rPts.forEach(function (p) {
+        var m = L.circleMarker([p.lat, p.lng], {
+          radius: 5.5,
+          color: '#FFFFFF',
+          weight: 1.5,
+          fillColor: '#B45309',
+          fillOpacity: 0.9
+        });
+        var popHtml = '<div class="rc-map-pop">' +
+          '<strong>' + _esc(p.jenis) + ' (' + _idNum(p.jumlah) + ' unit)</strong>' +
+          '<div>' + _esc(p.wpp || 'WPP belum tercantum') + ' &middot; ' + _esc(p.tgl) + '</div>' +
+          '<button type="button" class="rc-link mt-sm" data-no-ico onclick="_rcOpenRow(\'rumpon\', \'' + _esc(p.id) + '\')">Lihat Detail &rarr;</button>' +
+          '</div>';
+        m.bindPopup(popHtml);
+        m.addTo(RC.opsLayer);
+      });
+    }
+  }
+
   function _rcChartColor(tone) {
-    if (tone === 'sikap')   return _CHART_COLORS.sikap;
+    if (tone === 'sikap') return _CHART_COLORS.sikap;
     if (tone === 'nakhoda') return _CHART_COLORS.nakhoda;
-    if (tone === 'ok')      return _CHART_COLORS.ok;
-    if (tone === 'warn')    return _CHART_COLORS.warn;
-    if (tone === 'crit')    return _CHART_COLORS.crit;
-    if (tone === 'brass')   return _CHART_COLORS.brass;
-    if (tone === 'neut')    return _CHART_COLORS.textMuted;
+    if (tone === 'ok') return _CHART_COLORS.ok;
+    if (tone === 'warn') return _CHART_COLORS.warn;
+    if (tone === 'crit') return _CHART_COLORS.crit;
+    if (tone === 'brass') return _CHART_COLORS.brass;
+    if (tone === 'neut') return _CHART_COLORS.textMuted;
     return _CHART_COLORS.primary;
   }
 
@@ -594,9 +760,9 @@
 
   function _rcFormatCellHtml(val, type) {
     if (val === null || val === undefined || val === '') return '<span class="rc-dash">&mdash;</span>';
-    if (type === 'num')  return _idNum(val);
-    if (type === 'rp')   return '<span title="' + _esc(_rupiah(val)) + '">' + _esc(_rupiah(val)) + '</span>';
-    if (type === 'pct')  return _esc(_fmtDecId(val, 1) + '%');
+    if (type === 'num') return _idNum(val);
+    if (type === 'rp') return '<span title="' + _esc(_rupiah(val)) + '">' + _esc(_rupiah(val)) + '</span>';
+    if (type === 'pct') return _esc(_fmtDecId(val, 1) + '%');
     if (type === 'date') return _esc(_fmtDateId(val));
     if (type === 'days') {
       var d = Number(val);
@@ -606,8 +772,8 @@
     if (type === 'badge' && typeof val === 'object') {
       var cls = val.tone === 'ok' ? 'badge-ok'
         : (val.tone === 'warn' ? 'badge-warn'
-        : (val.tone === 'crit' ? 'badge-danger'
-        : (val.tone === 'info' ? 'badge-info' : 'badge-neutral')));
+          : (val.tone === 'crit' ? 'badge-danger'
+            : (val.tone === 'info' ? 'badge-info' : 'badge-neutral')));
       return '<span class="badge ' + cls + '">' + _esc(val.text) + '</span>';
     }
     if (type === 'kapal' && typeof val === 'object') {
@@ -839,7 +1005,7 @@
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 1000);
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) { } }, 1000);
       return;
     } catch (eCsv) {
       if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {

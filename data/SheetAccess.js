@@ -422,12 +422,13 @@ var _SATELLITE_FILE_NAMES = {
   SIKAP_SS_ID:   ['RadarPOA_SIKAP_DB', 'SIKAP_DB'],
   NAKHODA_SS_ID: ['RadarPOA_Nakhoda_DB', 'Nakhoda_DB'],
   SISTIK_SS_ID:  ['RadarPOA_Sistik_DB'],
-  SIAGA_SS_ID:   ['RadarPOA_Siaga_DB']
+  SIAGA_SS_ID:   ['RadarPOA_Siaga_DB'],
+  OPERASI_SS_ID: ['RadarPOA_Operasi_DB', 'Operasi_DB']
 };
 
 /**
- * Resolusi ID Spreadsheet Satelit dari Script Properties (dengan prioritas key)
- * dan fallback auto-discovery satu kali di Google Drive berdasarkan nama baku.
+ * Resolusi ID Spreadsheet Satelit dari Script Properties (dengan prioritas key),
+ * fallback auto-discovery satu kali di Google Drive, & ID bawaan Operasi bila aktif.
  * @param {string|string[]} propKeys
  * @returns {string|null}
  */
@@ -436,32 +437,46 @@ function resolveSatelliteSpreadsheetId(propKeys) {
   var props = PropertiesService.getScriptProperties();
   for (var i = 0; i < keys.length; i++) {
     var val = String(props.getProperty(keys[i]) || '').trim();
+    if (val === '__DISABLED__') return null;
     if (val) return val;
   }
 
   var primaryKey = String(keys[0] || '');
   var candidates = _SATELLITE_FILE_NAMES[primaryKey];
-  if (!candidates || typeof DriveApp === 'undefined' || typeof DriveApp.getFilesByName !== 'function') {
-    return null;
-  }
-
   var cache = (typeof CacheService !== 'undefined') ? CacheService.getScriptCache() : null;
   var missKey = 'SAT_AUTO_MISS_' + primaryKey;
-  if (cache && cache.get(missKey) === '1') return null;
 
-  for (var c = 0; c < candidates.length; c++) {
-    try {
-      var it = DriveApp.getFilesByName(candidates[c]);
-      if (it && it.hasNext()) {
-        var file = it.next();
-        var foundId = file && typeof file.getId === 'function' ? String(file.getId() || '').trim() : '';
-        if (foundId) {
-          props.setProperty(primaryKey, foundId);
-          return foundId;
+  if (candidates && typeof DriveApp !== 'undefined' && typeof DriveApp.getFilesByName === 'function') {
+    if (!cache || cache.get(missKey) !== '1') {
+      for (var c = 0; c < candidates.length; c++) {
+        try {
+          var it = DriveApp.getFilesByName(candidates[c]);
+          if (it && it.hasNext()) {
+            var file = it.next();
+            var foundId = file && typeof file.getId === 'function' ? String(file.getId() || '').trim() : '';
+            if (foundId) {
+              props.setProperty(primaryKey, foundId);
+              return foundId;
+            }
+          }
+        } catch (eDrv) {
+          Logger.log('[resolveSatelliteSpreadsheetId] Drive lookup "' + candidates[c] + '": ' + eDrv.message);
         }
       }
-    } catch (eDrv) {
-      Logger.log('[resolveSatelliteSpreadsheetId] Drive lookup "' + candidates[c] + '": ' + eDrv.message);
+    }
+  }
+
+  if (primaryKey === PROP_KEY.OPERASI_SS_ID &&
+      typeof DEFAULT_OPERASI_SS_ID === 'string' && DEFAULT_OPERASI_SS_ID &&
+      (!cache || cache.get(missKey) !== '1')) {
+    try {
+      var defSs = _openSsCached(DEFAULT_OPERASI_SS_ID);
+      if (defSs) {
+        props.setProperty(primaryKey, DEFAULT_OPERASI_SS_ID);
+        return DEFAULT_OPERASI_SS_ID;
+      }
+    } catch (eDef) {
+      Logger.log('[resolveSatelliteSpreadsheetId] Default OPERASI_SS_ID check: ' + eDef.message);
     }
   }
 

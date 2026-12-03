@@ -26,6 +26,7 @@ function _rcBuilders() {
     bmn:       _rcBmn,
     awak:      _rcAwak,
     armada:    _rcArmada,
+    operasi:   _rcOperasi,
     kegiatan:  _rcKegiatan,
     kepatuhan: _rcKepatuhan
   };
@@ -1966,6 +1967,454 @@ function _rcArmada(ctx) {
 }
 
 // ===========================================================================
+// 5b. DOMAIN OPERASI & PENINDAKAN (DATA_KAPAL, DATA_RUMPON, JADWAL_OPERASI)
+// ===========================================================================
+
+function _rcOpDate(v) {
+  if (typeof _aggParseOpDate === 'function') {
+    var pd = _aggParseOpDate(v);
+    if (pd) return pd;
+  }
+  return _rcDate(v);
+}
+
+function _rcOpWppLabel(raw) {
+  if (typeof _aggNormWpp === 'function') return _aggNormWpp(raw).label;
+  var m = String(raw || '').match(/(\d{3})/);
+  return m ? ('WPP ' + m[1]) : String(raw || '').trim();
+}
+
+function _rcOpCleanVal(v) {
+  if (v === null || v === undefined || v === '') return '\u2014';
+  return _rcCleanInlineTokens(String(v).replace(/\s+/g, ' ').trim());
+}
+
+function _rcOperasi(ctx) {
+  var opKeys = [PROP_KEY.OPERASI_SS_ID];
+  var kapalRes = readSatelliteRows(opKeys, SHEET_OPERASI.DATA_KAPAL, false);
+  if (!kapalRes.connected && !kapalRes.ssId) {
+    return {
+      title: 'Rincian Operasi & Penindakan',
+      source: { label: 'Operasi & Pantau', tone: 'radar', connected: false, note: '' },
+      summary: [], findings: [], charts: [], sections: [], matrix: null
+    };
+  }
+
+  var rumponRes  = readSatelliteRows(opKeys, SHEET_OPERASI.DATA_RUMPON, false);
+  var jadwalRes  = readSatelliteRows(opKeys, SHEET_OPERASI.JADWAL_OPERASI, false);
+  var qKapalRes  = readSatelliteRows(opKeys, SHEET_OPERASI.QUALITY_KAPAL, false);
+  var qRumponRes = readSatelliteRows(opKeys, SHEET_OPERASI.QUALITY_RUMPON, false);
+
+  var kapalRowsRaw  = kapalRes.rows || [];
+  var rumponRowsRaw = rumponRes.rows || [];
+  var jadwalRowsRaw = jadwalRes.rows || [];
+
+  var kiiCount = 0, kiaCount = 0, gtKosong = 0;
+  var wppCounts = {};
+  var katCounts = {};
+  var minYmd = '', maxYmd = '';
+  var kapalMapPoints = [];
+
+  var kapalRowsOut = kapalRowsRaw.map(function (r, idx) {
+    var idData = _rcCleanInlineTokens(String(r['ID_DATA'] || ('KPL-' + (idx + 1))).trim());
+    var nama = _rcCleanInlineTokens(String(r['NAMA_KAPAL'] || '\u2014').trim());
+    var gtNum = (r['GT'] !== '' && r['GT'] !== null && r['GT'] !== undefined && !isNaN(Number(r['GT'])))
+      ? Math.round(Number(r['GT']) * 10) / 10
+      : null;
+    if (gtNum === null) gtKosong++;
+
+    var keb = String(r['KEBANGSAAN_KAPAL'] || r['BENDERA'] || 'Indonesia').trim();
+    var bendera = String(r['BENDERA'] || keb || '\u2014').trim();
+    var isKii = /^indonesia$/i.test(keb) || !keb;
+    if (isKii) kiiCount++;
+    else kiaCount++;
+    var klasTxt = isKii ? 'KII' : 'KIA';
+
+    var dObj = _rcOpDate(r['TANGGAL_PEMERIKSAAN']);
+    var tglYmd = dObj ? _rcYmd(dObj) : '';
+    if (tglYmd) {
+      if (!minYmd || tglYmd < minYmd) minYmd = tglYmd;
+      if (!maxYmd || tglYmd > maxYmd) maxYmd = tglYmd;
+    }
+    var bulanLbl = tglYmd ? _rcMonthLabel(tglYmd.substring(0, 7)) : '\u2014';
+
+    var wppLbl = _rcOpWppLabel(r['WPP']) || 'Belum tercantum';
+    if (wppLbl !== 'Belum tercantum') {
+      if (!wppCounts[wppLbl]) wppCounts[wppLbl] = { kii: 0, kia: 0, total: 0 };
+      wppCounts[wppLbl].total++;
+      if (isKii) wppCounts[wppLbl].kii++;
+      else wppCounts[wppLbl].kia++;
+    }
+
+    var alkap = _rcCleanInlineTokens(String(r['ALKAP'] || '\u2014').trim());
+    var kat = (typeof _aggNormPelanggaran === 'function')
+      ? _aggNormPelanggaran(r['KATEGORI_PELANGGARAN'])
+      : String(r['KATEGORI_PELANGGARAN'] || 'Lainnya').trim();
+    kat = _rcCleanInlineTokens(kat);
+    katCounts[kat] = (katCounts[kat] || 0) + 1;
+
+    var dugaan = _rcOpCleanVal(r['DUGAAN_PELANGGARAN']);
+    var tindak = _rcOpCleanVal(r['TINDAK_LANJUT']);
+    var tindakRingkas = tindak.length > 85 ? (tindak.substring(0, 84) + '\u2026') : tindak;
+
+    var lat = Number(r['LATITUDE']);
+    var lng = Number(r['LONGITUDE']);
+    var hasCoord = !isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0;
+    var coordStr = hasCoord ? (lat.toFixed(4) + ', ' + lng.toFixed(4)) : '\u2014';
+    if (hasCoord) {
+      kapalMapPoints.push({
+        id: idData,
+        nama: nama,
+        klas: klasTxt,
+        kebangsaan: keb,
+        wpp: wppLbl,
+        kat: kat,
+        tgl: tglYmd ? _rcFmtDateLabel(tglYmd) : '\u2014',
+        lat: Math.round(lat * 10000) / 10000,
+        lng: Math.round(lng * 10000) / 10000
+      });
+    }
+
+    return {
+      _id: idData,
+      idData: idData,
+      nama: nama,
+      klasifikasi: _rcBadge(klasTxt, isKii ? 'info' : 'crit'),
+      klasifikasiText: klasTxt,
+      kebangsaan: keb,
+      gt: gtNum,
+      tanggal: tglYmd,
+      bulan: bulanLbl,
+      wpp: wppLbl,
+      alkap: alkap,
+      kategori: kat,
+      tindakRingkas: tindakRingkas,
+      _detail: [
+        ['ID Data', idData],
+        ['Nama Kapal', nama],
+        ['Klasifikasi & Kebangsaan', klasTxt + ' \u2014 ' + keb + (bendera !== keb ? (' (' + bendera + ')') : '')],
+        ['Tonase Kotor (GT)', gtNum !== null ? (_dashIntId(gtNum) + ' GT') : 'Belum tercatat'],
+        ['Tanggal Pemeriksaan', tglYmd ? _rcFmtDateLabel(tglYmd) : '\u2014'],
+        ['Wilayah Pengelolaan (WPP)', wppLbl],
+        ['Koordinat Pemeriksaan', coordStr],
+        ['Alat Penangkapan Ikan', alkap],
+        ['Kategori Pelanggaran', kat],
+        ['Dugaan Pelanggaran', dugaan],
+        ['Tindak Lanjut', tindak]
+      ]
+    };
+  });
+
+  var totalRumponObj = 0, rumponWppKosong = 0, rumponAsumsi = 0;
+  var rumponMapPoints = [];
+  var rumponRowsOut = rumponRowsRaw.map(function (r, idx) {
+    var idData = _rcCleanInlineTokens(String(r['ID_DATA'] || ('RMP-' + (idx + 1))).trim());
+    var dObj = _rcOpDate(r['TANGGAL_PEMERIKSAAN']);
+    var tglYmd = dObj ? _rcYmd(dObj) : '';
+    var jml = _rcNum(r['JUMLAH_OBJEK']) || 1;
+    totalRumponObj += jml;
+
+    var jenis = (typeof _aggNormJenisObjek === 'function')
+      ? _aggNormJenisObjek(r['JENIS_OBJEK'])
+      : _rcHuman(r['JENIS_OBJEK'] || 'RUMPON');
+    var wppLbl = _rcOpWppLabel(r['WPPNRI'] || r['WPP']) || 'Belum tercantum';
+    if (wppLbl === 'Belum tercantum') rumponWppKosong++;
+
+    var periodeRaw = _rcOpCleanVal(r['PERIODE']);
+    var periode = /^PERIODE\b/i.test(periodeRaw) ? periodeRaw.replace(/^PERIODE\b/i, 'Periode').replace(/\bLANJUTAN\b/g, 'Lanjutan') : periodeRaw;
+    var asumsiFlag = String(r['FLAG_ASUMSI_JUMLAH'] || '').trim().toUpperCase() === 'YA';
+    if (asumsiFlag) rumponAsumsi++;
+
+    var lat = Number(r['LATITUDE']);
+    var lng = Number(r['LONGITUDE']);
+    var hasCoord = !isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0;
+    var coordDms = String(r['LATITUDE_DMS'] || '').trim() && String(r['LONGITUDE_DMS'] || '').trim()
+      ? (String(r['LATITUDE_DMS']).trim() + ' / ' + String(r['LONGITUDE_DMS']).trim())
+      : (hasCoord ? (lat.toFixed(4) + ', ' + lng.toFixed(4)) : '\u2014');
+
+    var catatanSrc = String(r['CATATAN_KUALITAS_DATA'] || '').trim();
+    var catatan = catatanSrc
+      ? _rcCleanInlineTokens(catatanSrc)
+      : (asumsiFlag ? 'Jumlah objek diasumsikan 1 unit' : (wppLbl === 'Belum tercantum' ? 'Perlu verifikasi WPP-NRI' : 'Terverifikasi'));
+
+    if (hasCoord) {
+      rumponMapPoints.push({
+        id: idData,
+        jenis: jenis,
+        jumlah: jml,
+        wpp: wppLbl,
+        tgl: tglYmd ? _rcFmtDateLabel(tglYmd) : '\u2014',
+        lat: Math.round(lat * 10000) / 10000,
+        lng: Math.round(lng * 10000) / 10000
+      });
+    }
+
+    return {
+      _id: idData,
+      idData: idData,
+      tanggal: tglYmd,
+      jenis: jenis,
+      jumlah: jml,
+      wpp: wppLbl,
+      periode: periode,
+      koordinat: coordDms,
+      catatan: catatan,
+      _detail: [
+        ['ID Data', idData],
+        ['Jenis Objek', jenis],
+        ['Jumlah Objek', _dashIntId(jml) + ' unit'],
+        ['Tanggal Pemantauan', tglYmd ? _rcFmtDateLabel(tglYmd) : '\u2014'],
+        ['Wilayah Pengelolaan (WPP-NRI)', wppLbl],
+        ['Periode Pemantauan', periode],
+        ['Koordinat DMS', coordDms],
+        ['Koordinat Desimal', hasCoord ? (lat.toFixed(5) + ', ' + lng.toFixed(5)) : '\u2014'],
+        ['Asumsi Jumlah', asumsiFlag ? 'Ya (sumber tanpa angka)' : 'Tidak'],
+        ['Catatan Kualitas', catatan]
+      ]
+    };
+  });
+
+  var jadwalRowsOut = jadwalRowsRaw.map(function (r, idx) {
+    var dOp = _rcOpDate(r['TANGGAL_OPERASI'] || r['CREATED_AT']);
+    var stRaw = String(r['STATUS'] || 'Terjadwal').trim();
+    var stUp = stRaw.toUpperCase();
+    var stTone = (stUp === 'AKTIF' || stUp === 'OPERASIONAL' || stUp === 'BERLAYAR' || stUp === 'ACTIVE') ? 'ok'
+      : ((stUp === 'SELESAI' || stUp === 'TERJADWAL') ? 'info' : 'neut');
+    var stDisp = _rcHuman(stRaw);
+    var namaKp = _rcOpCleanVal(r['NAMA_KAPAL']);
+    var wppLbl = _rcOpWppLabel(r['WPP']) || '\u2014';
+    var area = _rcOpCleanVal(r['AREA_OPERASI']);
+    var keg = _rcOpCleanVal(r['KEGIATAN']);
+    var ket = _rcOpCleanVal(r['KETERANGAN']);
+    return {
+      _id: String(r['ID'] || ('JDW-' + (idx + 1))),
+      tanggal: dOp ? _rcYmd(dOp) : '',
+      namaKapal: namaKp,
+      wpp: wppLbl,
+      berangkat: String(r['WAKTU_BERANGKAT'] || '\u2014').trim(),
+      kembali: String(r['WAKTU_KEMBALI'] || '\u2014').trim(),
+      area: area,
+      kegiatan: keg,
+      status: _rcBadge(stDisp, stTone),
+      statusText: stDisp,
+      keterangan: ket,
+      _detail: [
+        ['Tanggal Operasi', dOp ? _rcFmtDateLabel(dOp) : '\u2014'],
+        ['Nama Kapal', namaKp],
+        ['Wilayah (WPP)', wppLbl],
+        ['Waktu Berangkat', String(r['WAKTU_BERANGKAT'] || '\u2014')],
+        ['Waktu Kembali', String(r['WAKTU_KEMBALI'] || '\u2014')],
+        ['Area Operasi', area],
+        ['Kegiatan', keg],
+        ['Status', stDisp],
+        ['Keterangan', ket]
+      ]
+    };
+  });
+
+  var qualityRowsOut = [];
+  (qKapalRes.rows || []).forEach(function (q, idx) {
+    var ind = _rcOpCleanVal(q['INDIKATOR']);
+    if (ind === '\u2014') return;
+    qualityRowsOut.push({
+      _id: 'QK-' + (idx + 1),
+      sumber: 'Data Pemeriksaan Kapal',
+      indikator: ind,
+      nilai: _dashIntId(_rcNum(q['NILAI'])),
+      keterangan: _rcOpCleanVal(q['KETERANGAN'])
+    });
+  });
+  (qRumponRes.rows || []).forEach(function (q, idx) {
+    var ind = _rcOpCleanVal(q['INDIKATOR']);
+    if (ind === '\u2014') return;
+    qualityRowsOut.push({
+      _id: 'QR-' + (idx + 1),
+      sumber: 'Data Pemantauan Rumpon',
+      indikator: ind,
+      nilai: _dashIntId(_rcNum(q['NILAI'])),
+      keterangan: _rcOpCleanVal(q['KETERANGAN'])
+    });
+  });
+  if (!qualityRowsOut.length) {
+    qualityRowsOut = [
+      { _id: 'Q-1', sumber: 'Data Pemeriksaan Kapal', indikator: 'Jumlah data kapal', nilai: _dashIntId(kapalRowsOut.length), keterangan: 'Total kapal terdata pada lembar sumber' },
+      { _id: 'Q-2', sumber: 'Data Pemeriksaan Kapal', indikator: 'GT belum terisi', nilai: _dashIntId(gtKosong), keterangan: 'Baris yang memerlukan kelengkapan ukuran GT' },
+      { _id: 'Q-3', sumber: 'Data Pemantauan Rumpon', indikator: 'Jumlah objek rumpon', nilai: _dashIntId(totalRumponObj), keterangan: 'Dari ' + rumponRowsOut.length + ' titik pemantauan' },
+      { _id: 'Q-4', sumber: 'Data Pemantauan Rumpon', indikator: 'WPP belum tercantum', nilai: _dashIntId(rumponWppKosong), keterangan: 'Perlu verifikasi koordinat terhadap batas WPP-NRI' }
+    ];
+  }
+
+  var wppList = Object.keys(wppCounts).sort(function (a, b) {
+    return (wppCounts[b].total - wppCounts[a].total) || a.localeCompare(b);
+  });
+  var katList = Object.keys(katCounts).sort(function (a, b) {
+    return (katCounts[b] - katCounts[a]) || a.localeCompare(b);
+  });
+
+  var findings = [];
+  if (kiaCount > 0) {
+    findings.push({ tone: 'crit', text: kiaCount + ' kapal berbendera asing (KIA) ditindak dari total ' + kapalRowsOut.length + ' kapal yang diperiksa' });
+  }
+  if (katList.length > 0) {
+    findings.push({ tone: 'warn', text: 'Pelanggaran terbanyak: ' + katList[0] + ' sebanyak ' + katCounts[katList[0]] + ' kasus (' + _dashFmtDecId(_rcPct(katCounts[katList[0]], kapalRowsOut.length, 1), 1) + '%)' });
+  }
+  if (wppList.length > 0) {
+    findings.push({ tone: 'info', text: wppList[0] + ' mencatat penindakan tertinggi (' + wppCounts[wppList[0]].total + ' kapal) di antara ' + wppList.length + ' WPP aktif' });
+  }
+  if (rumponWppKosong > 0) {
+    findings.push({ tone: 'warn', text: rumponWppKosong + ' dari ' + rumponRowsOut.length + ' titik pemantauan rumpon belum mencantumkan WPP-NRI' });
+  }
+  if (jadwalRowsOut.length === 0) {
+    findings.push({ tone: 'info', text: 'Lembar jadwal operasi kapal pengawas belum memiliki isian periode berjalan' });
+  }
+
+  var rangeLbl = (minYmd && maxYmd)
+    ? (_rcFmtDateLabel(minYmd) + ' \u2013 ' + _rcFmtDateLabel(maxYmd))
+    : ctx.periodeLabel;
+  var srcNote = 'Menampilkan seluruh ' + _dashIntId(kapalRowsOut.length) + ' data pemeriksaan kapal (' + rangeLbl + '), ' +
+    _dashIntId(totalRumponObj) + ' objek pemantauan rumpon/ponton (' + rumponRowsOut.length + ' titik), serta jadwal & kualitas data operasi.';
+
+  var kapalLim = _rcLimitRows(kapalRowsOut, function (a, b) { return (b.tanggal || '').localeCompare(a.tanggal || ''); });
+  var rumponLim = _rcLimitRows(rumponRowsOut, function (a, b) { return (b.tanggal || '').localeCompare(a.tanggal || ''); });
+
+  return {
+    title: 'Rincian Operasi & Penindakan',
+    source: { label: 'Operasi & Pantau', tone: 'radar', connected: true, note: srcNote },
+    summary: [
+      { label: 'Kapal Ditindak', value: kapalRowsOut.length, fmt: 'num', sub: kiiCount + ' KII \u00B7 ' + kiaCount + ' KIA', tone: 'primary' },
+      { label: 'Kapal Ikan Asing', value: kiaCount, fmt: 'num', sub: _dashFmtDecId(_rcPct(kiaCount, kapalRowsOut.length, 1), 1) + '% dari total penindakan', tone: kiaCount > 0 ? 'crit' : 'ok' },
+      { label: 'Objek Rumpon & Ponton', value: totalRumponObj, fmt: 'num', sub: rumponRowsOut.length + ' titik pemantauan', tone: 'info' },
+      { label: 'Sebaran WPP', value: wppList.length, fmt: 'num', sub: wppList[0] ? ('Tertinggi ' + wppList[0]) : 'Wilayah perairan', tone: 'primary' },
+      { label: 'Jadwal Operasi KP', value: jadwalRowsOut.length, fmt: 'num', sub: jadwalRowsOut.length > 0 ? 'Rencana operasi tercatat' : 'Lembar jadwal masih kosong', tone: jadwalRowsOut.length > 0 ? 'ok' : 'neut' }
+    ],
+    findings: _rcSortFindings(findings),
+    mapData: { kapal: kapalMapPoints, rumpon: rumponMapPoints },
+    charts: [
+      {
+        id: 'ops-wpp',
+        title: 'Penindakan Kapal per WPP',
+        type: 'stack',
+        fmt: 'num',
+        labels: wppList,
+        datasets: [
+          { label: 'Kapal Indonesia (KII)', data: wppList.map(function (w) { return wppCounts[w].kii; }), tone: 'primary' },
+          { label: 'Kapal Asing (KIA)',     data: wppList.map(function (w) { return wppCounts[w].kia; }), tone: 'crit' }
+        ]
+      },
+      {
+        id: 'ops-kat',
+        title: 'Kategori Pelanggaran Kapal Ikan',
+        type: 'hbar',
+        fmt: 'num',
+        labels: katList,
+        datasets: [
+          { label: 'Jumlah Kasus', data: katList.map(function (k) { return katCounts[k]; }), tone: 'warn' }
+        ]
+      }
+    ],
+    sections: [
+      {
+        id: 'kapal',
+        title: 'Pemeriksaan & Penindakan Kapal Ikan',
+        desc: 'Seluruh data penangkapan dan pemeriksaan kapal pada sumber Operasi (klik baris untuk detail dugaan pelanggaran)',
+        columns: [
+          { key: 'idData',       label: 'ID',           type: 'text',  align: 'left' },
+          { key: 'nama',         label: 'Nama Kapal',   type: 'text',  align: 'left' },
+          { key: 'klasifikasi',  label: 'Jenis',        type: 'badge', align: 'center' },
+          { key: 'kebangsaan',   label: 'Kebangsaan',   type: 'text',  align: 'left' },
+          { key: 'gt',           label: 'GT',           type: 'num',   align: 'right' },
+          { key: 'tanggal',      label: 'Tanggal',      type: 'date',  align: 'left' },
+          { key: 'wpp',          label: 'WPP',          type: 'text',  align: 'left' },
+          { key: 'alkap',        label: 'Alat Tangkap', type: 'text',  align: 'left' },
+          { key: 'kategori',     label: 'Pelanggaran',  type: 'text',  align: 'left' },
+          { key: 'tindakRingkas',label: 'Tindak Lanjut',type: 'text',  align: 'left' }
+        ],
+        rows: kapalLim.rows,
+        filters: [
+          { key: 'klasifikasiText', label: 'Klasifikasi', options: _rcFilterOpts(kapalRowsOut.map(function (r) { return r.klasifikasiText; })) },
+          { key: 'wpp',             label: 'WPP',         options: _rcFilterOpts(kapalRowsOut.map(function (r) { return r.wpp; })) },
+          { key: 'kategori',        label: 'Pelanggaran', options: _rcFilterOpts(kapalRowsOut.map(function (r) { return r.kategori; })) },
+          { key: 'bulan',           label: 'Bulan',       options: _rcFilterOpts(kapalRowsOut.map(function (r) { return r.bulan; })) }
+        ],
+        defaultSort: { key: 'tanggal', dir: 'desc' },
+        searchKeys: ['idData', 'nama', 'kebangsaan', 'wpp', 'alkap', 'kategori', 'tindakRingkas'],
+        exportName: 'rincian-operasi-kapal',
+        truncated: kapalLim.truncated,
+        totalRows: kapalLim.totalRows
+      },
+      {
+        id: 'rumpon',
+        title: 'Pemantauan Rumpon & Objek Pengawasan',
+        desc: 'Seluruh titik pemantauan rumpon, rumpon rakit, dan ponton timah lengkap dengan koordinat GIS',
+        columns: [
+          { key: 'idData',    label: 'ID',           type: 'text', align: 'left' },
+          { key: 'tanggal',   label: 'Tanggal',      type: 'date', align: 'left' },
+          { key: 'jenis',     label: 'Jenis Objek',  type: 'text', align: 'left' },
+          { key: 'jumlah',    label: 'Jumlah',       type: 'num',  align: 'right' },
+          { key: 'wpp',       label: 'WPP-NRI',      type: 'text', align: 'left' },
+          { key: 'periode',   label: 'Periode',      type: 'text', align: 'left' },
+          { key: 'koordinat', label: 'Koordinat',    type: 'text', align: 'left' },
+          { key: 'catatan',   label: 'Catatan',      type: 'text', align: 'left' }
+        ],
+        rows: rumponLim.rows,
+        filters: [
+          { key: 'jenis', label: 'Jenis Objek', options: _rcFilterOpts(rumponRowsOut.map(function (r) { return r.jenis; })) },
+          { key: 'wpp',   label: 'WPP-NRI',     options: _rcFilterOpts(rumponRowsOut.map(function (r) { return r.wpp; })) }
+        ],
+        defaultSort: { key: 'tanggal', dir: 'desc' },
+        searchKeys: ['idData', 'jenis', 'wpp', 'periode', 'catatan'],
+        exportName: 'rincian-operasi-rumpon',
+        truncated: rumponLim.truncated,
+        totalRows: rumponLim.totalRows
+      },
+      {
+        id: 'jadwal',
+        title: 'Jadwal Operasi Kapal Pengawas',
+        desc: 'Rencana penugasan dan pergerakan kapal pengawas dari lembar jadwal operasi',
+        columns: [
+          { key: 'tanggal',   label: 'Tanggal',      type: 'date',  align: 'left' },
+          { key: 'namaKapal', label: 'Kapal',        type: 'text',  align: 'left' },
+          { key: 'wpp',       label: 'WPP',          type: 'text',  align: 'left' },
+          { key: 'berangkat', label: 'Berangkat',    type: 'text',  align: 'left' },
+          { key: 'kembali',   label: 'Kembali',      type: 'text',  align: 'left' },
+          { key: 'area',      label: 'Area Operasi', type: 'text',  align: 'left' },
+          { key: 'kegiatan',  label: 'Kegiatan',     type: 'text',  align: 'left' },
+          { key: 'status',    label: 'Status',       type: 'badge', align: 'center' }
+        ],
+        rows: jadwalRowsOut,
+        filters: jadwalRowsOut.length ? [{ key: 'wpp', label: 'WPP', options: _rcFilterOpts(jadwalRowsOut.map(function (r) { return r.wpp; })) }] : [],
+        defaultSort: { key: 'tanggal', dir: 'desc' },
+        searchKeys: ['namaKapal', 'wpp', 'area', 'kegiatan'],
+        exportName: 'rincian-operasi-jadwal',
+        truncated: false,
+        totalRows: jadwalRowsOut.length
+      },
+      {
+        id: 'kualitas',
+        title: 'Rekap Kualitas Data Operasi',
+        desc: 'Ringkasan kelengkapan koordinat, WPP, dan atribut pemeriksaan pada sumber data Operasi',
+        columns: [
+          { key: 'sumber',     label: 'Kelompok Data', type: 'text', align: 'left' },
+          { key: 'indikator',  label: 'Indikator',     type: 'text', align: 'left' },
+          { key: 'nilai',      label: 'Nilai',         type: 'text', align: 'right' },
+          { key: 'keterangan', label: 'Keterangan',    type: 'text', align: 'left' }
+        ],
+        rows: qualityRowsOut,
+        filters: [
+          { key: 'sumber', label: 'Kelompok Data', options: _rcFilterOpts(qualityRowsOut.map(function (r) { return r.sumber; })) }
+        ],
+        defaultSort: { key: 'sumber', dir: 'asc' },
+        searchKeys: ['sumber', 'indikator', 'keterangan'],
+        exportName: 'rincian-operasi-kualitas',
+        truncated: false,
+        totalRows: qualityRowsOut.length
+      }
+    ],
+    matrix: null
+  };
+}
+
+// ===========================================================================
 // 6. DOMAIN KEGIATAN DIREKTORAT (Pusat: TX_KegiatanDirektorat)
 // ===========================================================================
 
@@ -2139,9 +2588,19 @@ function _rcKepatuhan(ctx) {
   var nakhodaConn = !!(aknRes.connected || aknRes.ssId);
   var nakhodaRows = [].concat(aknRes.rows || [], kegRes.rows || [], kfmRes.rows || []);
 
+  var opKeys = [PROP_KEY.OPERASI_SS_ID];
+  var opKapalRes = readSatelliteRows(opKeys, SHEET_OPERASI.DATA_KAPAL, false);
+  var opRumponRes = readSatelliteRows(opKeys, SHEET_OPERASI.DATA_RUMPON, false);
+  var opJadwalRes = readSatelliteRows(opKeys, SHEET_OPERASI.JADWAL_OPERASI, false);
+  var opConn = !!(opKapalRes.connected || opKapalRes.ssId);
+  var opRows = [].concat(opKapalRes.rows || [], opRumponRes.rows || [], opJadwalRes.rows || []).map(function (r) {
+    var dtOp = _rcOpDate(r['TANGGAL_PEMERIKSAAN'] || r['TANGGAL_OPERASI'] || r['CREATED_AT']);
+    return { Timestamp: dtOp || r['Timestamp'] || '' };
+  });
+
   var defs = [
     { label: 'Tata Usaha', satelit: 'SIKAP',     connected: sikapConn,   rows: tuRes.rows || [] },
-    { label: 'Operasi',    satelit: 'Operasi',   connected: false,       rows: [] },
+    { label: 'Operasi',    satelit: 'Operasi',   connected: opConn,      rows: opRows },
     { label: 'Intelijen',  satelit: 'Intelijen', connected: false,       rows: [] },
     { label: 'Pemantauan', satelit: 'Pemantauan',connected: false,       rows: [] },
     { label: 'Perawatan',  satelit: 'Siaga',     connected: false,       rows: [] },

@@ -141,10 +141,12 @@ function agg_collectAll(filter, forceRefresh) {
   // ── 3. INGEST PUSAT (RadarPOA_Pusat_DB — Kegiatan Direktorat) ───────────
   var pusat = _aggIngestPusat(range, ytdRange);
 
-  // ── 4. STATUS SATELIT LAIN (Belum Terhubung / Opsional) ─────────────────
+  // ── 4. INGEST OPERASI (DATA_KAPAL, DATA_RUMPON, JADWAL_OPERASI) ────────
+  var operasi = _aggIngestOperasi(range, ytdRange, weekRange, months);
+
+  // ── 5. STATUS SATELIT LAIN (Belum Terhubung / Opsional) ─────────────────
   var sistikId  = resolveSatelliteSpreadsheetId([PROP_KEY.SISTIK_SS_ID]);
   var siagaId   = resolveSatelliteSpreadsheetId([PROP_KEY.SIAGA_SS_ID]);
-  var operasiId = resolveSatelliteSpreadsheetId([PROP_KEY.OPERASI_SS_ID]);
 
   var result = {
     meta: {
@@ -160,11 +162,12 @@ function agg_collectAll(filter, forceRefresh) {
       NAKHODA: { label: 'Nakhoda (Awak)',   connected: nakhoda.connected, error: nakhoda.error },
       SISTIK:  { label: 'Sistik (Logistik)',connected: !!sistikId,  error: sistikId ? null : 'Belum terhubung' },
       SIAGA:   { label: 'Siaga (Harwat)',   connected: !!siagaId,   error: siagaId ? null : 'Belum terhubung' },
-      OPERASI: { label: 'Operasi & Pantau', connected: !!operasiId, error: operasiId ? null : 'Belum terhubung' }
+      OPERASI: { label: 'Operasi & Pantau', connected: operasi.connected, error: operasi.error }
     },
     sikap:   sikap,
     nakhoda: nakhoda,
-    pusat:   pusat
+    pusat:   pusat,
+    operasi: operasi
   };
 
   try {
@@ -600,6 +603,213 @@ function _aggIngestPusat(range, ytdRange) {
     terakhirDicatat: latest ? latest['Timestamp'] : null,
     latestJudul: latest ? String(latest['JudulKegiatan'] || '') : ''
   };
+}
+
+// ===========================================================================
+// INGESTOR 4: OPERASI & PEMANTAUAN (DATA_KAPAL, DATA_RUMPON, JADWAL_OPERASI)
+// ===========================================================================
+
+function _aggIngestOperasi(range, ytdRange, weekRange, months) {
+  var keys = [PROP_KEY.OPERASI_SS_ID];
+  var kapalRes = readSatelliteRows(keys, SHEET_OPERASI.DATA_KAPAL, false);
+  if (!kapalRes.connected && !kapalRes.ssId) {
+    return {
+      connected: false,
+      error: kapalRes.error,
+      melaporMingguIni: false,
+      kapal: { total: 0, kii: 0, kia: 0, wppAktif: 0, gtKosong: 0, latestDate: '', byWpp: {}, byKategori: {}, monthly: (months || []).map(function () { return 0; }) },
+      rumpon: { totalRecord: 0, totalObjek: 0, wppKosong: 0, asumsiJumlah: 0, byJenis: {}, byWpp: {} },
+      jadwal: { total: 0, aktif: 0 },
+      points: { kapal: [], rumpon: [] }
+    };
+  }
+
+  var rumponRes = readSatelliteRows(keys, SHEET_OPERASI.DATA_RUMPON, false);
+  var jadwalRes = readSatelliteRows(keys, SHEET_OPERASI.JADWAL_OPERASI, false);
+
+  var kapalRows = kapalRes.rows || [];
+  var rumponRows = rumponRes.rows || [];
+  var jadwalRows = jadwalRes.rows || [];
+
+  var kii = 0, kia = 0, gtKosong = 0;
+  var latestDate = '';
+  var melaporMingguIni = false;
+  var byWpp = {};
+  var byKategori = {};
+  var monthCounts = {};
+  (months || []).forEach(function (m) { monthCounts[m] = 0; });
+  var kapalPoints = [];
+
+  kapalRows.forEach(function (r) {
+    var d = _aggParseOpDate(r['TANGGAL_PEMERIKSAAN']);
+    var ymd = d ? _aggYmd(d) : '';
+    if (ymd && ymd > latestDate) latestDate = ymd;
+    if (d && weekRange && d >= weekRange.startDate && d <= weekRange.endDate) melaporMingguIni = true;
+    var mk = ymd ? ymd.substring(0, 7) : '';
+    if (mk && monthCounts[mk] !== undefined) monthCounts[mk]++;
+
+    var keb = String(r['KEBANGSAAN_KAPAL'] || r['BENDERA'] || 'Indonesia').trim();
+    var isKii = /^indonesia$/i.test(keb) || !keb;
+    if (isKii) kii++;
+    else kia++;
+
+    var gtRaw = r['GT'];
+    if (gtRaw === '' || gtRaw === null || gtRaw === undefined || isNaN(Number(gtRaw))) gtKosong++;
+
+    var wpp = _aggNormWpp(r['WPP']);
+    if (wpp.code) {
+      if (!byWpp[wpp.code]) byWpp[wpp.code] = { kii: 0, kia: 0, total: 0 };
+      byWpp[wpp.code].total++;
+      if (isKii) byWpp[wpp.code].kii++;
+      else byWpp[wpp.code].kia++;
+    }
+
+    var kat = _aggNormPelanggaran(r['KATEGORI_PELANGGARAN']);
+    if (kat) byKategori[kat] = (byKategori[kat] || 0) + 1;
+
+    var lat = Number(r['LATITUDE']);
+    var lng = Number(r['LONGITUDE']);
+    if (!isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0) {
+      kapalPoints.push({
+        id: String(r['ID_DATA'] || ''),
+        nama: String(r['NAMA_KAPAL'] || '').trim(),
+        klas: isKii ? 'KII' : 'KIA',
+        wpp: wpp.label || '',
+        kat: kat || '-',
+        tgl: ymd,
+        lat: Math.round(lat * 10000) / 10000,
+        lng: Math.round(lng * 10000) / 10000
+      });
+    }
+  });
+
+  var totalObjek = 0, wppKosong = 0, asumsiJumlah = 0;
+  var rumponByJenis = {};
+  var rumponByWpp = {};
+  var rumponPoints = [];
+
+  rumponRows.forEach(function (r) {
+    var d = _aggParseOpDate(r['TANGGAL_PEMERIKSAAN']);
+    var ymd = d ? _aggYmd(d) : '';
+    if (ymd && ymd > latestDate) latestDate = ymd;
+    if (d && weekRange && d >= weekRange.startDate && d <= weekRange.endDate) melaporMingguIni = true;
+
+    var jml = _aggNum(r['JUMLAH_OBJEK']) || 1;
+    totalObjek += jml;
+    if (String(r['FLAG_ASUMSI_JUMLAH'] || '').trim().toUpperCase() === 'YA') asumsiJumlah++;
+
+    var jenis = _aggNormJenisObjek(r['JENIS_OBJEK']);
+    rumponByJenis[jenis] = (rumponByJenis[jenis] || 0) + jml;
+
+    var wpp = _aggNormWpp(r['WPPNRI'] || r['WPP']);
+    if (!wpp.code) wppKosong++;
+    else rumponByWpp[wpp.code] = (rumponByWpp[wpp.code] || 0) + jml;
+
+    var lat = Number(r['LATITUDE']);
+    var lng = Number(r['LONGITUDE']);
+    if (!isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0) {
+      rumponPoints.push({
+        id: String(r['ID_DATA'] || ''),
+        jenis: jenis,
+        jumlah: jml,
+        wpp: wpp.label || '',
+        tgl: ymd,
+        lat: Math.round(lat * 10000) / 10000,
+        lng: Math.round(lng * 10000) / 10000
+      });
+    }
+  });
+
+  var aktifJadwal = 0;
+  jadwalRows.forEach(function (r) {
+    var st = String(r['STATUS'] || '').trim().toUpperCase();
+    if (!st || st === 'AKTIF' || st === 'OPERASIONAL' || st === 'BERLAYAR' || st === 'ACTIVE') aktifJadwal++;
+    var d = _aggParseOpDate(r['TANGGAL_OPERASI'] || r['CREATED_AT']);
+    if (d && weekRange && d >= weekRange.startDate && d <= weekRange.endDate) melaporMingguIni = true;
+  });
+
+  return {
+    connected: true,
+    error: kapalRes.error || rumponRes.error || jadwalRes.error || null,
+    melaporMingguIni: melaporMingguIni,
+    kapal: {
+      total: kapalRows.length,
+      kii: kii,
+      kia: kia,
+      wppAktif: Object.keys(byWpp).length,
+      gtKosong: gtKosong,
+      latestDate: latestDate,
+      byWpp: byWpp,
+      byKategori: byKategori,
+      monthly: (months || []).map(function (m) { return monthCounts[m] || 0; })
+    },
+    rumpon: {
+      totalRecord: rumponRows.length,
+      totalObjek: totalObjek,
+      wppKosong: wppKosong,
+      asumsiJumlah: asumsiJumlah,
+      byJenis: rumponByJenis,
+      byWpp: rumponByWpp
+    },
+    jadwal: {
+      total: jadwalRows.length,
+      aktif: aktifJadwal
+    },
+    points: {
+      kapal: kapalPoints,
+      rumpon: rumponPoints
+    }
+  };
+}
+
+function _aggNormWpp(raw) {
+  var s = String(raw === null || raw === undefined ? '' : raw).trim();
+  if (!s) return { code: '', label: '' };
+  var m = s.match(/(\d{3})/);
+  if (!m) return { code: '', label: s };
+  return { code: m[1], label: 'WPP ' + m[1] };
+}
+
+function _aggNormPelanggaran(raw) {
+  var s = String(raw === null || raw === undefined ? '' : raw).trim();
+  if (!s) return 'Lainnya';
+  if (/people smuggling/i.test(s) && s.indexOf('(') !== -1 && s.indexOf(')') === -1) {
+    s = s + ')';
+  }
+  return s.replace(/^Lain\s*-\s*Lain\b/i, 'Lain-Lain');
+}
+
+function _aggNormJenisObjek(raw) {
+  var s = String(raw === null || raw === undefined ? '' : raw).trim();
+  if (!s) return 'Rumpon';
+  var up = s.toUpperCase();
+  if (up === 'RUMPON') return 'Rumpon';
+  if (up === 'PONTON TIMAH') return 'Ponton Timah';
+  if (up === 'RUMPON RAKIT') return 'Rumpon Rakit';
+  return s.toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
+}
+
+function _aggParseOpDate(val) {
+  if (val === null || val === undefined || val === '') return null;
+  if (val instanceof Date) return isNaN(val.getTime()) ? null : val;
+  if (typeof val === 'number' || /^\d+(?:\.\d+)?$/.test(String(val).trim())) {
+    var serial = Number(val);
+    if (serial > 30000 && serial < 70000) {
+      return new Date(Date.UTC(1899, 11, 30) + Math.floor(serial) * 86400000);
+    }
+  }
+  var s = String(val).trim();
+  var mIso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (mIso) return new Date(Number(mIso[1]), Number(mIso[2]) - 1, Number(mIso[3]));
+  var d = new Date(s);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function _aggYmd(d) {
+  if (!d || isNaN(d.getTime())) return '';
+  var m = d.getMonth() + 1;
+  var day = d.getDate();
+  return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
 }
 
 // ===========================================================================

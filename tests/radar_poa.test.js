@@ -449,3 +449,51 @@ test('AggregatorService & DashboardService: monthly split Reguler/ABT, Drive aut
   assert.equal(aggRes.sikap.anggaran.sp2dMonthly[5], 360000000);   // June index 5 = Reguler + ABT
   assert.equal(aggRes.sikap.anggaran.akrualMonthly[5], 390000000); // June index 5
 });
+
+test('Operasi Spreadsheet Integration: AggregatorService, DashboardService, & RiwayatService', () => {
+  const sb = createFullRadarSandbox();
+  sb.setup_seedSuperadmin();
+  seedSatellites(sb);
+
+  const opsSs = sb.SpreadsheetApp.create('RadarPOA_Operasi_DB');
+  sb.PropertiesService.getScriptProperties().setProperty('OPERASI_SS_ID', opsSs.getId());
+
+  const dk = opsSs.insertSheet('DATA_KAPAL');
+  dk.getRange(1, 1, 1, 14).setValues([[
+    'ID_DATA', 'ID', 'NAMA_KAPAL', 'GT', 'KEBANGSAAN_KAPAL', 'BENDERA', 'TANGGAL_PEMERIKSAAN',
+    'LATITUDE', 'LONGITUDE', 'WPP', 'ALKAP', 'KATEGORI_PELANGGARAN', 'DUGAAN_PELANGGARAN', 'TINDAK_LANJUT'
+  ]]);
+  dk.appendRow(['KPL-001', 1, 'KM. NAGA MAS 07', 22, 'Indonesia', 'Indonesia', '2026-06-10', -1.678, 130.819, 'WPP 715', 'Gill Net', 'Pelanggaran DPI', 'Tangkap di luar DPI', 'Ad hoc Sorong']);
+  dk.appendRow(['KPL-002', 2, 'KF. SLFA 4922', 68, 'Malaysia', 'Malaysia', '2026-06-12', 3.812, 99.642, 'WPP 571', 'Trawl', 'Tanpa Dokumen', 'Tanpa izin RI', 'Ad hoc Belawan']);
+
+  const dr = opsSs.insertSheet('DATA_RUMPON');
+  dr.getRange(1, 1, 1, 12).setValues([[
+    'ID_DATA', 'TANGGAL_PEMERIKSAAN', 'JUMLAH_OBJEK', 'JENIS_OBJEK', 'LATITUDE', 'LONGITUDE',
+    'WPPNRI', 'PERIODE', 'LATITUDE_DMS', 'LONGITUDE_DMS', 'FLAG_ASUMSI_JUMLAH', 'CATATAN_KUALITAS_DATA'
+  ]]);
+  dr.appendRow(['RMP-001', '2026-06-11', 3, 'PONTON TIMAH', -2.074, 105.081, 'WPPNRI 711', 'PERIODE VI-B', '', '', 'TIDAK', '']);
+
+  const dirTok = sb.auth_login({ identifier: 'direktur.poa@kkp.go.id', password: 'DirekturPOA2026!' }).data.token;
+  const f = { mode: 'monthly', month: 6, year: 2026 };
+  const agg = sb.agg_collectAll(f, true);
+  assert.equal(agg.satellites.OPERASI.connected, true);
+  assert.equal(agg.operasi.kapal.total, 2);
+  assert.equal(agg.operasi.kapal.kii, 1);
+  assert.equal(agg.operasi.kapal.kia, 1);
+  assert.equal(agg.operasi.rumpon.totalObjek, 3);
+
+  const ov = sb.dashboard_getOverview(dirTok, f);
+  assert.equal(ov.success, true);
+  const opGrid = Array.from(ov.data.executiveGrid).find((g) => g.unit === 'Operasi');
+  assert.equal(opGrid.drill, 'operasi');
+  assert.equal(opGrid.statusTeks, 'Data Terbaru');
+  assert.equal(opGrid.capaian, '2 kapal \u00B7 3 rumpon');
+  assert.equal(ov.data.wppMap.rows['715'].penindakan, 1);
+  assert.equal(ov.data.wppMap.rows['711'].rumpon, 3);
+
+  const riw = sb.riwayat_getAll(dirTok, f);
+  assert.equal(riw.success, true);
+  const riwSheets = new Set(Array.from(riw.data, (r) => r.sheet));
+  assert.ok(riwSheets.has('DATA_KAPAL'));
+  assert.ok(riwSheets.has('DATA_RUMPON'));
+});

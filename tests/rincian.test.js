@@ -37,7 +37,8 @@ function createRincianSandbox(opts = {}) {
     ['MASTER_SS_ID', 'SS-MASTER'],
     ['PUSAT_SS_ID', 'SS-PUSAT'],
     ['SIKAP_SS_ID', disconnected ? '' : 'SS-SIKAP'],
-    ['NAKHODA_SS_ID', disconnected ? '' : 'SS-NAKHODA']
+    ['NAKHODA_SS_ID', disconnected ? '' : 'SS-NAKHODA'],
+    ['OPERASI_SS_ID', disconnected ? '' : 'SS-OPERASI']
   ]);
 
   const tokenRoles = {
@@ -282,7 +283,7 @@ test('7. Domain Kegiatan: baris dalam periode, lampiran, & _ref TX_KegiatanDirek
   assert.ok(d.findings.some((f) => /2 kegiatan belum memiliki lampiran dokumentasi/i.test(f.text)));
 });
 
-test('8. Domain Kepatuhan: matriks 7 divisi x 8 minggu, 5 divisi off, TU & Pengawakan sesuai fixture', () => {
+test('8. Domain Kepatuhan: matriks 7 divisi x 8 minggu, 4 divisi off, TU, Pengawakan & Operasi terhubung sesuai fixture', () => {
   const { ctx } = createRincianSandbox();
   const res = ctx.rincian_get('TOK_DIR', 'kepatuhan', FILTER_JUN_2026);
   assert.equal(res.success, true);
@@ -291,12 +292,14 @@ test('8. Domain Kepatuhan: matriks 7 divisi x 8 minggu, 5 divisi off, TU & Penga
   assert.equal(d.matrix.cols.length, 8);
   assert.equal(d.matrix.rows.length, 7);
   const offRows = d.matrix.rows.filter((r) => r.cells.every((c) => c.state === 'off'));
-  assert.equal(offRows.length, 5);
+  assert.equal(offRows.length, 4);
 
   const tuRow = d.matrix.rows.find((r) => r.label === 'Tata Usaha');
   assert.equal(tuRow.cells[7].state, 'ok'); // 2026-06-W02 melapor
   const awkRow = d.matrix.rows.find((r) => r.label === 'Pengawakan');
   assert.equal(awkRow.cells[7].state, 'ok'); // 2026-06-W02 melapor
+  const opsRow = d.matrix.rows.find((r) => r.label === 'Operasi');
+  assert.equal(opsRow.cells[7].state, 'ok'); // 2026-06-11 / 2026-06-12 melapor
 });
 
 test('9. Global kontrak payload: nol objek Date, nol token mentah ALL_CAPS_UNDERSCORE, findings bersih <= 5', () => {
@@ -321,7 +324,7 @@ test('9. Global kontrak payload: nol objek Date, nol token mentah ALL_CAPS_UNDER
     }
   }
 
-  for (const domain of ['anggaran', 'pengadaan', 'bmn', 'awak', 'armada', 'kegiatan', 'kepatuhan']) {
+  for (const domain of ['anggaran', 'pengadaan', 'bmn', 'awak', 'armada', 'operasi', 'kegiatan', 'kepatuhan']) {
     const res = ctx.rincian_get('TOK_DIR', domain, FILTER_JUN_2026);
     assert.equal(res.success, true, `Domain ${domain} gagal`);
     const d = res.data;
@@ -335,7 +338,7 @@ test('9. Global kontrak payload: nol objek Date, nol token mentah ALL_CAPS_UNDER
 
 test('10. Satelit terputus mengembalikan source.connected === false tanpa error', () => {
   const { ctx } = createRincianSandbox({ disconnected: true });
-  for (const domain of ['anggaran', 'pengadaan', 'bmn', 'awak']) {
+  for (const domain of ['anggaran', 'pengadaan', 'bmn', 'awak', 'operasi']) {
     const res = ctx.rincian_get('TOK_DIR', domain, FILTER_JUN_2026);
     assert.equal(res.success, true);
     assert.equal(res.data.source.connected, false);
@@ -379,4 +382,35 @@ test('11. Cache berpotongan > 90 KB menyimpan multi-chunk dan mengembalikan payl
     JSON.parse(JSON.stringify({ ...second.data, fromCache: false })),
     JSON.parse(JSON.stringify({ ...first.data, fromCache: false }))
   );
+});
+
+test('12. Domain Operasi: seluruh DATA_KAPAL, DATA_RUMPON, JADWAL_OPERASI, & QUALITY teragregasi bersih beserta koordinat peta', () => {
+  const { ctx } = createRincianSandbox();
+  const res = ctx.rincian_get('TOK_DIR', 'operasi', FILTER_JUN_2026);
+  assert.equal(res.success, true);
+  const d = res.data;
+
+  assert.equal(d.source.connected, true);
+  assert.equal(d.sections.length, 4);
+
+  const kapalSec = d.sections.find((s) => s.id === 'kapal');
+  assert.equal(kapalSec.rows.length, 5);
+  const kpl01 = kapalSec.rows.find((r) => r._id === 'KPL-001');
+  assert.equal(kpl01.tanggal, '2026-02-13'); // Excel serial 46066 terkonversi
+  const kpl04 = kapalSec.rows.find((r) => r._id === 'KPL-004');
+  assert.equal(kpl04.klasifikasi.text, 'KIA');
+  assert.equal(kpl04.kategori, 'Lain-Lain (People Smuggling)');
+
+  const rumponSec = d.sections.find((s) => s.id === 'rumpon');
+  assert.equal(rumponSec.rows.length, 3);
+  assert.equal(rumponSec.rows.find((r) => r._id === 'RMP-001').wpp, 'WPP 713');
+
+  const qualSec = d.sections.find((s) => s.id === 'kualitas');
+  assert.equal(qualSec.rows.length, 6);
+
+  assert.equal(d.mapData.kapal.length, 5);
+  assert.equal(d.mapData.rumpon.length, 3);
+  assert.equal(d.summary.find((s) => s.label === 'Kapal Ditindak').value, 5);
+  assert.equal(d.summary.find((s) => s.label === 'Kapal Ikan Asing').value, 2);
+  assert.equal(d.summary.find((s) => s.label === 'Objek Rumpon & Ponton').value, 5);
 });

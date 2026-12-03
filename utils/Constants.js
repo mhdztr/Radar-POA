@@ -14,7 +14,19 @@ var SS_NAME = {
   SIKAP:       'RadarPOA_SIKAP_DB',
   NAKHODA:     'RadarPOA_Nakhoda_DB',
   SISTIK:      'RadarPOA_Sistik_DB',
-  SIAGA:       'RadarPOA_Siaga_DB'
+  SIAGA:       'RadarPOA_Siaga_DB',
+  OPERASI:     'RadarPOA_Operasi_DB'
+};
+
+var DEFAULT_OPERASI_SS_ID = '1CNpDiiOxG-56Tf6hzU3LiOI-oSoOoDvgV4UW06ilApM';
+
+var SHEET_OPERASI = {
+  DATA_KAPAL:      'DATA_KAPAL',
+  DATA_RUMPON:     'DATA_RUMPON',
+  JADWAL_OPERASI:  'JADWAL_OPERASI',
+  REF_PELANGGARAN: 'REF_PELANGGARAN',
+  QUALITY_KAPAL:   'QUALITY_KAPAL',
+  QUALITY_RUMPON:  'QUALITY_RUMPON'
 };
 
 // ===========================================================================
@@ -228,7 +240,7 @@ function getSpreadsheetIds() {
 // ===========================================================================
 // RINCIAN DATA (DRILL-DOWN PIMPINAN — FASE 8)
 // ===========================================================================
-var RC_DOMAINS = ['anggaran', 'pengadaan', 'bmn', 'awak', 'armada', 'kegiatan', 'kepatuhan'];
+var RC_DOMAINS = ['anggaran', 'pengadaan', 'bmn', 'awak', 'armada', 'operasi', 'kegiatan', 'kepatuhan'];
 
 var RC_THRESHOLD = {
   DEVIASI_PAKET_POIN:  10,

@@ -6457,6 +6457,79 @@
     height: 14px;
   }
 
+  .rc-map-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .rc-map-hd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .rc-map-chips {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .rc-map-wrap {
+    border: 1px solid var(--border-rule);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background-color: var(--n-surface-2);
+  }
+
+  #rc-ops-map {
+    width: 100%;
+    height: 360px;
+  }
+
+  .rc-map-leg {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-size: var(--fs-sm);
+    color: var(--ink-muted);
+  }
+
+  .rc-map-leg span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .rc-map-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: var(--r-pill);
+    display: inline-block;
+    border: 1px solid var(--bg-surface);
+  }
+
+  .rc-map-dot.is-kii {
+    background-color: var(--action-primary);
+  }
+
+  .rc-map-dot.is-kia {
+    background-color: var(--sem-danger);
+  }
+
+  .rc-map-dot.is-rumpon {
+    background-color: var(--sem-warn);
+  }
+
+  .rc-map-pop {
+    font-size: var(--fs-sm);
+    line-height: 1.45;
+  }
+
   @media (max-width: 1200px) {
     .ov-kpi-row.rc-summary {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -6473,6 +6546,10 @@
   }
 
   @media (max-width: 640px) {
+    #rc-ops-map {
+      height: 290px;
+    }
+
     .ov-kpi-row.rc-summary {
       grid-template-columns: 1fr;
     }

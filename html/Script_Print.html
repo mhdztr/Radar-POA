@@ -935,13 +935,13 @@
         }
 
         var sumKeys = [];
-        var isLogSec = /revisi|riwayat/i.test(sec.title || '');
+        var isLogSec = /revisi|riwayat|kualitas/i.test(sec.title || '');
         if (!isLogSec) {
           for (var ci = 0; ci < (sec.columns || []).length; ci++) {
             var sc = sec.columns[ci];
             var scType = sc.fmt || sc.type || '';
             if ((scType === 'rp' || scType === 'num') &&
-              !/kumulatif|kum\b|pagu berlaku|saldo|stok akhir|lama|baru|tahun|no\.?|kode|usia|umur|rank|peringkat|panjang/i.test((sc.label || '') + ' ' + (sc.key || ''))) {
+              !/kumulatif|kum\b|pagu berlaku|saldo|stok akhir|lama|baru|tahun|no\.?|kode|usia|umur|rank|peringkat|panjang|\bgt\b/i.test((sc.label || '') + ' ' + (sc.key || ''))) {
               sumKeys.push(sc.key);
             }
           }

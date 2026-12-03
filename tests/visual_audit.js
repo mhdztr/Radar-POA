@@ -118,7 +118,7 @@ function buildBackendFixture() {
         NAKHODA: { label: 'Nakhoda (Awak)', connected: true },
         SISTIK: { label: 'Sistik (Logistik)', connected: false, error: 'Menunggu integrasi' },
         SIAGA: { label: 'Siaga (Harwat)', connected: false, error: 'Menunggu integrasi' },
-        OPERASI: { label: 'Operasi & Pantau', connected: false, error: 'Menunggu integrasi' }
+        OPERASI: { label: 'Operasi & Pantau', connected: true, error: null }
       },
       sikap: {
         connected: true,
@@ -165,6 +165,35 @@ function buildBackendFixture() {
         kegiatanYtd: 19,
         kegiatanPeriode: 4,
         terakhirDicatat: '2026-06-14T14:20:00+07:00'
+      },
+      operasi: {
+        connected: true,
+        error: null,
+        melaporMingguIni: true,
+        kapal: {
+          total: 102, kii: 97, kia: 5, wppAktif: 10, gtKosong: 3, latestDate: '2026-08-27',
+          byWpp: {
+            '571': { kii: 17, kia: 4, total: 21 },
+            '712': { kii: 18, kia: 0, total: 18 },
+            '711': { kii: 15, kia: 0, total: 15 },
+            '573': { kii: 14, kia: 0, total: 14 },
+            '715': { kii: 12, kia: 0, total: 12 },
+            '713': { kii: 12, kia: 0, total: 12 },
+            '716': { kii: 5, kia: 0, total: 5 },
+            '718': { kii: 2, kia: 1, total: 3 },
+            '572': { kii: 1, kia: 0, total: 1 },
+            '717': { kii: 1, kia: 0, total: 1 }
+          },
+          byKategori: { 'Tanpa Dokumen': 51, 'Pelanggaran DPI': 28 },
+          monthly: [0, 12, 18, 20, 22, 30]
+        },
+        rumpon: {
+          totalRecord: 23, totalObjek: 25, wppKosong: 6, asumsiJumlah: 1,
+          byJenis: { 'Rumpon': 20, 'Ponton Timah': 4, 'Rumpon Rakit': 1 },
+          byWpp: { '713': 10, '711': 6, '572': 5, '573': 4 }
+        },
+        jadwal: { total: 0, aktif: 0 },
+        points: { kapal: [], rumpon: [] }
       }
     })
   };
@@ -233,7 +262,7 @@ function buildBackendFixture() {
     const fJun = { mode: 'monthly', month: 6, year: 2026 };
     if (disconnected) return rcCtx.rincian_get('DEMO', 'anggaran', fJun);
     const out = {};
-    ['anggaran', 'pengadaan', 'bmn', 'awak', 'armada', 'kegiatan', 'kepatuhan'].forEach((d) => {
+    ['anggaran', 'pengadaan', 'bmn', 'awak', 'armada', 'operasi', 'kegiatan', 'kepatuhan'].forEach((d) => {
       out[d] = rcCtx.rincian_get('DEMO', d, fJun);
     });
     return out;
@@ -1455,8 +1484,8 @@ async function inspectPage(page, name) {
     await page.screenshot({ path: path.join(OUT_DIR, '12y-rincian-disconnected-desktop.png'), fullPage: true });
     await page.evaluate(() => { window.__rcDisc = false; });
 
-    // Capture all 7 domain screenshots & DOM reports on Desktop (1440x900) & Laptop (1024x768)
-    const rcDomains = ['anggaran', 'pengadaan', 'bmn', 'awak', 'armada', 'kegiatan', 'kepatuhan'];
+    // Capture all 8 domain screenshots & DOM reports on Desktop (1440x900) & Laptop (1024x768)
+    const rcDomains = ['anggaran', 'pengadaan', 'bmn', 'awak', 'armada', 'operasi', 'kegiatan', 'kepatuhan'];
     for (const dom of rcDomains) {
       await page.evaluate((d) => _openRincian(d), dom);
       await page.waitForSelector('#rc-root .rc-findings', { timeout: 10000 });
@@ -1617,6 +1646,27 @@ async function inspectPage(page, name) {
     );
     await page.evaluate(() => {
       if (typeof _hdClose === 'function') _hdClose();
+    });
+
+    // 13f: Rincian Operasi Print Check
+    await page.evaluate(() => _openRincian('operasi'));
+    await page.waitForSelector('#rc-tb-kapal tr', { timeout: 10000 });
+    await page.waitForTimeout(350);
+    const opsUiState = await page.evaluate(() => ({
+      mapExists: !!document.getElementById('rc-ops-map'),
+      circleMarkers: document.querySelectorAll('#rc-ops-map path.leaflet-interactive').length,
+      kapalRows: document.querySelectorAll('#rc-tb-kapal tr').length,
+      rumponRows: document.querySelectorAll('#rc-tb-rumpon tr').length,
+      kualitasRows: document.querySelectorAll('#rc-tb-kualitas tr').length
+    }));
+    console.log('[AUDIT] rincian-operasi-ui:', JSON.stringify(opsUiState));
+    const ndOperasiRes = await runPrintCheck(
+      () => page.click('.rc-meta-act .nd-print-btn'),
+      '13f-print-rincian-operasi.png',
+      async (t) => t.includes('Rincian Operasi') && t.includes('LAMPIRAN I NOTA DINAS')
+    );
+
+    await page.evaluate(() => {
       if (window.__origPrint) window.print = window.__origPrint;
     });
 
@@ -1718,6 +1768,9 @@ async function inspectPage(page, name) {
     if (!rcState.discRcState.title.includes('belum terhubung') || rcState.discRcState.hasAdminBtn || !rcState.discRcState.txt.includes('Super Administrator')) {
       failures.push('rcDisc=' + JSON.stringify(rcState.discRcState));
     }
+    if (!opsUiState || !opsUiState.mapExists || opsUiState.circleMarkers < 5 || opsUiState.kapalRows < 5 || opsUiState.rumponRows < 3 || opsUiState.kualitasRows < 6 || !ndOperasiRes || !ndOperasiRes.extraOk) {
+      failures.push('opsUiState=' + JSON.stringify(opsUiState));
+    }
     if (rcState.stafOvDrillCount !== 0 || rcState.stafHasRincianTab || !rcState.stafHasRoleNote || !rcState.stafHashBlocked) {
       failures.push('rcStafRbac=' + JSON.stringify({ drill: rcState.stafOvDrillCount, nav: rcState.stafHasRincianTab, note: rcState.stafHasRoleNote, blocked: rcState.stafHashBlocked }));
     }
@@ -1756,7 +1809,7 @@ async function inspectPage(page, name) {
       'admin-desktop', 'admin-pengguna', 'admin-audit', 'admin-satelit',
       'master-data-desktop', 'master-opsi', 'riwayat-desktop',
       'rincian-disconnected-desktop',
-      ...['anggaran', 'pengadaan', 'bmn', 'awak', 'armada', 'kegiatan', 'kepatuhan']
+      ...['anggaran', 'pengadaan', 'bmn', 'awak', 'armada', 'operasi', 'kegiatan', 'kepatuhan']
         .flatMap((d) => [`rincian-${d}-desktop`, `rincian-${d}-laptop`, `rincian-${d}-mobile`])
     ].forEach((k) => {
       const r = reports[k];

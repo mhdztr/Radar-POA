@@ -98,6 +98,7 @@ Frontend **dilarang** menampilkan token huruf besar/underscore database langsung
 ### Kolom Satelit yang Dikonsumsi Rincian Data (`RincianService.js`)
 - **SIKAP (`TX_TataUsaha`, `Master_Paket`, `TX_Paket_Progres`, `TX_BMN_Aset`, `TX_BMN_Penghapusan`, `Master_Pegawai_POA`):** realisasi mingguan Reguler/ABT, revisi pagu & `CatatanRevisiPagu`, progres fisik/keuangan/kendala & bukti paket, inventaris fisik BMN, verifikasi fisik, berkas penghapusan Kemenkeu, pajak/STNK `NoPolisi`, serta status `DISPARITAS_NAKHODA`.
 - **Nakhoda (`TX_Pengawakan_AKN`, `Master_Awak`, `TX_Pelatihan_Awak`, `TX_Penugasan_Kapal`, `Master_SafeManning`, `TX_Pengawakan_Kegiatan`, `TX_Konfirmasi_Mingguan`):** tren snapshot AKN, direktori awak (**tanpa** menarik/mengirim `NIP`, `NomorIdentitas`, `UkuranBaju`, `UkuranSepatu`), masa berlaku sertifikat, perbandingan pos sijil minimum, batas akhir kontrak, dan kegiatan pembinaan.
+- **Operasi (`DATA_KAPAL`, `DATA_RUMPON`, `JADWAL_OPERASI`, `QUALITY_KAPAL`, `QUALITY_RUMPON`):** data penindakan/pemeriksaan kapal ikan (`ID_DATA`, `NAMA_KAPAL`, `GT`, `KEBANGSAAN_KAPAL`, `BENDERA`, `TANGGAL_PEMERIKSAAN`, `LATITUDE`, `LONGITUDE`, `WPP`, `ALKAP`, `KATEGORI_PELANGGARAN`, `DUGAAN_PELANGGARAN`, `TINDAK_LANJUT`), pemantauan rumpon/ponton (`JUMLAH_OBJEK`, `JENIS_OBJEK`, `WPPNRI`, `PERIODE`, `LATITUDE_DMS`, `LONGITUDE_DMS`, `FLAG_ASUMSI_JUMLAH`, `CATATAN_KUALITAS_DATA`), jadwal operasi KP, serta indikator kualitas data.
 - **Pusat (`TX_KegiatanDirektorat`, `TX_Evidence`):** notula kegiatan & hitungan lampiran aktif.
 
 ---
