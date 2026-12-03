@@ -1546,7 +1546,7 @@
         '<span class="pk-class-badge n-hidden" id="pk-h1-class"></span>' +
         '<span id="filter-busy" class="filter-busy" title="Memuat data&hellip;"></span>' +
         '</div>' +
-        '<div class="ctl-row ctl-md"><button type="button" class="btn-outline nd-print-btn" data-no-ico onclick="NDPrint.open(\'profil-kapal\')">Cetak Nota Dinas</button></div>' +
+        '<div class="ctl-row ctl-md"><button type="button" class="btn-outline nd-print-btn" data-no-ico onclick="NDPrint.open(\'profil-kapal\')">Cetak Laporan</button></div>' +
         '</div>' +
         '<div class="pk-hero-meta" id="pk-sub">Memuat profil kapal&hellip;</div>' +
         '</div>';
@@ -1562,7 +1562,7 @@
       viewId === 'notifikasi' || viewId === 'kapal-terbaik');
     var filterHtml = noFilter ? '' : _buildFilterHtml();
     var ovPrintHtml = (viewId === 'overview' && typeof _rcCanAccess === 'function' && _rcCanAccess())
-      ? '<button type="button" class="btn-outline nd-print-btn" data-no-ico onclick="NDPrint.open(\'overview\')">Cetak Nota Dinas</button>'
+      ? '<button type="button" class="btn-outline nd-print-btn" data-no-ico onclick="NDPrint.open(\'overview\')">Cetak Laporan</button>'
       : '';
 
     document.getElementById('page-header').innerHTML =

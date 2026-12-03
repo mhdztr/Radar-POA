@@ -394,8 +394,7 @@
       <div class="n-modal-hd-head">
         <h2 id="hd-title"></h2>
         <div class="n-modal-hd-acts">
-          <button type="button" class="btn-outline nd-print-btn" data-no-ico onclick="NDPrint.open('detail')">Cetak Nota
-            Dinas</button>
+          <button type="button" class="btn-outline nd-print-btn" data-no-ico onclick="NDPrint.open('detail')">Cetak Laporan</button>
           <button class="n-iconbtn-x" data-ico="x" title="Tutup" aria-label="Tutup" onclick="_hdClose()"></button>
         </div>
       </div>
@@ -464,13 +463,13 @@
      SONNER TOASTER CONTAINER — ask-sonner pattern
      ========================================================= -->
   <!-- =========================================================
-     MODAL — Pengaturan Cetak Naskah Dinas Resmi (Permen KP 13/2025)
+     MODAL — Pengaturan Cetak Laporan Resmi (Permen KP 13/2025)
      ========================================================= -->
   <div class="n-overlay n-hidden" id="modal-nd-print">
     <div class="n-modal nd-modal">
       <div class="n-modal-hd-head">
         <div>
-          <h2>Cetak Naskah Dinas</h2>
+          <h2>Cetak Laporan</h2>
           <div class="nd-modal-sub">Direktorat Pengendalian Operasi Armada &middot; Ditjen PSDKP</div>
         </div>
         <button class="n-iconbtn-x" data-ico="x" title="Tutup" aria-label="Tutup" onclick="NDPrint.close()"></button>
@@ -479,14 +478,14 @@
         <div id="nd-modal-warn" class="nd-warn-box n-hidden"></div>
         <div class="form-grid-2">
           <div class="form-grp">
-            <label for="nd-f-type">Bentuk Naskah</label>
+            <label for="nd-f-type">Bentuk Laporan</label>
             <select id="nd-f-type" class="n-input" onchange="NDPrint.syncForm()">
-              <option value="nota_dinas">Nota Dinas</option>
-              <option value="laporan">Laporan Kedinasan</option>
+              <option value="laporan_ringkas">Laporan Ringkas (Kepada Pimpinan)</option>
+              <option value="laporan">Laporan Kedinasan Lengkap (A–D)</option>
             </select>
           </div>
           <div class="form-grp">
-            <label for="nd-f-tgl">Tanggal Naskah</label>
+            <label for="nd-f-tgl">Tanggal Laporan</label>
             <input type="date" id="nd-f-tgl" class="n-input date-picker-locked" onkeydown="return false"
               onpaste="return false" ondrop="return false" onclick="_openDatePicker(this)"
               onfocus="_openDatePicker(this)" onchange="NDPrint.syncForm()">
@@ -500,7 +499,7 @@
           </div>
         </div>
         <div class="form-grp">
-          <label for="nd-f-hal">Hal / Perihal</label>
+          <label for="nd-f-hal">Judul / Perihal Laporan</label>
           <input type="text" id="nd-f-hal" class="n-input">
         </div>
         <div class="form-grid-2">
@@ -514,12 +513,21 @@
           </div>
         </div>
 
+        <div id="nd-scope-box" class="nd-scope-box n-hidden">
+          <div class="nd-scope-hd">
+            <span>Cakupan Data Laporan</span>
+            <span class="nd-scope-count" id="nd-scope-count"></span>
+          </div>
+          <div class="nd-preset-row" id="nd-scope-presets" role="group" aria-label="Pilih laporan per divisi"></div>
+          <div class="nd-scope-grid" id="nd-scope-checks"></div>
+        </div>
+
         <details class="nd-adv-box" id="nd-adv-box">
-          <summary class="nd-adv-toggle">Pengaturan Lanjutan (Nomor Surat, TTE SRIKANDI, Tembusan, Tata Letak)</summary>
+          <summary class="nd-adv-toggle">Pengaturan Lanjutan (Nomor Laporan, TTE SRIKANDI, Tembusan, Tata Letak)</summary>
           <div class="nd-adv-body">
             <div class="form-grp">
-              <label for="nd-f-nomor">Nomor Naskah (opsional, kosongkan untuk penomoran SRIKANDI)</label>
-              <input type="text" id="nd-f-nomor" class="n-input" placeholder="Kosong = ....../DJPSDKP.3/....../XI/2026">
+              <label for="nd-f-nomor">Nomor Laporan (opsional)</label>
+              <input type="text" id="nd-f-nomor" class="n-input" placeholder="Kosongkan jika tanpa nomor">
             </div>
             <div class="form-grid-2" id="nd-adv-nota-row">
               <div class="form-grp">
