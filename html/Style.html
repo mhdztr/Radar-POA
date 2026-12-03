@@ -7262,6 +7262,7 @@
   }
 
   @media (max-width: 640px) {
+
     .nd-opts-grid,
     .nd-scope-grid {
       grid-template-columns: 1fr;
@@ -7271,39 +7272,77 @@
   @media print {
     @page {
       size: A4 portrait;
-      margin: 20mm 20mm 22mm 25mm;
+      margin: 20mm 20mm 25mm 30mm;
 
       @bottom-left {
         content: "Dokumen Internal \2014  Direktorat Pengendalian Operasi Armada, Ditjen PSDKP";
         font-family: Arial, Helvetica, sans-serif;
-        font-size: 8pt;
-        color: #555555;
+        font-size: 9.5pt;
+        color: #444444;
       }
 
       @bottom-right {
         content: "Halaman " counter(page) " dari " counter(pages);
         font-family: Arial, Helvetica, sans-serif;
-        font-size: 8pt;
-        color: #555555;
+        font-size: 9.5pt;
+        color: #444444;
       }
     }
 
     @page nd-land {
       size: A4 landscape;
-      margin: 15mm 16mm 18mm 20mm;
+      margin: 20mm 20mm 25mm 25mm;
 
       @bottom-left {
         content: "Dokumen Internal \2014  Direktorat Pengendalian Operasi Armada, Ditjen PSDKP";
         font-family: Arial, Helvetica, sans-serif;
-        font-size: 8pt;
-        color: #555555;
+        font-size: 9.5pt;
+        color: #444444;
       }
 
       @bottom-right {
         content: "Halaman " counter(page) " dari " counter(pages);
         font-family: Arial, Helvetica, sans-serif;
-        font-size: 8pt;
-        color: #555555;
+        font-size: 9.5pt;
+        color: #444444;
+      }
+    }
+
+    @page nd-f4 {
+      size: 215mm 330mm;
+      margin: 20mm 20mm 25mm 30mm;
+
+      @bottom-left {
+        content: "Dokumen Internal \2014  Direktorat Pengendalian Operasi Armada, Ditjen PSDKP";
+        font-family: Arial, Helvetica, sans-serif;
+        font-size: 9.5pt;
+        color: #444444;
+      }
+
+      @bottom-right {
+        content: "Halaman " counter(page) " dari " counter(pages);
+        font-family: Arial, Helvetica, sans-serif;
+        font-size: 9.5pt;
+        color: #444444;
+      }
+    }
+
+    @page nd-f4-land {
+      size: 330mm 215mm;
+      margin: 20mm 20mm 25mm 25mm;
+
+      @bottom-left {
+        content: "Dokumen Internal \2014  Direktorat Pengendalian Operasi Armada, Ditjen PSDKP";
+        font-family: Arial, Helvetica, sans-serif;
+        font-size: 9.5pt;
+        color: #444444;
+      }
+
+      @bottom-right {
+        content: "Halaman " counter(page) " dari " counter(pages);
+        font-family: Arial, Helvetica, sans-serif;
+        font-size: 9.5pt;
+        color: #444444;
       }
     }
 
@@ -7326,8 +7365,8 @@
       margin: 0 !important;
       padding: 0 !important;
       font-family: Arial, Helvetica, sans-serif !important;
-      font-size: 10pt;
-      line-height: 1.4;
+      font-size: 12pt !important;
+      line-height: 1.5 !important;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
@@ -7337,10 +7376,21 @@
       width: 100%;
       color: #000000;
       font-family: Arial, Helvetica, sans-serif;
+      font-size: 12pt;
+      line-height: 1.5;
     }
 
     .nd-doc.is-all-land {
       page: nd-land;
+    }
+
+    .nd-doc.is-f4 {
+      page: nd-f4;
+    }
+
+    .nd-doc.is-f4.is-all-land,
+    .nd-doc.is-f4 .nd-appendix.is-land {
+      page: nd-f4-land;
     }
 
     .nd-kop {
@@ -7355,15 +7405,15 @@
     }
 
     .nd-kop-logo-wrap {
-      flex: 0 0 18mm;
+      flex: 0 0 22mm;
       display: flex;
       align-items: center;
       justify-content: center;
     }
 
     .nd-kop-logo {
-      width: 18mm;
-      height: 20mm;
+      width: 22mm;
+      height: 24mm;
       object-fit: contain;
     }
 
@@ -7374,70 +7424,70 @@
     }
 
     .nd-kop:not(.is-centered) .nd-kop-text {
-      padding-right: 18mm;
+      padding-right: 22mm;
     }
 
     .nd-kop-l1 {
-      font-size: 11.5pt;
-      font-weight: 600;
+      font-size: 14pt;
+      font-weight: 700;
       letter-spacing: 0.2px;
       line-height: 1.2;
     }
 
     .nd-kop-l2 {
-      font-size: 11pt;
-      font-weight: 600;
+      font-size: 13pt;
+      font-weight: 700;
       line-height: 1.2;
     }
 
     .nd-kop-l3 {
       font-size: 12pt;
-      font-weight: 600;
+      font-weight: 700;
       line-height: 1.25;
       margin-top: 1px;
     }
 
     .nd-kop-addr {
-      font-size: 8.5pt;
+      font-size: 10pt;
       font-weight: 400;
-      line-height: 1.25;
+      line-height: 1.3;
     }
 
     .nd-kop-rule {
-      border-top: 2.25pt solid #000000;
+      border-top: 2.5pt solid #000000;
       border-bottom: 0.75pt solid #000000;
       height: 1.5pt;
-      margin: 3.5mm 0 4.5mm;
+      margin: 3.5mm 0 8mm;
     }
 
     .nd-doc-head {
       text-align: center;
-      margin-bottom: 4mm;
+      margin-bottom: 5mm;
     }
 
     .nd-doc-title {
-      font-size: 11.5pt;
-      font-weight: 600;
+      font-size: 13pt;
+      font-weight: 700;
       letter-spacing: 0.5px;
     }
 
     .nd-doc-subtitle,
     .nd-doc-period {
-      font-size: 10.5pt;
-      font-weight: 600;
-      line-height: 1.3;
+      font-size: 12pt;
+      font-weight: 700;
+      line-height: 1.35;
     }
 
     .nd-doc-num {
-      font-size: 10pt;
-      margin-top: 1px;
+      font-size: 12pt;
+      margin-top: 1.5mm;
     }
 
     .nd-meta-tbl {
       width: 100%;
       border-collapse: collapse;
-      font-size: 10pt;
-      line-height: 1.35;
+      font-size: 12pt;
+      line-height: 1.45;
     }
 
     .nd-meta-tbl td {
@@ -7447,7 +7497,7 @@
     }
 
     .nd-mk {
-      width: 24mm;
+      width: 26mm;
     }
 
     .nd-mc {
@@ -7457,72 +7507,86 @@
 
     .nd-meta-rule {
       border-bottom: 1pt solid #000000;
-      margin: 3mm 0 4mm;
+      margin: 3.5mm 0 5mm;
     }
 
     .nd-para {
-      margin: 0 0 3mm;
+      margin: 0 0 3.5mm;
+      font-size: 12pt;
       text-align: justify;
-      line-height: 1.45;
+      line-height: 1.5;
     }
 
     .nd-para.nd-indent {
-      text-indent: 10mm;
+      text-indent: 12.5mm;
     }
 
     .nd-sec-hd {
-      font-size: 10pt;
-      font-weight: 600;
-      margin: 4mm 0 2mm;
+      font-size: 12pt;
+      font-weight: 700;
+      margin: 5mm 0 2.5mm;
       break-after: avoid;
       page-break-after: avoid;
     }
 
     .nd-subtbl-title {
-      font-size: 9.5pt;
-      font-weight: 600;
-      margin: 3mm 0 1mm;
+      font-size: 11.5pt;
+      font-weight: 700;
+      margin: 3.5mm 0 1.5mm;
       break-after: avoid;
       page-break-after: avoid;
     }
 
     .nd-subtbl-sub {
-      font-size: 8.5pt;
+      font-size: 10pt;
       color: #333333;
       font-style: italic;
-      margin-bottom: 1.5mm;
+      margin-bottom: 2mm;
     }
 
     .nd-ol {
-      margin: 0 0 3.5mm 6mm;
+      margin: 0 0 4mm 7mm;
       padding: 0;
+      font-size: 12pt;
     }
 
     .nd-ol li {
-      margin-bottom: 1.5mm;
+      margin-bottom: 2mm;
       text-align: justify;
-      line-height: 1.4;
+      line-height: 1.5;
     }
 
     .nd-tbl {
       width: 100%;
       border-collapse: collapse;
-      font-size: 9pt;
+      font-size: 10.5pt;
       line-height: 1.3;
       margin: 2mm 0 4mm;
     }
 
     .nd-tbl th,
     .nd-tbl td {
-      border: 0.6pt solid #000000;
-      padding: 1.6mm 2.2mm;
+      border: 0.7pt solid #000000;
+      padding: 1.5mm 2.2mm;
       vertical-align: top;
       color: #000000;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    .nd-appendix.is-land .nd-tbl {
+      font-size: 10pt;
+      line-height: 1.25;
+    }
+
+    .nd-appendix.is-land .nd-tbl th,
+    .nd-appendix.is-land .nd-tbl td {
+      padding: 1.3mm 2mm;
     }
 
     .nd-tbl th {
       background: #EAEAEA !important;
-      font-weight: 600;
+      font-weight: 700;
       text-align: left;
     }
 
@@ -7536,7 +7600,7 @@
     }
 
     .nd-col-no {
-      width: 9mm;
+      width: 10mm;
       text-align: center !important;
       white-space: nowrap;
     }
@@ -7544,6 +7608,9 @@
     .nd-num {
       text-align: right !important;
       font-variant-numeric: tabular-nums;
+    }
+
+    td.nd-num {
       white-space: nowrap;
     }
 
@@ -7553,14 +7620,14 @@
 
     .nd-total-row td {
       background: #F3F3F3 !important;
-      font-weight: 600;
+      font-weight: 700;
     }
 
     .nd-chart-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 4mm;
-      margin: 2mm 0 4mm;
+      margin: 2.5mm 0 4.5mm;
     }
 
     .nd-chart-grid.is-single {
@@ -7580,22 +7647,23 @@
       display: block;
       width: 100%;
       height: auto;
-      max-height: 68mm;
+      max-height: 75mm;
       object-fit: contain;
     }
 
     .nd-chart-cap {
-      font-size: 8.5pt;
+      font-size: 10pt;
       text-align: center;
       color: #222222;
-      margin-top: 1.5mm;
+      margin-top: 2mm;
     }
 
     .nd-notes {
       border-left: 1.5pt solid #444444;
       padding-left: 3mm;
-      margin: 3mm 0 4mm;
-      font-size: 8.5pt;
+      margin: 3.5mm 0 4.5mm;
+      font-size: 10pt;
+      line-height: 1.4;
       color: #222222;
     }
 
@@ -7606,14 +7674,15 @@
     .nd-closing-wrap {
       break-inside: avoid;
       page-break-inside: avoid;
-      margin-top: 6mm;
+      margin-top: 4mm;
     }
 
     .nd-ttd-box {
-      width: 78mm;
+      width: 85mm;
+      margin-top: 5mm;
       margin-left: auto;
-      font-size: 10pt;
-      line-height: 1.35;
+      font-size: 12pt;
+      line-height: 1.45;
     }
 
     .nd-ttd-place {
@@ -7632,25 +7701,26 @@
       height: 22mm;
       display: flex;
       align-items: center;
-      font-size: 9.5pt;
+      font-size: 11pt;
       color: #333333;
     }
 
     .nd-ttd-name {
-      font-weight: 600;
+      font-weight: 700;
     }
 
     .nd-ttd-nip {
-      font-size: 9.5pt;
+      font-size: 11pt;
     }
 
     .nd-tembusan {
-      margin-top: 6mm;
-      font-size: 9pt;
+      margin-top: 7mm;
+      font-size: 11pt;
+      line-height: 1.4;
     }
 
     .nd-tembusan-hd {
-      font-weight: 600;
+      font-weight: 700;
       margin-bottom: 1mm;
     }
 
@@ -7671,14 +7741,14 @@
     .nd-app-head {
       display: flex;
       justify-content: flex-end;
-      margin-bottom: 4mm;
+      margin-bottom: 2.5mm;
     }
 
     .nd-app-meta {
-      width: 82mm;
+      width: 92mm;
       border-collapse: collapse;
-      font-size: 9.5pt;
-      line-height: 1.3;
+      font-size: 11pt;
+      line-height: 1.35;
     }
 
     .nd-app-meta td {
@@ -7688,22 +7758,22 @@
     }
 
     .nd-app-tag {
-      font-weight: 600;
+      font-weight: 700;
     }
 
     .nd-app-title {
       text-align: center;
-      font-size: 10.5pt;
-      font-weight: 600;
-      margin-bottom: 1.5mm;
+      font-size: 12pt;
+      font-weight: 700;
+      margin-bottom: 2mm;
     }
 
     .nd-app-sub {
       text-align: center;
-      font-size: 8.5pt;
+      font-size: 10pt;
       font-style: italic;
       color: #333333;
-      margin-bottom: 3mm;
+      margin-bottom: 2.5mm;
     }
   }
 </style>

@@ -1626,19 +1626,34 @@ async function inspectPage(page, name) {
       });
 
       const extraOk = extraEval ? await extraEval(docAudit.extraText) : true;
-      await page.setViewportSize({ width: 820, height: 1120 });
+      await page.setViewportSize({ width: 794, height: 1123 });
       await page.emulateMedia({ media: 'print' });
       await page.waitForTimeout(150);
-      const printVis = await page.evaluate(() => ({
-        topbarHidden: getComputedStyle(document.getElementById('app-topbar')).display === 'none',
-        ndVisible: getComputedStyle(document.getElementById('nd-print-root')).display !== 'none'
-      }));
+      const printVis = await page.evaluate(() => {
+        const bodyCs = getComputedStyle(document.body);
+        const l1 = document.querySelector('#nd-print-root .nd-kop-l1');
+        const tbl = document.querySelector('#nd-print-root .nd-tbl');
+        return {
+          topbarHidden: getComputedStyle(document.getElementById('app-topbar')).display === 'none',
+          ndVisible: getComputedStyle(document.getElementById('nd-print-root')).display !== 'none',
+          bodyFontPx: parseFloat(bodyCs.fontSize) || 0,
+          bodyFontFamily: bodyCs.fontFamily || '',
+          kopL1Px: l1 ? (parseFloat(getComputedStyle(l1).fontSize) || 0) : 0,
+          tblFontPx: tbl ? (parseFloat(getComputedStyle(tbl).fontSize) || 0) : 14
+        };
+      });
       await page.screenshot({ path: path.join(OUT_DIR, shotName), fullPage: true });
 
+      const pdfMap = {
+        '13a-print-ikhtisar.png': '13a-ikhtisar-a4.pdf',
+        '13b-print-rincian-anggaran.png': '13b-rincian-anggaran-a4.pdf',
+        '13g-print-divisi-armada.png': '13g-divisi-armada-a4.pdf'
+      };
       let pdfOk = true;
-      if (shotName === '13b-print-rincian-anggaran.png') {
-        const pdfBuf = await page.pdf({ format: 'A4', printBackground: true });
+      if (pdfMap[shotName]) {
+        const pdfBuf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
         pdfOk = pdfBuf.subarray(0, 5).toString() === '%PDF-' && pdfBuf.length > 5000;
+        fs.writeFileSync(path.join(OUT_DIR, pdfMap[shotName]), pdfBuf);
       }
 
       await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
@@ -1863,6 +1878,9 @@ async function inspectPage(page, name) {
       }
       if (!res.extraOk || !res.printVis.topbarHidden || !res.printVis.ndVisible || !res.pdfOk || !res.cleared) {
         failures.push(lbl + ':printState=' + JSON.stringify({ extraOk: res.extraOk, printVis: res.printVis, pdfOk: res.pdfOk, cleared: res.cleared }));
+      }
+      if (!/Arial/i.test(res.printVis.bodyFontFamily) || res.printVis.bodyFontPx < 15.5 || res.printVis.kopL1Px < 18 || res.printVis.tblFontPx < 13.5) {
+        failures.push(lbl + ':printTypo=' + JSON.stringify(res.printVis));
       }
     });
     if (!fase9PrintState.ndRincianRes.docAudit.hasAppendixLand || !fase9PrintState.ndRincianRes.docAudit.hasJumlah || fase9PrintState.ndRincianRes.docAudit.imgCount < 1) {

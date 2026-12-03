@@ -305,3 +305,19 @@ test('8. Cakupan kustom & per divisi hanya menyertakan data yang dipilih (mis. A
   assert.ok(!armHtml.includes('Ringkasan Kinerja Sumber Data Unit Kerja'), 'Tabel unit kerja tidak boleh ikut tercetak bila tidak dicentang');
   assert.ok(!armHtml.includes('Serapan SP2D'), 'Ringkasan anggaran tidak boleh ikut bila hanya Armada yang dipilih');
 });
+
+test('9. Kepatuhan Tata Naskah Dinas (Permen KP 13/2025 & ANRI 5/2021): A4/F4, margin 2/2/2.5/3 cm, & Arial 12pt', () => {
+  const styleCss = fs.readFileSync(path.join(ROOT, 'html/Style.html'), 'utf8');
+  const printBlockIdx = styleCss.indexOf('@media print');
+  assert.ok(printBlockIdx !== -1, 'Style.html harus memiliki blok @media print');
+  const printCss = styleCss.slice(printBlockIdx);
+
+  assert.ok(/size:\s*A4\s+portrait/i.test(printCss), 'Ukuran standar halaman harus A4 portrait');
+  assert.ok(/margin:\s*20mm\s+20mm\s+25mm\s+30mm/i.test(printCss), 'Margin A4 harus 2cm atas/kanan, 2,5cm bawah, 3cm kiri');
+  assert.ok(/@page\s+nd-land\s*\{[\s\S]*?size:\s*A4\s+landscape[\s\S]*?margin:\s*20mm\s+20mm\s+25mm\s+25mm/i.test(printCss));
+  assert.ok(/@page\s+nd-f4\s*\{[\s\S]*?size:\s*215mm\s+330mm/i.test(printCss), 'Opsi F4/Folio 215x330mm harus tersedia');
+  assert.ok(/font-family:\s*Arial,\s*Helvetica,\s*sans-serif\s*!important;\s*font-size:\s*12pt\s*!important/i.test(printCss), 'Teks isi cetak harus Arial 12pt');
+
+  const f4Html = NDPrint.buildHtml({}, { paperSize: 'f4', tanggal: '2026-06-14' });
+  assert.ok(f4Html.includes('class="nd-doc is-f4"'));
+});

@@ -359,7 +359,7 @@
 
       var totals = _ndComputeTotals(cols, rows, tbl.sumKeys);
       if (totals) {
-        html += '</tbody><tfoot><tr class="nd-total-row">';
+        html += '<tr class="nd-total-row">';
         html += '<td class="nd-col-no"></td>';
         for (var ti = 0; ti < cols.length; ti++) {
           var tcol = cols[ti];
@@ -371,11 +371,9 @@
             html += '<td></td>';
           }
         }
-        html += '</tr></tfoot>';
-      } else {
-        html += '</tbody>';
+        html += '</tr>';
       }
-      html += '</table>';
+      html += '</tbody></table>';
       return html;
     }
 
@@ -476,7 +474,7 @@
       return html;
     }
 
-    function _ndRenderClosingHtml(cfg, dateFull, isLaporan) {
+    function _ndRenderClosingHtml(cfg, dateFull, isLaporan, closingLeadHtml) {
       var jabatan = String(cfg.ttdJabatan || 'Direktur Pengendalian Operasi Armada').trim();
       if (jabatan && jabatan.charAt(jabatan.length - 1) !== ',') jabatan += ',';
       var rawName = String(cfg.ttdNama || '').trim();
@@ -503,6 +501,7 @@
       }
 
       return '<div class="nd-closing-wrap">' +
+        (closingLeadHtml || '') +
         '<div class="nd-ttd-box">' +
         (isLaporan ? '<div class="nd-ttd-place">Jakarta, ' + _ndEsc(dateFull) + '</div>' : '') +
         '<div class="nd-ttd-role">' + _ndEsc(jabatan) + '</div>' +
@@ -534,6 +533,7 @@
         ttdNama: '',
         ttdNip: '',
         tembusan: '',
+        paperSize: 'a4',
         orientation: 'auto',
         ttdMode: 'basah',
         withLogo: true,
@@ -561,6 +561,7 @@
       var charts = (cfg.includeCharts !== false) ? (docSpec.charts || []).filter(function (c) { return c && c.dataUrl; }) : [];
 
       var docOrientClass = cfg.orientation === 'landscape' ? ' is-all-land' : '';
+      var docPaperClass = cfg.paperSize === 'f4' ? ' is-f4' : '';
       var kopHtml = _ndRenderKopHtml(cfg);
       var headHtml = '';
       var bodyHtml = '';
@@ -630,7 +631,6 @@
         }
 
         bodyHtml += _ndRenderNotesHtml(docSpec);
-        bodyHtml += '<p class="nd-para nd-indent">Demikian disampaikan, atas perhatian dan arahan Bapak/Ibu kami ucapkan terima kasih.</p>';
       } else {
         var judulLap = String(_ndHumanPeriode(docSpec.defaultJudulLaporan || halClean || 'LAPORAN KEDINASAN')).toUpperCase();
         headHtml =
@@ -679,12 +679,12 @@
         bodyHtml += '<h3 class="nd-sec-hd">C. SIMPULAN</h3>';
         bodyHtml += _ndRenderFindingsHtml(docSpec.findings, 'Pelaksanaan kegiatan dan dukungan operasional pada periode ini berjalan sesuai rencana.');
         bodyHtml += _ndRenderNotesHtml(docSpec);
-
-        bodyHtml += '<h3 class="nd-sec-hd">D. PENUTUP</h3>';
-        bodyHtml += '<p class="nd-para nd-indent">Demikian laporan ini disampaikan sebagai bahan evaluasi dan tindak lanjut.</p>';
       }
 
-      var closingHtml = _ndRenderClosingHtml(cfg, dateFull, isLaporan);
+      var closingLeadHtml = isLaporan
+        ? '<h3 class="nd-sec-hd">D. PENUTUP</h3><p class="nd-para nd-indent">Demikian laporan ini disampaikan sebagai bahan evaluasi dan tindak lanjut.</p>'
+        : '<p class="nd-para nd-indent">Demikian disampaikan, atas perhatian dan arahan Bapak/Ibu kami ucapkan terima kasih.</p>';
+      var closingHtml = _ndRenderClosingHtml(cfg, dateFull, isLaporan, closingLeadHtml);
 
       var appendicesHtml = '';
       var appTag = 'LAPORAN';
@@ -707,7 +707,7 @@
           '</section>';
       }
 
-      return '<article class="nd-doc' + docOrientClass + '">' +
+      return '<article class="nd-doc' + docPaperClass + docOrientClass + '">' +
         '<section class="nd-main-page">' +
         kopHtml +
         headHtml +
@@ -749,16 +749,18 @@
         if (!t || !t.columns || !t.columns.length) continue;
         var cols = _ndFilterPiiColumns(t.columns);
         var rows = t.rows || [];
+        var rpCols = cols.filter(function (c) { return (c.fmt || c.type) === 'rp'; }).length;
+        var needLand = !!t.landscape || cols.length >= 7 || (cols.length >= 6 && rpCols >= 3);
         if (t.forceInline) {
           inlineTables.push({ title: t.title, subtitle: t.subtitle, columns: cols, rows: rows, sumKeys: t.sumKeys });
-        } else if (t.forceAppendix || cols.length >= 7 || rows.length > 15) {
+        } else if (t.forceAppendix || needLand || rows.length > 15) {
           appendices.push({
             title: t.title,
             subtitle: t.subtitle,
             columns: cols,
             rows: rows,
             sumKeys: t.sumKeys,
-            landscape: cols.length >= 7
+            landscape: needLand
           });
         } else {
           inlineTables.push({ title: t.title, subtitle: t.subtitle, columns: cols, rows: rows, sumKeys: t.sumKeys });
@@ -1812,6 +1814,7 @@
       if (_el('nd-f-ttd-nama')) _el('nd-f-ttd-nama').value = prefs.ttdNama !== undefined ? prefs.ttdNama : def.ttdNama;
       if (_el('nd-f-ttd-nip')) _el('nd-f-ttd-nip').value = prefs.ttdNip || '';
       if (_el('nd-f-tembusan')) _el('nd-f-tembusan').value = prefs.tembusan || '';
+      if (_el('nd-f-paper')) _el('nd-f-paper').value = prefs.paperSize || 'a4';
       if (_el('nd-f-orient')) _el('nd-f-orient').value = prefs.orientation || 'auto';
       if (_el('nd-f-ttd-mode')) _el('nd-f-ttd-mode').value = prefs.ttdMode || 'basah';
       if (_el('nd-f-logo')) _el('nd-f-logo').checked = prefs.withLogo !== false;
@@ -1872,6 +1875,7 @@
         ttdNama: _el('nd-f-ttd-nama') ? _el('nd-f-ttd-nama').value : '',
         ttdNip: _el('nd-f-ttd-nip') ? _el('nd-f-ttd-nip').value : '',
         tembusan: _el('nd-f-tembusan') ? _el('nd-f-tembusan').value : '',
+        paperSize: _el('nd-f-paper') ? _el('nd-f-paper').value : 'a4',
         orientation: _el('nd-f-orient') ? _el('nd-f-orient').value : 'auto',
         ttdMode: _el('nd-f-ttd-mode') ? _el('nd-f-ttd-mode').value : 'basah',
         withLogo: _el('nd-f-logo') ? _el('nd-f-logo').checked : true,
@@ -1951,6 +1955,7 @@
         ttdNama: cfg.ttdNama,
         ttdNip: cfg.ttdNip,
         tembusan: cfg.tembusan,
+        paperSize: cfg.paperSize,
         orientation: cfg.orientation,
         ttdMode: cfg.ttdMode,
         withLogo: cfg.withLogo,
