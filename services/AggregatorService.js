@@ -617,8 +617,13 @@ function _aggIngestOperasi(range, ytdRange, weekRange, months) {
       connected: false,
       error: kapalRes.error,
       melaporMingguIni: false,
-      kapal: { total: 0, kii: 0, kia: 0, wppAktif: 0, gtKosong: 0, latestDate: '', byWpp: {}, byKategori: {}, monthly: (months || []).map(function () { return 0; }) },
-      rumpon: { totalRecord: 0, totalObjek: 0, wppKosong: 0, asumsiJumlah: 0, byJenis: {}, byWpp: {} },
+      kapal: {
+        total: 0, kii: 0, kia: 0, wppAktif: 0, gtKosong: 0, latestDate: '',
+        byWpp: {}, byKategori: {}, byKebangsaan: {}, byAlkap: {},
+        topNegaraKia: [], topKategori: [], topWpp: [], topAlkap: [],
+        monthly: (months || []).map(function () { return 0; })
+      },
+      rumpon: { totalRecord: 0, totalObjek: 0, wppKosong: 0, asumsiJumlah: 0, byJenis: {}, byWpp: {}, topWpp: [] },
       jadwal: { total: 0, aktif: 0 },
       points: { kapal: [], rumpon: [] }
     };
@@ -636,6 +641,9 @@ function _aggIngestOperasi(range, ytdRange, weekRange, months) {
   var melaporMingguIni = false;
   var byWpp = {};
   var byKategori = {};
+  var byKebangsaan = {};
+  var kiaByNegara = {};
+  var byAlkap = {};
   var monthCounts = {};
   (months || []).forEach(function (m) { monthCounts[m] = 0; });
   var kapalPoints = [];
@@ -648,10 +656,18 @@ function _aggIngestOperasi(range, ytdRange, weekRange, months) {
     var mk = ymd ? ymd.substring(0, 7) : '';
     if (mk && monthCounts[mk] !== undefined) monthCounts[mk]++;
 
-    var keb = String(r['KEBANGSAAN_KAPAL'] || r['BENDERA'] || 'Indonesia').trim();
-    var isKii = /^indonesia$/i.test(keb) || !keb;
+    var kebRaw = String(r['KEBANGSAAN_KAPAL'] || r['BENDERA'] || 'Indonesia').trim();
+    var isKii = /^indonesia$/i.test(kebRaw) || !kebRaw;
+    var keb = isKii ? 'Indonesia' : kebRaw;
     if (isKii) kii++;
-    else kia++;
+    else {
+      kia++;
+      kiaByNegara[keb] = (kiaByNegara[keb] || 0) + 1;
+    }
+    byKebangsaan[keb] = (byKebangsaan[keb] || 0) + 1;
+
+    var alkap = String(r['ALKAP'] || r['JENIS_ALKAP'] || '').trim();
+    if (alkap && alkap !== '-') byAlkap[alkap] = (byAlkap[alkap] || 0) + 1;
 
     var gtRaw = r['GT'];
     if (gtRaw === '' || gtRaw === null || gtRaw === undefined || isNaN(Number(gtRaw))) gtKosong++;
@@ -674,6 +690,7 @@ function _aggIngestOperasi(range, ytdRange, weekRange, months) {
         id: String(r['ID_DATA'] || ''),
         nama: String(r['NAMA_KAPAL'] || '').trim(),
         klas: isKii ? 'KII' : 'KIA',
+        kebangsaan: keb,
         wpp: wpp.label || '',
         kat: kat || '-',
         tgl: ymd,
@@ -728,12 +745,41 @@ function _aggIngestOperasi(range, ytdRange, weekRange, months) {
     if (d && weekRange && d >= weekRange.startDate && d <= weekRange.endDate) melaporMingguIni = true;
   });
 
+  var totalKapalOp = kapalRows.length;
+  var topNegaraKia = Object.keys(kiaByNegara).sort(function (a, b) {
+    return (kiaByNegara[b] - kiaByNegara[a]) || a.localeCompare(b);
+  }).map(function (negara) {
+    var cnt = kiaByNegara[negara];
+    return { negara: negara, count: cnt, pct: kia > 0 ? _aggRound(cnt / kia * 100, 1) : 0 };
+  });
+  var topKategori = Object.keys(byKategori).sort(function (a, b) {
+    return (byKategori[b] - byKategori[a]) || a.localeCompare(b);
+  }).map(function (kat) {
+    var cnt = byKategori[kat];
+    return { label: kat, count: cnt, pct: totalKapalOp > 0 ? _aggRound(cnt / totalKapalOp * 100, 1) : 0 };
+  });
+  var topWpp = Object.keys(byWpp).sort(function (a, b) {
+    return (byWpp[b].total - byWpp[a].total) || a.localeCompare(b);
+  }).map(function (code) {
+    return { code: code, label: 'WPP ' + code, total: byWpp[code].total, kii: byWpp[code].kii, kia: byWpp[code].kia };
+  });
+  var topAlkap = Object.keys(byAlkap).sort(function (a, b) {
+    return (byAlkap[b] - byAlkap[a]) || a.localeCompare(b);
+  }).slice(0, 5).map(function (label) {
+    return { label: label, count: byAlkap[label] };
+  });
+  var rumponTopWpp = Object.keys(rumponByWpp).sort(function (a, b) {
+    return (rumponByWpp[b] - rumponByWpp[a]) || a.localeCompare(b);
+  }).map(function (code) {
+    return { code: code, label: 'WPP ' + code, total: rumponByWpp[code] };
+  });
+
   return {
     connected: true,
     error: kapalRes.error || rumponRes.error || jadwalRes.error || null,
     melaporMingguIni: melaporMingguIni,
     kapal: {
-      total: kapalRows.length,
+      total: totalKapalOp,
       kii: kii,
       kia: kia,
       wppAktif: Object.keys(byWpp).length,
@@ -741,6 +787,12 @@ function _aggIngestOperasi(range, ytdRange, weekRange, months) {
       latestDate: latestDate,
       byWpp: byWpp,
       byKategori: byKategori,
+      byKebangsaan: byKebangsaan,
+      byAlkap: byAlkap,
+      topNegaraKia: topNegaraKia,
+      topKategori: topKategori,
+      topWpp: topWpp,
+      topAlkap: topAlkap,
       monthly: (months || []).map(function (m) { return monthCounts[m] || 0; })
     },
     rumpon: {
@@ -749,7 +801,8 @@ function _aggIngestOperasi(range, ytdRange, weekRange, months) {
       wppKosong: wppKosong,
       asumsiJumlah: asumsiJumlah,
       byJenis: rumponByJenis,
-      byWpp: rumponByWpp
+      byWpp: rumponByWpp,
+      topWpp: rumponTopWpp
     },
     jadwal: {
       total: jadwalRows.length,

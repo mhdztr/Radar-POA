@@ -184,16 +184,42 @@ function buildBackendFixture() {
             '572': { kii: 1, kia: 0, total: 1 },
             '717': { kii: 1, kia: 0, total: 1 }
           },
-          byKategori: { 'Tanpa Dokumen': 51, 'Pelanggaran DPI': 28 },
+          byKategori: { 'Tanpa Dokumen': 51, 'Pelanggaran DPI': 28, 'Pelanggaran Jalur': 11, Transhipment: 7, 'Lain-Lain': 5 },
+          byKebangsaan: { Indonesia: 97, Malaysia: 4, 'São Tomé and Príncipe': 1 },
+          topNegaraKia: [
+            { negara: 'Malaysia', count: 4, pct: 80.0 },
+            { negara: 'São Tomé and Príncipe', count: 1, pct: 20.0 }
+          ],
+          topKategori: [
+            { label: 'Tanpa Dokumen', count: 51, pct: 50.0 },
+            { label: 'Pelanggaran DPI', count: 28, pct: 27.5 },
+            { label: 'Pelanggaran Jalur', count: 11, pct: 10.8 },
+            { label: 'Transhipment', count: 7, pct: 6.9 }
+          ],
+          topWpp: [
+            { code: '571', label: 'WPP 571', total: 21, kii: 17, kia: 4 },
+            { code: '712', label: 'WPP 712', total: 18, kii: 18, kia: 0 },
+            { code: '711', label: 'WPP 711', total: 15, kii: 15, kia: 0 },
+            { code: '573', label: 'WPP 573', total: 14, kii: 14, kia: 0 },
+            { code: '715', label: 'WPP 715', total: 12, kii: 12, kia: 0 }
+          ],
           monthly: [0, 12, 18, 20, 22, 30]
         },
         rumpon: {
           totalRecord: 23, totalObjek: 25, wppKosong: 6, asumsiJumlah: 1,
-          byJenis: { 'Rumpon': 20, 'Ponton Timah': 4, 'Rumpon Rakit': 1 },
+          byJenis: { Rumpon: 20, 'Ponton Timah': 4, 'Rumpon Rakit': 1 },
           byWpp: { '713': 10, '711': 6, '572': 5, '573': 4 }
         },
         jadwal: { total: 0, aktif: 0 },
-        points: { kapal: [], rumpon: [] }
+        points: {
+          kapal: [
+            { id: 'KPL-001', nama: 'KM. NAGA MAS 07', klas: 'KII', kebangsaan: 'Indonesia', wpp: 'WPP 715', kat: 'Pelanggaran DPI', tgl: '2026-06-10', lat: -1.678, lng: 130.819 },
+            { id: 'KPL-002', nama: 'KF. SLFA 4922', klas: 'KIA', kebangsaan: 'Malaysia', wpp: 'WPP 571', kat: 'Tanpa Dokumen', tgl: '2026-06-12', lat: 3.812, lng: 99.642 }
+          ],
+          rumpon: [
+            { id: 'RMP-001', jenis: 'Ponton Timah', jumlah: 4, wpp: 'WPP 711', tgl: '2026-06-11', lat: -2.074, lng: 105.081 }
+          ]
+        }
       }
     })
   };
@@ -954,7 +980,7 @@ async function inspectPage(page, name) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.waitForTimeout(450);
 
-    // ── 3d. Ship Class Filter Interaction (Kelas I = 6 markers) ──
+    // ── 3d. Ship Class Filter Interaction (Kelas I = 6 markers) + 20 UPT Pangkalan PSDKP Toggle ──
     await page.click('[data-class-filter="KELAS_I"]');
     await page.waitForTimeout(300);
     const classOneCount = await page.evaluate(() => document.querySelectorAll('#ov-map .ship-svg-wrap').length);
@@ -962,6 +988,20 @@ async function inspectPage(page, name) {
     await page.screenshot({ path: path.join(OUT_DIR, '03d-overview-class-filter.png') });
     await page.click('[data-class-filter="ALL"]');
     await page.waitForTimeout(300);
+
+    const pangkalanCountBefore = await page.evaluate(() => document.querySelectorAll('#ov-map .upt-pangkalan-wrap').length);
+    await page.click('#ov-upt-toggle');
+    await page.waitForSelector('#ov-map .upt-pangkalan-wrap', { timeout: 5000 });
+    await page.waitForTimeout(300);
+    const pangkalanCountAfter = await page.evaluate(() => document.querySelectorAll('#ov-map .upt-pangkalan-wrap').length);
+    await page.click('#ov-map .upt-pangkalan-wrap >> nth=0');
+    await page.waitForSelector('#ov-map .leaflet-popup-content', { timeout: 5000 });
+    await page.waitForTimeout(200);
+    const pangkalanPopText = await page.evaluate(() => (document.querySelector('#ov-map .leaflet-popup-content') || {}).innerText || '');
+    console.log('[AUDIT] pangkalan-layer:', JSON.stringify({ before: pangkalanCountBefore, after: pangkalanCountAfter, hasPangkalan: pangkalanPopText.includes('Pangkalan PSDKP'), hasStasiun: /stasiun/i.test(pangkalanPopText) }));
+    await page.screenshot({ path: path.join(OUT_DIR, '03d2-overview-pangkalan.png') });
+    await page.click('#ov-upt-toggle');
+    await page.waitForTimeout(250);
 
     // ── 3e. Approval Drawer Card Layout (Fase 10) ──
     await page.click('.dr-banner-btn');
@@ -1648,10 +1688,16 @@ async function inspectPage(page, name) {
       if (typeof _hdClose === 'function') _hdClose();
     });
 
-    // 13f: Rincian Operasi Print Check
+    // 13f: Rincian Operasi Print Check + Toggle Pangkalan PSDKP (20) on #rc-ops-map
     await page.evaluate(() => _openRincian('operasi'));
     await page.waitForSelector('#rc-tb-kapal tr', { timeout: 10000 });
     await page.waitForTimeout(350);
+    await page.click('#rc-ops-upt-btn');
+    await page.waitForSelector('#rc-ops-map .upt-pangkalan-wrap', { timeout: 5000 });
+    await page.waitForTimeout(200);
+    const opsUptMarkers = await page.evaluate(() => document.querySelectorAll('#rc-ops-map .upt-pangkalan-wrap').length);
+    await page.click('#rc-ops-upt-btn');
+    await page.waitForTimeout(150);
     const opsUiState = await page.evaluate(() => ({
       mapExists: !!document.getElementById('rc-ops-map'),
       circleMarkers: document.querySelectorAll('#rc-ops-map path.leaflet-interactive').length,
@@ -1659,7 +1705,7 @@ async function inspectPage(page, name) {
       rumponRows: document.querySelectorAll('#rc-tb-rumpon tr').length,
       kualitasRows: document.querySelectorAll('#rc-tb-kualitas tr').length
     }));
-    console.log('[AUDIT] rincian-operasi-ui:', JSON.stringify(opsUiState));
+    console.log('[AUDIT] rincian-operasi-ui:', JSON.stringify(Object.assign({}, opsUiState, { opsUptMarkers })));
     const ndOperasiRes = await runPrintCheck(
       () => page.click('.rc-meta-act .nd-print-btn'),
       '13f-print-rincian-operasi.png',
@@ -1711,6 +1757,10 @@ async function inspectPage(page, name) {
     if (pageErrors.length !== 0) failures.push('pageErrors=' + pageErrors.length);
     if (toastCountOnPopover !== 0) failures.push('toastCountOnPopover=' + toastCountOnPopover);
     if (classOneCount !== 6) failures.push('classOneCount=' + classOneCount);
+    if (pangkalanCountBefore !== 0 || pangkalanCountAfter !== 20 || !pangkalanPopText.includes('Pangkalan PSDKP') || /stasiun/i.test(pangkalanPopText)) {
+      failures.push('pangkalanLayer=' + JSON.stringify({ pangkalanCountBefore, pangkalanCountAfter, pangkalanPopText }));
+    }
+    if (opsUptMarkers !== 20) failures.push('opsUptMarkers=' + opsUptMarkers);
     if (overviewNavState.navBarHeight < 40) failures.push('navBarHeight=' + overviewNavState.navBarHeight);
     if (overviewNavState.dockDisplay !== 'none') failures.push('desktopDockDisplay=' + overviewNavState.dockDisplay);
     if (overviewNavState.hasNotifTab) failures.push('duplicateNotifTab=true');
@@ -1824,7 +1874,7 @@ async function inspectPage(page, name) {
       if (ov.markerCount !== 34) failures.push('ov.markerCount=' + ov.markerCount);
       if (ov.markerOverlaps !== 0) failures.push('ov.markerOverlaps=' + ov.markerOverlaps);
       if (ov.distinctBg > 16) failures.push('ov.distinctBg=' + ov.distinctBg + ':' + JSON.stringify(ov.distinctBgList));
-      if (ov.docHeight > 2100) failures.push('ov.docHeight=' + ov.docHeight);
+      if (ov.docHeight > 2650) failures.push('ov.docHeight=' + ov.docHeight);
     }
     [
       ['desktop', wppMapDesktop],

@@ -841,6 +841,47 @@
       };
 
       var tables = [execTable];
+      var opHi = (d.overviewHighlights && d.overviewHighlights.operasi) || null;
+      if (opHi && opHi.connected) {
+        if (opHi.topNegaraKia && opHi.topNegaraKia.length) {
+          var negDesc = opHi.topNegaraKia.map(function (n) {
+            return n.negara + ' (' + _ndIdNum(n.count) + ' kapal)';
+          }).join(', ');
+          findings.push({
+            tone: 'warn',
+            text: 'Penindakan kapal ikan asing (KIA) tercatat ' + _ndIdNum(opHi.kia) + ' dari ' + _ndIdNum(opHi.totalKapal) + ' kapal, dengan bendera terbanyak: ' + negDesc + '.'
+          });
+        }
+        if (opHi.topKategori && opHi.topKategori.length) {
+          tables.push({
+            title: 'Ringkasan Penindakan Kapal menurut Kategori Pelanggaran',
+            columns: [
+              { key: 'label', label: 'Kategori Pelanggaran' },
+              { key: 'count', label: 'Jumlah Kapal', fmt: 'num' },
+              { key: 'pctLabel', label: 'Porsi' }
+            ],
+            rows: opHi.topKategori.map(function (k) {
+              return { label: k.label || '-', count: Number(k.count) || 0, pctLabel: _ndIdDec(Number(k.pct) || 0, 1) + '%' };
+            }),
+            sumKeys: ['count']
+          });
+        }
+        if (opHi.topWpp && opHi.topWpp.length) {
+          tables.push({
+            title: 'Rekapitulasi Penindakan per WPPNRI Teratas',
+            columns: [
+              { key: 'label', label: 'Wilayah (WPPNRI)' },
+              { key: 'kii', label: 'KII', fmt: 'num' },
+              { key: 'kia', label: 'KIA', fmt: 'num' },
+              { key: 'total', label: 'Total Kasus', fmt: 'num' }
+            ],
+            rows: opHi.topWpp.map(function (w) {
+              return { label: w.label || '-', kii: Number(w.kii) || 0, kia: Number(w.kia) || 0, total: Number(w.total) || 0 };
+            }),
+            sumKeys: ['kii', 'kia', 'total']
+          });
+        }
+      }
       if (d.wppMap && d.wppMap.topWpp && d.wppMap.topWpp.length) {
         tables.push({
           title: 'Sebaran Armada pada Wilayah Pengelolaan Perikanan Teratas',
@@ -855,6 +896,11 @@
         });
       }
 
+      var opConnected = !!(d.operasi && d.operasi.connected);
+      var extraNoteTxt = opConnected
+        ? 'Data posisi dan hari layar armada bersumber dari rekapitulasi armada; data penindakan kapal dan pemantauan rumpon bersumber langsung dari aplikasi unit Operasi.'
+        : 'Data posisi dan hari layar armada bersumber dari rekapitulasi armada sampai integrasi penuh aplikasi unit Siaga dan Operasi.';
+
       var split = _splitTables(tables);
       return {
         defaultHal: 'Laporan Ikhtisar Kinerja Operasional Periode ' + periode,
@@ -862,7 +908,7 @@
         periodeLabel: periode,
         sumberLabel: 'Sumber Data Terpadu Dit. POA',
         disconnectedSources: disc,
-        extraNotes: ['Data posisi dan hari layar armada bersumber dari rekapitulasi armada sampai integrasi penuh aplikasi unit Siaga dan Operasi.'],
+        extraNotes: [extraNoteTxt],
         summaryRows: summaryRows,
         findings: findings,
         charts: charts,

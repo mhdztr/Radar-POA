@@ -410,6 +410,8 @@ test('12. Domain Operasi: seluruh DATA_KAPAL, DATA_RUMPON, JADWAL_OPERASI, & QUA
 
   assert.equal(d.mapData.kapal.length, 5);
   assert.equal(d.mapData.rumpon.length, 3);
+  assert.equal(d.mapData.pangkalan.length, 20);
+  assert.ok(!/Stasiun PSDKP/i.test(JSON.stringify(d)), 'Label Stasiun PSDKP tidak boleh tampil di output rincian');
   assert.equal(d.summary.find((s) => s.label === 'Kapal Ditindak').value, 5);
   assert.equal(d.summary.find((s) => s.label === 'Kapal Ikan Asing').value, 2);
   assert.equal(d.summary.find((s) => s.label === 'Objek Rumpon & Ponton').value, 5);

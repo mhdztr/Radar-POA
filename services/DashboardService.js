@@ -28,6 +28,8 @@ function dashboard_getOverview(token, filter) {
     var s = agg.sikap;
     var n = agg.nakhoda;
     var p = agg.pusat;
+    var op = agg.operasi || null;
+    var opConn = !!(op && op.connected);
     var ang = s.anggaran;
     var months = utils_getTrendMonths(f);
 
@@ -44,7 +46,14 @@ function dashboard_getOverview(token, filter) {
     var melaporDetail = _dashMelaporDetailFromAgg(agg);
     var nMelapor = melaporDetail.filter(function (d) { return d.melapor; }).length;
 
-    // 4 Top KPI SiMata (ringkas & terstruktur)
+    // 5 Top KPI Broadsheet (termasuk Penindakan Operasi)
+    var totalLaikSert = n.sijil.laikAwak || 0;
+    var totalEvalKapal = n.sijil.totalKapalEvaluasi || totalArmada;
+    var opTotalKapal = opConn && op.kapal ? (Number(op.kapal.total) || 0) : 0;
+    var opKii = opConn && op.kapal ? (Number(op.kapal.kii) || 0) : 0;
+    var opKia = opConn && op.kapal ? (Number(op.kapal.kia) || 0) : 0;
+    var opRumponObj = opConn && op.rumpon ? (Number(op.rumpon.totalObjek) || 0) : 0;
+
     var headline = [
       {
         label: 'Serapan SP2D',
@@ -67,10 +76,10 @@ function dashboard_getOverview(token, filter) {
         drill: 'awak',
         value: n.akn.keseluruhan,
         unit: '',
-        sub: _dashIntId(n.akn.poa) + ' POA \u00B7 ' + _dashIntId(n.kompetensi.kedaluwarsa) + ' sert. habis',
+        sub: _dashIntId(n.akn.poa) + ' awak POA \u00B7 ' + totalLaikSert + '/' + totalEvalKapal + ' laik sijil',
         foot: {
-          left:  { lbl: 'POA',   val: _dashIntId(n.akn.poa) },
-          right: { lbl: 'Habis', val: _dashIntId(n.kompetensi.kedaluwarsa) + ' sert.' }
+          left:  { lbl: 'Laik Sijil', val: totalLaikSert + '/' + totalEvalKapal },
+          right: { lbl: 'Habis',      val: _dashIntId(n.kompetensi.kedaluwarsa) + ' sert.' }
         },
         pct: n.akn.keseluruhan > 0 ? Math.round(n.akn.poa / n.akn.keseluruhan * 100) : 0
       },
@@ -87,6 +96,22 @@ function dashboard_getOverview(token, filter) {
           right: { lbl: 'Galangan', val: String(galanganCount) }
         },
         pct: siapPct
+      },
+      {
+        label: 'Penindakan Operasi',
+        source: 'Operasi',
+        sourceTone: 'radar',
+        drill: 'operasi',
+        value: opTotalKapal,
+        unit: 'kapal',
+        sub: opConn
+          ? (_dashIntId(opKii) + ' KII \u00B7 ' + _dashIntId(opKia) + ' KIA \u00B7 ' + _dashIntId(opRumponObj) + ' rumpon')
+          : 'Menunggu Integrasi',
+        foot: {
+          left:  { lbl: 'KII / KIA', val: opConn ? (_dashIntId(opKii) + ' / ' + _dashIntId(opKia)) : '\u2014' },
+          right: { lbl: 'Rumpon',    val: opConn ? (_dashIntId(opRumponObj) + ' objek') : '\u2014' }
+        },
+        pct: opTotalKapal > 0 ? Math.round(opKii / opTotalKapal * 100) : 0
       },
       {
         label: 'Kegiatan Direktorat',
@@ -328,6 +353,58 @@ function dashboard_getOverview(token, filter) {
       }
     ];
 
+    var opTopNegara = opConn ? (op.kapal.topNegaraKia || _dashTopNegaraFromMap(op.kapal.byKebangsaan, opKia)) : [];
+    var opTopKat = opConn ? (op.kapal.topKategori || _dashTopKatFromMap(op.kapal.byKategori, opTotalKapal)) : [];
+    var opTopWpp = opConn ? (op.kapal.topWpp || _dashTopWppFromMap(op.kapal.byWpp)) : [];
+    var opTopAlkap = opConn ? (op.kapal.topAlkap || _dashTopAlkapFromMap(op.kapal.byAlkap)) : [];
+    var opRumponJenis = opConn ? Object.keys((op.rumpon && op.rumpon.byJenis) || {}).map(function (k) {
+      return { label: k, count: Number(op.rumpon.byJenis[k]) || 0 };
+    }).sort(function (a, b) { return b.count - a.count; }) : [];
+    var wppMapObj = _dashBuildWppMap(fleet, op);
+    var kapalTeraktifList = fleet.slice().sort(function (a, b) { return b.hariOperasi - a.hariOperasi; }).slice(0, 5);
+
+    var overviewHighlights = {
+      operasi: {
+        connected: opConn,
+        totalKapal: opTotalKapal,
+        kii: opKii,
+        kia: opKia,
+        kiiPct: opTotalKapal > 0 ? Math.round(opKii / opTotalKapal * 1000) / 10 : 0,
+        kiaPct: opTotalKapal > 0 ? Math.round(opKia / opTotalKapal * 1000) / 10 : 0,
+        wppAktif: opConn && op.kapal ? (Number(op.kapal.wppAktif) || opTopWpp.length) : 0,
+        latestDate: opConn && op.kapal ? (op.kapal.latestDate || '') : '',
+        topNegaraKia: opTopNegara.slice(0, 5),
+        topKategori: opTopKat.slice(0, 5),
+        topWpp: opTopWpp.slice(0, 5),
+        topAlkap: opTopAlkap.slice(0, 5),
+        rumpon: {
+          totalObjek: opRumponObj,
+          totalRecord: opConn && op.rumpon ? (Number(op.rumpon.totalRecord) || 0) : 0,
+          byJenis: opRumponJenis
+        }
+      },
+      armada: {
+        total: totalArmada,
+        operasional: opCount,
+        siapPangkalan: pangkalanCount,
+        galangan: galanganCount,
+        byClass: wppMapObj.fleetSummary.byClass,
+        kapalTeraktif: kapalTeraktifList.map(function (k) {
+          return {
+            id: k.id,
+            nama: k.nama,
+            kelasRomawi: k.kelasRomawi,
+            kelasLabel: k.kelasLabel,
+            wpp: k.wpp,
+            pangkalan: (typeof utils_normPangkalanLabel === 'function') ? utils_normPangkalanLabel(k.pangkalan) : k.pangkalan,
+            hariOperasi: k.hariOperasi,
+            status: k.status,
+            statusLabel: k.statusLabel
+          };
+        })
+      }
+    };
+
     var data = {
       periode: agg.meta.periodeAktif,
       meta: agg.meta,
@@ -335,12 +412,13 @@ function dashboard_getOverview(token, filter) {
       headline: headline,
       divisi: divisi,
       executiveGrid: executiveGrid,
+      overviewHighlights: overviewHighlights,
       paguTotal: ang.paguTotal,
       sikap: s,
       nakhoda: n,
       pusat: p,
-      operasi: agg.operasi || null,
-      wppMap: _dashBuildWppMap(fleet, agg.operasi),
+      operasi: op,
+      wppMap: wppMapObj,
       charts: {
         trendMonths: months,
         realisasi: { sp2d: ang.sp2dMonthly, akrual: ang.akrualMonthly },
@@ -353,8 +431,7 @@ function dashboard_getOverview(token, filter) {
         hariOperasi: { kapal: months.map(function () { return 0; }), pesawat: months.map(function () { return 0; }) },
         kesiapan: { siap: siapCount, tidakSiap: galanganCount, totalArmada: totalArmada },
         penindakan: [],
-        kapalTeraktif: fleet.slice().sort(function (a, b) { return b.hariOperasi - a.hariOperasi; }).slice(0, 5)
-          .map(function (k) { return { label: k.nama, val: k.hariOperasi }; }),
+        kapalTeraktif: kapalTeraktifList.map(function (k) { return { label: k.nama, val: k.hariOperasi }; }),
         hariTanpaKapal: 0
       }
     };
@@ -902,11 +979,19 @@ function _dashBuildWppMap(fleet, operasi) {
     metrics.push({ key: 'rumpon', label: 'Objek Rumpon', unit: 'objek' });
   }
 
+  var topWppList = Object.keys(rows).map(function (c) {
+    return { wpp: rows[c].nama, code: c, count: rows[c].aktivitas || 0 };
+  }).filter(function (x) { return x.count > 0; }).sort(function (a, b) { return b.count - a.count; }).slice(0, 5);
+
+  var pangkalanList = _dashBuildPangkalanMapList(fleet);
+
   return {
     metrics: metrics,
     rows: rows,
     tanpaWpp: 0,
     fleet: fleet,
+    pangkalan: pangkalanList,
+    topWpp: topWppList,
     operasiPoints: opConnected ? (operasi.points || null) : null,
     fleetSummary: {
       total: (fleet || []).length,
@@ -916,6 +1001,82 @@ function _dashBuildWppMap(fleet, operasi) {
       byClass: byClass
     }
   };
+}
+
+function _dashBuildPangkalanMapList(fleet) {
+  var list = (typeof UPT_PANGKALAN_PSDKP !== 'undefined' && UPT_PANGKALAN_PSDKP) ? UPT_PANGKALAN_PSDKP : [];
+  var byUpt = {};
+  if (typeof utils_findUptPangkalan === 'function') {
+    (fleet || []).forEach(function (k) {
+      var u = utils_findUptPangkalan(k.pangkalan || k.homebaseUpt || '');
+      if (!u) return;
+      if (!byUpt[u.id]) byUpt[u.id] = [];
+      byUpt[u.id].push({
+        id: k.id,
+        nama: k.nama,
+        kelasRomawi: k.kelasRomawi || '',
+        statusLabel: k.statusLabel || ''
+      });
+    });
+  }
+  return list.map(function (u) {
+    var ships = byUpt[u.id] || [];
+    return {
+      id: u.id,
+      nama: u.nama,
+      singkat: u.singkat,
+      kelas: u.kelas,
+      kelasNum: u.kelasNum,
+      lokasi: u.lokasi,
+      wpp: (u.wpp || []).slice(),
+      satwas: (u.satwas || []).slice(),
+      lat: u.lat,
+      lng: u.lng,
+      jumlahKapal: ships.length,
+      kapal: ships
+    };
+  });
+}
+
+function _dashTopNegaraFromMap(byKebangsaan, totalKia) {
+  var map = byKebangsaan || {};
+  return Object.keys(map).filter(function (k) {
+    return k && !/^indonesia$/i.test(k);
+  }).sort(function (a, b) {
+    return (map[b] - map[a]) || a.localeCompare(b);
+  }).map(function (negara) {
+    var cnt = Number(map[negara]) || 0;
+    return { negara: negara, count: cnt, pct: totalKia > 0 ? Math.round(cnt / totalKia * 1000) / 10 : 0 };
+  });
+}
+
+function _dashTopKatFromMap(byKategori, totalKapal) {
+  var map = byKategori || {};
+  return Object.keys(map).sort(function (a, b) {
+    return (map[b] - map[a]) || a.localeCompare(b);
+  }).map(function (kat) {
+    var cnt = Number(map[kat]) || 0;
+    return { label: kat, count: cnt, pct: totalKapal > 0 ? Math.round(cnt / totalKapal * 1000) / 10 : 0 };
+  });
+}
+
+function _dashTopWppFromMap(byWpp) {
+  var map = byWpp || {};
+  return Object.keys(map).sort(function (a, b) {
+    return ((map[b].total || 0) - (map[a].total || 0)) || a.localeCompare(b);
+  }).map(function (code) {
+    var w = map[code] || {};
+    return { code: code, label: 'WPP ' + code, total: Number(w.total) || 0, kii: Number(w.kii) || 0, kia: Number(w.kia) || 0 };
+  });
+}
+
+function _dashTopAlkapFromMap(byAlkap) {
+  var map = byAlkap || {};
+  return Object.keys(map).sort(function (a, b) {
+    return (map[b] - map[a]) || a.localeCompare(b);
+  }).slice(0, 5).map(function (label) {
+    return { label: label, count: Number(map[label]) || 0 };
+  });
 }
 
 function _dashKapalInfo(kapalId) {

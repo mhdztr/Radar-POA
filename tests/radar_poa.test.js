@@ -320,10 +320,11 @@ test('AggregatorService & DashboardService: 15m cache, radar_triggerSyncNow, 34 
   assert.equal(syncRes.success, true);
   assert.equal(syncRes.data.meta.fromCache, false);
 
-  // Dashboard Overview checks
+  // Dashboard Overview checks (5 headline KPIs termasuk Penindakan Operasi + 20 Pangkalan PSDKP)
   const ov = sb.dashboard_getOverview(dirTok, f);
   assert.equal(ov.success, true);
-  assert.equal(ov.data.headline.length, 4);
+  assert.equal(ov.data.headline.length, 5);
+  assert.equal(ov.data.wppMap.pangkalan.length, 20);
   assert.ok(Array.isArray(Array.from(ov.data.executiveGrid)));
   assert.ok(ov.data.executiveGrid.length >= 6);
   assert.equal(ov.data.wppMap.fleet.length, 34);
@@ -480,10 +481,22 @@ test('Operasi Spreadsheet Integration: AggregatorService, DashboardService, & Ri
   assert.equal(agg.operasi.kapal.total, 2);
   assert.equal(agg.operasi.kapal.kii, 1);
   assert.equal(agg.operasi.kapal.kia, 1);
+  assert.equal(agg.operasi.kapal.topNegaraKia[0].negara, 'Malaysia');
+  assert.equal(agg.operasi.kapal.topNegaraKia[0].count, 1);
+  assert.equal(agg.operasi.kapal.topKategori.length, 2);
+  assert.equal(agg.operasi.kapal.topWpp.length, 2);
+  assert.equal(agg.operasi.points.kapal[1].kebangsaan, 'Malaysia');
   assert.equal(agg.operasi.rumpon.totalObjek, 3);
 
   const ov = sb.dashboard_getOverview(dirTok, f);
   assert.equal(ov.success, true);
+  assert.equal(ov.data.headline.length, 5);
+  assert.equal(ov.data.headline[3].label, 'Penindakan Operasi');
+  assert.equal(ov.data.headline[3].value, 2);
+  assert.equal(ov.data.overviewHighlights.operasi.connected, true);
+  assert.equal(ov.data.overviewHighlights.operasi.topNegaraKia[0].negara, 'Malaysia');
+  assert.equal(ov.data.overviewHighlights.armada.kapalTeraktif.length, 5);
+  assert.equal(ov.data.wppMap.pangkalan.length, 20);
   const opGrid = Array.from(ov.data.executiveGrid).find((g) => g.unit === 'Operasi');
   assert.equal(opGrid.drill, 'operasi');
   assert.equal(opGrid.statusTeks, 'Data Terbaru');
@@ -496,4 +509,24 @@ test('Operasi Spreadsheet Integration: AggregatorService, DashboardService, & Ri
   const riwSheets = new Set(Array.from(riw.data, (r) => r.sheet));
   assert.ok(riwSheets.has('DATA_KAPAL'));
   assert.ok(riwSheets.has('DATA_RUMPON'));
+});
+
+test('20 UPT Pangkalan PSDKP (Permen KP 19/2026): penamaan seragam, nol Stasiun PSDKP, & pemetaan kapal', () => {
+  const sb = createFullRadarSandbox();
+  assert.equal(sb.UPT_PANGKALAN_PSDKP.length, 20);
+  const kelas1 = Array.from(sb.UPT_PANGKALAN_PSDKP).filter((u) => u.kelasNum === 1).length;
+  const kelas2 = Array.from(sb.UPT_PANGKALAN_PSDKP).filter((u) => u.kelasNum === 2).length;
+  const kelas3 = Array.from(sb.UPT_PANGKALAN_PSDKP).filter((u) => u.kelasNum === 3).length;
+  assert.equal(kelas1, 2);
+  assert.equal(kelas2, 7);
+  assert.equal(kelas3, 11);
+  assert.ok(Array.from(sb.UPT_PANGKALAN_PSDKP).every((u) => /^Pangkalan PSDKP Kelas (I|II|III)\b/.test(u.nama)));
+  assert.ok(Array.from(sb.UPT_PANGKALAN_PSDKP).every((u) => !/Stasiun/i.test(u.nama)));
+
+  assert.equal(sb.utils_normPangkalanLabel('Stasiun PSDKP Belawan'), 'Pangkalan PSDKP Belawan');
+  assert.equal(sb.utils_findUptPangkalan('Pangkalan Lampulo').id, 'UPT-ACH');
+  assert.equal(sb.utils_findUptPangkalan('Pangkalan Belawan').id, 'UPT-MDN');
+  assert.equal(sb.utils_findUptPangkalan('Pangkalan Benoa').id, 'UPT-BLI');
+  assert.equal(sb.utils_findUptPangkalan('Pangkalan Ranai').id, 'UPT-NTN');
+  assert.equal(sb.utils_findUptPangkalan('Pangkalan Sorong').id, 'UPT-BIK');
 });
