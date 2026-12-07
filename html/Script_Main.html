@@ -2310,6 +2310,7 @@
       '<div class="content-section">' +
       '<div id="pk-kpi"></div>' +
       '</div>' +
+      '<div id="pk-spec-detail"></div>' +
       '<div class="content-section n-hidden" id="pk-charts-sec">' +
       '<div class="content-section-hd">Stok &amp; Konsumsi</div>' +
       '<div class="chart-grid-2">' +
@@ -2413,7 +2414,7 @@
         '<div class="pk-spec-cell">' +
         '<div class="pk-spec-lbl"><span class="kpi-src"><i class="kpi-src-dot dot-nakhoda"></i>Awak Aktif</span></div>' +
         '<div class="pk-spec-val table-num">' + _idNum(s.totalKruAktif || 0) + ' <span class="pk-spec-unit">personel</span></div>' +
-        '<div class="pk-spec-sub">' + _esc(k.komandan || 'Sertifikasi aktif') + '</div>' +
+        '<div class="pk-spec-sub">' + _esc((k.jumlahAbk ? ('Kapasitas ' + k.jumlahAbk + ' ABK \u00B7 ') : '') + (k.komandan || 'Sertifikasi aktif')) + '</div>' +
         '</div>' +
         '<div class="pk-spec-cell">' +
         '<div class="pk-spec-lbl"><span class="kpi-src"><i class="kpi-src-dot dot-sikap"></i>Aset BMN</span></div>' +
@@ -2453,11 +2454,50 @@
       chartsSec.classList.add('n-hidden');
     }
 
-    // Tabel terfederasi: Awak Aktif (Nakhoda), Aset BMN (SIKAP), & Riwayat
+    // Spesifikasi Fisik, Operasional, & Konfigurasi Permesinan
+    var specEl = document.getElementById('pk-spec-detail');
+    if (specEl) {
+      specEl.innerHTML = _pkRenderTechnicalCards(d);
+    }
+
+    // Tabel terfederasi: Monitoring Overhaul, Awak Aktif (Nakhoda), Aset BMN (SIKAP), & Riwayat
     var rw = d.riwayat || {};
     var tbl = document.getElementById('pk-tables');
     if (tbl) {
       var sections = '';
+
+      var oh = d.dataOverhaul;
+      if (oh && oh.unitMesin && oh.unitMesin.length) {
+        sections += _pkSection('Jam Kerja & Status Overhaul Permesinan', [
+          ['Unit Mesin', 'Merk & Daya', 'No. Seri', 'Jam Kerja', 'Overhaul Terakhir', 'Selisih Jam', 'Status']
+        ].concat(oh.unitMesin.map(function (u) {
+          var stTok = u.statusOverhaul || 'NORMAL';
+          var stLbl = stTok === 'PERLU_VERIFIKASI' ? 'Perlu Verifikasi Data'
+            : (stTok === 'JADWAL_OVERHAUL' ? 'Jadwal Overhaul'
+            : (stTok === 'MENDEKATI_OVERHAUL' ? 'Mendekati Overhaul' : 'Normal'));
+          var stCls = stTok === 'NORMAL' ? 'badge-ok'
+            : (stTok === 'JADWAL_OVERHAUL' ? 'badge-danger' : 'badge-warn');
+          var merkDaya = (u.merk || '\u2014') + (u.daya ? (' (' + u.daya + ')') : '');
+          var selisihStr = (u.selisihJam === null || u.selisihJam === undefined) ? '\u2014' : (_idNum(u.selisihJam) + ' jam');
+          return [
+            '<span class="font-medium">' + _esc(u.unit || '\u2014') + '</span>',
+            _esc(merkDaya),
+            '<span class="table-num pk-nowrap">' + _esc(u.seri || '\u2014') + '</span>',
+            '<span class="table-num pk-nowrap">' + _idNum(u.jamKerja || 0) + ' jam</span>',
+            '<span class="table-num pk-nowrap">' + (u.overhaulTerakhir ? (_idNum(u.overhaulTerakhir) + ' jam') : '\u2014') + '</span>',
+            '<span class="table-num pk-nowrap">' + _esc(selisihStr) + '</span>',
+            '<span class="badge ' + stCls + '">' + _esc(stLbl) + '</span>'
+          ];
+        })), {
+          source: 'Harwat Permesinan',
+          sourceTone: 'radar',
+          rightCols: [3, 4, 5],
+          raw: true,
+          footerHtml: oh.anomaliCatatan
+            ? ('<div class="pk-note-warn"><strong>Catatan Verifikasi Data:</strong> ' + _esc(oh.anomaliCatatan) + '</div>')
+            : ''
+        });
+      }
 
       var kru = d.kruAktif || [];
       if (kru.length) {
@@ -2573,12 +2613,86 @@
     var srcHtml = opt.source
       ? '<span class="kpi-src"><i class="kpi-src-dot dot-' + _esc(opt.sourceTone || 'radar') + '"></i>' + _esc(opt.source) + '</span>'
       : '';
+    var footerHtml = opt.footerHtml || '';
     return '<div class="content-section">' +
       '<div class="pk-table-card">' +
       '<div class="pk-table-hd"><span class="pk-table-title">' + _esc(title) + '</span>' + srcHtml + '</div>' +
       '<div class="n-table-wrap"><table class="n-table"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>' +
+      footerHtml +
       '</div>' +
       '</div>';
+  }
+
+  function _pkRenderTechnicalCards(d) {
+    var k = d.kapal || {};
+    var s = d.summary || {};
+    var m = d.spesifikasiMesin || null;
+    var oh = d.dataOverhaul || null;
+    var hasPhysical = Boolean(k.tahunPembuatan || k.material || k.kapasitasBbmTeks || k.lebarMeter || k.lokasiPembangunan || k.peralatanNavigasi || k.akomodasi);
+
+    var dimParts = [];
+    if (k.panjangMeter) dimParts.push('P ' + _idNum(k.panjangMeter) + ' m');
+    if (k.lebarMeter) dimParts.push('L ' + _idNum(k.lebarMeter) + ' m');
+    if (k.tinggiMeter) dimParts.push('T ' + _idNum(k.tinggiMeter) + ' m');
+    var dimText = dimParts.length ? dimParts.join(' \u00D7 ') : '\u2014';
+    if (k.saratMeter) dimText += ' (Sarat ' + _idNum(k.saratMeter) + ' m)';
+
+    var enduranceText = (s.estimasiEnduranceJam || k.estimasiEnduranceJam)
+      ? (_idNum(s.estimasiEnduranceJam || k.estimasiEnduranceJam) + ' jam (\u00B1 ' + _idNum(s.estimasiEnduranceHari || k.estimasiEnduranceHari) + ' hari)')
+      : '\u2014';
+
+    var kvItem = function (lbl, val, wide) {
+      return '<div class="pk-kv-item' + (wide ? ' pk-kv-wide' : '') + '">' +
+        '<div class="pk-kv-lbl">' + _esc(lbl) + '</div>' +
+        '<div class="pk-kv-val">' + (val ? _esc(String(val)) : '\u2014') + '</div>' +
+        '</div>';
+    };
+
+    var out = '<div class="content-section"><div class="pk-table-card">' +
+      '<div class="pk-table-hd"><span class="pk-table-title">Spesifikasi Fisik &amp; Operasional Armada</span>' +
+      '<span class="kpi-src"><i class="kpi-src-dot dot-radar"></i>Master Armada</span></div>';
+
+    if (hasPhysical) {
+      var tahunUsia = k.tahunPembuatan
+        ? (String(k.tahunPembuatan) + (k.usiaKapalTahun ? (' (' + k.usiaKapalTahun + ' tahun)') : ''))
+        : '';
+      out += '<div class="pk-kv-grid">' +
+        kvItem('Dimensi Utama (P \u00D7 L \u00D7 T)', dimText) +
+        kvItem('Kecepatan Jelajah', k.kecepatanKnot ? (_idNum(k.kecepatanKnot) + ' knot') : '') +
+        kvItem('Material Lambung', k.material) +
+        kvItem('Tahun Pembuatan &amp; Usia', tahunUsia) +
+        kvItem('Galangan / Lokasi Pembangunan', k.lokasiPembangunan, true) +
+        kvItem('Kendali Operasi', k.kendaliOperasi || k.homebaseUpt) +
+        kvItem('Pangkalan &amp; Wilayah Operasi', (k.pangkalan || k.pangkalanHomebase || '\u2014') + (k.wilayahOperasiTeks ? (' \u00B7 ' + k.wilayahOperasiTeks) : '')) +
+        kvItem('Kapasitas BBM', k.kapasitasBbmTeks || (k.kapasitasBbmLiter ? (_idNum(k.kapasitasBbmLiter) + ' liter') : '')) +
+        kvItem('Konsumsi BBM &amp; Estimasi Endurance', (k.konsumsiBbmLiterJam ? (_idNum(k.konsumsiBbmLiterJam) + ' liter/jam \u00B7 ') : '') + enduranceText) +
+        kvItem('Kapasitas ABK', k.jumlahAbk ? (_idNum(k.jumlahAbk) + ' personel') : '') +
+        kvItem('Akomodasi Kapal', k.akomodasi, true) +
+        kvItem('Peralatan Navigasi', k.peralatanNavigasi, true) +
+        kvItem('Peralatan Komunikasi', k.peralatanKomunikasi, true) +
+        '</div>';
+    } else {
+      out += '<div class="n-pad-muted">Spesifikasi teknis fisik &amp; BBM untuk kapal ini belum diimpor. Unggah file Excel Profil Armada melalui menu Master Data &rarr; Kapal.</div>';
+    }
+    out += '</div></div>';
+
+    if (m || (oh && oh.merkShaftGenerator)) {
+      var pjMesin = (m && m.penanggungJawab) || (oh && oh.penanggungJawab) || '';
+      out += '<div class="content-section"><div class="pk-table-card">' +
+        '<div class="pk-table-hd"><span class="pk-table-title">Konfigurasi Permesinan Kapal</span>' +
+        '<span class="kpi-src"><i class="kpi-src-dot dot-radar"></i>Spek Mesin</span></div>' +
+        '<div class="pk-kv-grid">' +
+        kvItem('Penanggung Jawab', pjMesin) +
+        kvItem('Jumlah Unit Mesin', (m && m.jumlahMesin) ? (_idNum(m.jumlahMesin) + ' unit') : '') +
+        kvItem('Merk Mesin Utama', m ? m.merkMesinUtama : '') +
+        kvItem('Merk Mesin Bantu (AE)', m ? m.merkMesinBantu : '') +
+        kvItem('Mesin Bantu Harbour', m ? m.merkMesinHarbour : '') +
+        kvItem('Mesin Bantu Emergency', m ? m.merkMesinEmergency : '') +
+        kvItem('Shaft Generator', oh ? oh.merkShaftGenerator : '') +
+        '</div></div></div>';
+    }
+
+    return out;
   }
 
   // ===========================================================================
@@ -5461,12 +5575,19 @@
 
     var list = _asArray(items);
     var aktif = list.filter(function (k) { return k.statusAktif; });
+    var lengkap = list.filter(function (k) { return k.hasProfilLengkap; });
+    var canWrite = APP.user && (APP.user.role === 'SUPERADMIN' || APP.user.role === 'DIREKTUR');
+    var btnImport = document.getElementById('md-btn-import-kapal');
+    if (btnImport) btnImport.style.display = canWrite ? '' : 'none';
+    var btnAdd = document.getElementById('md-btn-add-kapal');
+    if (btnAdd) btnAdd.style.display = canWrite ? '' : 'none';
 
     if (sum) {
       sum.innerHTML = _renderBroadsheetStrip([
         { label: 'Total Armada', value: _idNum(list.length), sub: 'Terdaftar di master kapal' },
         { label: 'Kapal Aktif', value: _idNum(aktif.length), sub: 'Beroperasi atau siaga pangkalan' },
-        { label: 'Tidak Aktif', value: _idNum(list.length - aktif.length), sub: 'Arsip dinonaktifkan' }
+        { label: 'Tidak Aktif', value: _idNum(list.length - aktif.length), sub: 'Arsip dinonaktifkan' },
+        { label: 'Profil Teknis Terisi', value: _idNum(lengkap.length) + ' / ' + _idNum(list.length), sub: 'Spesifikasi fisik & BBM' }
       ]);
     }
 
@@ -5656,6 +5777,263 @@
       })
       .withFailureHandler(function () { _mdKapalMsg('error', 'Gagal memperbarui status kapal.'); })
       .master_updateKapal(APP.token, { kapalId: kapalId, statusAktif: target });
+  }
+
+  // ── IMPOR PROFIL ARMADA (.XLSX) ──────────────────────────
+  var _SHEETJS_LOADED = false;
+  var _MD_IMPORT_PAYLOAD = null;
+
+  function _loadSheetJS(cb) {
+    if (typeof XLSX !== 'undefined' || _SHEETJS_LOADED) {
+      _SHEETJS_LOADED = true;
+      cb();
+      return;
+    }
+    var script = document.createElement('script');
+    script.src = 'https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js';
+    script.onload = function () { _SHEETJS_LOADED = true; cb(); };
+    script.onerror = function () {
+      var fallback = document.createElement('script');
+      fallback.src = 'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js';
+      fallback.onload = function () { _SHEETJS_LOADED = true; cb(); };
+      fallback.onerror = function () { cb(); };
+      document.head.appendChild(fallback);
+    };
+    document.head.appendChild(script);
+  }
+
+  function _mdNormHeaderKey(h) {
+    return String(h === undefined || h === null ? '' : h)
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, '_');
+  }
+
+  function _mdFindSheetByAlias(wb, targetName) {
+    if (!wb || !wb.SheetNames) return null;
+    var tgt = String(targetName || '').toLowerCase();
+    for (var i = 0; i < wb.SheetNames.length; i++) {
+      if (String(wb.SheetNames[i]).trim().toLowerCase() === tgt) {
+        return wb.Sheets[wb.SheetNames[i]];
+      }
+    }
+    return null;
+  }
+
+  function _mdExtractSheetObjects(ws, requiredKeys) {
+    if (!ws || typeof XLSX === 'undefined') return [];
+    var aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+    if (!aoa || !aoa.length) return [];
+
+    var headerRowIdx = -1;
+    var maxScan = Math.min(aoa.length, 6);
+    for (var r = 0; r < maxScan; r++) {
+      var rowNorm = (aoa[r] || []).map(_mdNormHeaderKey);
+      for (var k = 0; k < requiredKeys.length; k++) {
+        if (rowNorm.indexOf(requiredKeys[k]) !== -1) {
+          headerRowIdx = r;
+          break;
+        }
+      }
+      if (headerRowIdx !== -1) break;
+    }
+    if (headerRowIdx === -1) return [];
+
+    var headers = (aoa[headerRowIdx] || []).map(_mdNormHeaderKey);
+    var out = [];
+    for (var i = headerRowIdx + 1; i < aoa.length; i++) {
+      var arr = aoa[i] || [];
+      var obj = {};
+      var hasPrimary = false;
+      for (var c = 0; c < headers.length; c++) {
+        var key = headers[c];
+        if (!key) continue;
+        var val = arr[c] === undefined || arr[c] === null ? '' : arr[c];
+        obj[key] = val;
+        if (requiredKeys.indexOf(key) !== -1 && String(val).trim() !== '') {
+          hasPrimary = true;
+        }
+      }
+      if (hasPrimary) out.push(obj);
+    }
+    return out;
+  }
+
+  function _mdParseArmadaWorkbook(wb, fileName) {
+    var wsMaster = _mdFindSheetByAlias(wb, 'master_kapal');
+    var wsMesin = _mdFindSheetByAlias(wb, 'spesifikasi_mesin');
+    var wsOverhaul = _mdFindSheetByAlias(wb, 'data_overhaul');
+
+    var masterKapal = _mdExtractSheetObjects(wsMaster, ['nama_kapal', 'kapal_pengawas', 'nama']);
+    var spesifikasiMesin = _mdExtractSheetObjects(wsMesin, ['kapal_pengawas', 'nama_kapal', 'nama']);
+    var dataOverhaul = _mdExtractSheetObjects(wsOverhaul, ['kapal_pengawas', 'nama_kapal', 'nama']);
+
+    return {
+      fileName: fileName || 'armada.xlsx',
+      masterKapal: masterKapal,
+      spesifikasiMesin: spesifikasiMesin,
+      dataOverhaul: dataOverhaul
+    };
+  }
+
+  function _mdOpenImportArmadaModal() {
+    _MD_IMPORT_PAYLOAD = null;
+    _mdMsg('md-import-armada-msg', null);
+    var fileIn = document.getElementById('md-import-armada-file');
+    if (fileIn) fileIn.value = '';
+    var prev = document.getElementById('md-import-armada-preview');
+    if (prev) {
+      prev.innerHTML = '';
+      prev.classList.add('n-hidden');
+    }
+    var btnSub = document.getElementById('md-btn-import-armada-submit');
+    if (btnSub) btnSub.disabled = true;
+    var modal = document.getElementById('modal-md-import-armada');
+    if (modal) modal.classList.remove('n-hidden');
+  }
+
+  function _mdHandleImportArmadaFile(ev) {
+    var input = ev && ev.target;
+    var file = input && input.files && input.files[0];
+    _MD_IMPORT_PAYLOAD = null;
+    var btnSub = document.getElementById('md-btn-import-armada-submit');
+    if (btnSub) btnSub.disabled = true;
+    if (!file) return;
+
+    _mdMsg('md-import-armada-msg', 'info', 'Membaca file Excel "' + file.name + '"...');
+    _loadSheetJS(function () {
+      if (typeof XLSX === 'undefined') {
+        _mdMsg('md-import-armada-msg', 'error', 'Library pembaca Excel (SheetJS) gagal dimuat. Periksa koneksi internet.');
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          var wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+          var parsed = _mdParseArmadaWorkbook(wb, file.name);
+          var total = parsed.masterKapal.length + parsed.spesifikasiMesin.length + parsed.dataOverhaul.length;
+          if (!total) {
+            _mdMsg('md-import-armada-msg', 'error', 'Tidak ditemukan data kapal pada sheet master_kapal, spesifikasi_mesin, atau data_overhaul.');
+            return;
+          }
+          _MD_IMPORT_PAYLOAD = parsed;
+          _mdMsg('md-import-armada-msg', 'success', 'File terbaca siap impor. Periksa pratinjau di bawah sebelum menyimpan.');
+          _mdRenderImportArmadaPreview(parsed);
+          if (btnSub) btnSub.disabled = false;
+        } catch (err) {
+          _mdMsg('md-import-armada-msg', 'error', 'Gagal mem-parsing workbook Excel: ' + err.message);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  function _mdRenderImportArmadaPreview(parsed) {
+    var wrap = document.getElementById('md-import-armada-preview');
+    if (!wrap || !parsed) return;
+    var mk = parsed.masterKapal || [];
+    var sm = parsed.spesifikasiMesin || [];
+    var doList = parsed.dataOverhaul || [];
+
+    var statsHtml = '<div class="md-import-stats">' +
+      '<div class="md-import-stat"><span class="md-import-stat-lbl">master_kapal</span><strong class="table-num">' + _idNum(mk.length) + ' kapal</strong></div>' +
+      '<div class="md-import-stat"><span class="md-import-stat-lbl">spesifikasi_mesin</span><strong class="table-num">' + _idNum(sm.length) + ' kapal</strong></div>' +
+      '<div class="md-import-stat"><span class="md-import-stat-lbl">data_overhaul</span><strong class="table-num">' + _idNum(doList.length) + ' kapal</strong></div>' +
+      '</div>';
+
+    var notes = [];
+    if (mk.length && (sm.length > mk.length || doList.length > mk.length)) {
+      notes.push('Jumlah kapal di spesifikasi_mesin/data_overhaul (' + Math.max(sm.length, doList.length) + ') lebih banyak dari master_kapal (' + mk.length + '). Detail validasi lintas sheet ditampilkan setelah simpan.');
+    }
+    var notesHtml = notes.length
+      ? '<div class="pk-note-warn md-import-warn-list">' + notes.map(_esc).join('<br>') + '</div>'
+      : '';
+
+    var sampleRows = (mk.length ? mk : (sm.length ? sm : doList)).slice(0, 8).map(function (r) {
+      var nm = r.nama_kapal || r.kapal_pengawas || '\u2014';
+      var pj = r.kendali_operasi || r.penanggung_jawab || '\u2014';
+      var bbm = r.kapasitas_bbm || r.merk_mesin_utama || '\u2014';
+      var wpp = r.wilayah_operasi || r.daya_mesin_utama || '\u2014';
+      return '<tr><td><strong>' + _esc(String(nm)) + '</strong></td><td>' + _esc(String(pj)) + '</td><td>' + _esc(String(bbm)) + '</td><td>' + _esc(String(wpp)) + '</td></tr>';
+    }).join('');
+
+    var col3 = mk.length ? 'Kapasitas BBM' : 'Mesin Utama';
+    var col4 = mk.length ? 'Wilayah Operasi' : 'Daya Utama';
+
+    wrap.innerHTML = statsHtml + notesHtml +
+      '<div class="n-table-wrap md-import-table-wrap"><table class="n-table"><thead><tr>' +
+      '<th>Nama Kapal</th><th>Kendali / Penanggung Jawab</th><th>' + _esc(col3) + '</th><th>' + _esc(col4) + '</th>' +
+      '</tr></thead><tbody>' + sampleRows + '</tbody></table></div>';
+    wrap.classList.remove('n-hidden');
+  }
+
+  function _mdSubmitImportArmada() {
+    if (!_MD_IMPORT_PAYLOAD) {
+      _mdMsg('md-import-armada-msg', 'error', 'Pilih file Excel terlebih dahulu.');
+      return;
+    }
+    var btn = document.getElementById('md-btn-import-armada-submit');
+    _setLoading(btn, true);
+    _mdMsg('md-import-armada-msg', 'info', 'Menyimpan profil armada ke Master DB...');
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        _setLoading(btn, false);
+        if (!res || !res.success) {
+          _mdMsg('md-import-armada-msg', 'error', (res && res.error) || 'Gagal mengimpor profil armada.');
+          return;
+        }
+        var sum = res.summary || {};
+        var warnAll = (sum.warnings || []).concat(sum.anomalies || []);
+        if (warnAll.length) {
+          var prev = document.getElementById('md-import-armada-preview');
+          if (prev) {
+            var warnBox = '<div class="pk-note-warn md-import-warn-list"><strong>Catatan Kualitas Data (' + warnAll.length + ' temuan):</strong><br>' +
+              warnAll.slice(0, 12).map(_esc).join('<br>') +
+              (warnAll.length > 12 ? ('<br>...dan ' + (warnAll.length - 12) + ' temuan lainnya di Audit Log / Profil Kapal.') : '') +
+              '</div>';
+            prev.innerHTML = warnBox + prev.innerHTML;
+          }
+          _mdMsg('md-import-armada-msg', 'success', res.message + ' Periksa catatan kualitas data di bawah.');
+        } else {
+          _formSubmitDone('modal-md-import-armada', res.message);
+        }
+        _mdKapalMsg('success', res.message);
+        _MD.data.kapal = null;
+        _mdLoadKapal();
+      })
+      .withFailureHandler(function () {
+        _setLoading(btn, false);
+        _mdMsg('md-import-armada-msg', 'error', 'Terjadi kesalahan koneksi saat menyimpan ke server.');
+      })
+      .master_importProfilArmada(APP.token, _MD_IMPORT_PAYLOAD);
+  }
+
+  function _mdDownloadArmadaTemplate() {
+    _loadSheetJS(function () {
+      if (typeof XLSX === 'undefined') {
+        _mdMsg('md-import-armada-msg', 'error', 'Library SheetJS gagal dimuat.');
+        return;
+      }
+      var wb = XLSX.utils.book_new();
+      var wsMaster = XLSX.utils.aoa_to_sheet([
+        ['nama_kapal', 'panjang_keseluruhan', 'lebar', 'tinggi', 'sarat', 'kecepatan_jelajah', 'material', 'lokasi_pembangunan', 'tahun_pembuatan', 'kapasitas_bbm', 'konsumsi_bbm', 'jumlah_abk', 'akomodasi', 'peralatan_navigasi', 'peralatan_komunikasi', 'kendali_operasi', 'pangkalan', 'wilayah_operasi'],
+        ['ORCA 01', '60 m', '8.2 m', '4.37 m', '2.17 m', '20 knot', 'HTS-Aluminium', 'PT. Daya Radar Utama', 2016, '138.000 liter', '1.098,56 liter / jam', 24, 'Kamar Nakhoda, Kamar KKM, Kamar Awak', 'Radar Arpa, ECDIS, GPS, AIS', 'Radio HF, Radio VHF, Telsat', 'Direktorat Pengendalian Operasi Armada', 'Tual, Maluku Tenggara', 'WPP-NRI 714, 715, dan 718']
+      ]);
+      var wsMesin = XLSX.utils.aoa_to_sheet([
+        [],
+        ['kapal_pengawas', 'penanggung_jawab', 'jumlah_mesin', 'merk_mesin_utama', 'merk_mesin_bantu', 'merk_mesin_bantu_harbour', 'merk_mesin_bantu_emergency'],
+        ['ORCA 01', 'DIT. POA', 4, 'MTU 16V4000 M73', 'Caterpillar C9', 'Caterpillar C 4.4', 'Caterpillar C 4.4']
+      ]);
+      var wsOverhaul = XLSX.utils.aoa_to_sheet([
+        ['kapal_pengawas', 'penanggung_jawab', 'merk_mesin_utama', 'daya_mesin_utama', 'seri_mesin_utama_kiri', 'jam_kerja_mesin_utama_kiri', 'overhaul_terakhir_mesin_utama_kiri', 'seri_mesin_utama_kanan', 'jam_kerja_mesin_utama_kanan', 'overhaul_terakhir_mesin_utama_kanan', 'merk_mesin_bantu', 'daya_mesin_bantu', 'seri_mesin_bantu_kiri', 'jam_kerja_mesin_bantu_kiri', 'overhaul_terakhir_mesin_bantu_kiri', 'seri_mesin_bantu_kanan', 'jam_kerja_mesin_bantu_kanan', 'overhaul_terakhir_mesin_bantu_kanan', 'merk_mesin_bantu_harbour', 'daya_mesin_bantu_harbour', 'seri_mesin_bantu_tengah', 'jam_kerja_mesin_bantu_tengah', 'overhaul_terakhir_mesin_bantu_tengah', 'merk_mesin_bantu_emergency', 'daya_mesin_bantu_emergency', 'seri_mesin_bantu_emergency_tengah', 'jam_kerja_mesin_bantu_emergency_tengah', 'overhaul_terakhir_mesin_bantu_emergency_tengah', 'merk_shaft_generator'],
+        ['ORCA 01', 'DIT. POA', 'MTU 16V4000 M73', '2 x 3433 HP', '527 111 613', 8916, 0, '527 111 612', 8866, 0, 'CAT C9', '2 x 275 HP', 'SJB 01739', 3490, 0, 'SJB 01737', 31945, 31155, 'CAT C 4.4', '56 HP', 'L 1 K 01033', 5006, 0, 'CAT C 4.4', '56 HP', 'S 1 M 06141', 66, 0, '']
+      ]);
+      XLSX.utils.book_append_sheet(wb, wsMaster, 'master_kapal');
+      XLSX.utils.book_append_sheet(wb, wsMesin, 'spesifikasi_mesin');
+      XLSX.utils.book_append_sheet(wb, wsOverhaul, 'data_overhaul');
+      XLSX.writeFile(wb, 'Template_Profil_Armada_POA.xlsx');
+    });
   }
 
   // ── KAWASAN KONSERVASI ────────────────────────────────────

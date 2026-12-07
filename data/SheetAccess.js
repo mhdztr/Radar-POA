@@ -221,7 +221,29 @@ function _autoCreateMasterSheet(ss, sheetName) {
   } else if (sheetName === SHEET_MASTER.KAPAL) {
     headers = [
       'KapalID', 'Nama', 'Kelas', 'Homebase_UPT', 'StatusAktif',
-      'JenisKapal', 'KelasKapal', 'PanjangMeter', 'WPPDefault', 'PangkalanHomebase'
+      'JenisKapal', 'KelasKapal', 'PanjangMeter', 'WPPDefault', 'PangkalanHomebase',
+      'LebarMeter', 'TinggiMeter', 'SaratMeter', 'KecepatanKnot',
+      'Material', 'LokasiPembangunan', 'TahunPembuatan',
+      'KapasitasBBMLiter', 'KapasitasBBMTeks', 'KonsumsiBBMLiterJam',
+      'JumlahABK', 'Akomodasi', 'PeralatanNavigasi', 'PeralatanKomunikasi',
+      'KendaliOperasi', 'WilayahOperasiTeks', 'FotoDriveID', 'ProfilUpdatedAt'
+    ];
+  } else if (sheetName === SHEET_MASTER.KAPAL_MESIN) {
+    headers = [
+      'KapalID', 'NamaKapal', 'PenanggungJawab', 'JumlahMesin',
+      'MerkMesinUtama', 'MerkMesinBantu', 'MerkMesinHarbour', 'MerkMesinEmergency',
+      'UpdatedAt', 'UpdatedBy'
+    ];
+  } else if (sheetName === SHEET_MASTER.KAPAL_OVERHAUL) {
+    headers = [
+      'KapalID', 'NamaKapal', 'PenanggungJawab',
+      'MerkMesinUtama', 'DayaMesinUtama', 'SeriUtamaKiri', 'JamKerjaUtamaKiri', 'OverhaulUtamaKiri',
+      'SeriUtamaKanan', 'JamKerjaUtamaKanan', 'OverhaulUtamaKanan',
+      'MerkMesinBantu', 'DayaMesinBantu', 'SeriBantuKiri', 'JamKerjaBantuKiri', 'OverhaulBantuKiri',
+      'SeriBantuKanan', 'JamKerjaBantuKanan', 'OverhaulBantuKanan',
+      'MerkMesinHarbour', 'DayaMesinHarbour', 'SeriHarbourTengah', 'JamKerjaHarbourTengah', 'OverhaulHarbourTengah',
+      'MerkMesinEmergency', 'DayaMesinEmergency', 'SeriEmergencyTengah', 'JamKerjaEmergencyTengah', 'OverhaulEmergencyTengah',
+      'MerkShaftGenerator', 'AnomaliCatatan', 'UpdatedAt', 'UpdatedBy'
     ];
   } else if (sheetName === SHEET_MASTER.KAWASAN_KONSERVASI) {
     headers = ['KawasanID', 'Nama', 'Provinsi', 'Latitude', 'Longitude'];
@@ -555,6 +577,31 @@ function ensureKapalKelasColumn() {
   ensureMasterColumn(SHEET_MASTER.KAPAL, 'PanjangMeter');
   ensureMasterColumn(SHEET_MASTER.KAPAL, 'WPPDefault');
   ensureMasterColumn(SHEET_MASTER.KAPAL, 'PangkalanHomebase');
+}
+
+function ensureKapalProfilColumns() {
+  ensureKapalKelasColumn();
+  var sheet = openMasterSheet(SHEET_MASTER.KAPAL);
+  if (!sheet) return;
+  var lastCol = sheet.getLastColumn();
+  if (lastCol < 1) return;
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var extraCols = [
+    'LebarMeter', 'TinggiMeter', 'SaratMeter', 'KecepatanKnot',
+    'Material', 'LokasiPembangunan', 'TahunPembuatan',
+    'KapasitasBBMLiter', 'KapasitasBBMTeks', 'KonsumsiBBMLiterJam',
+    'JumlahABK', 'Akomodasi', 'PeralatanNavigasi', 'PeralatanKomunikasi',
+    'KendaliOperasi', 'WilayahOperasiTeks', 'FotoDriveID', 'ProfilUpdatedAt'
+  ];
+  var missing = [];
+  for (var i = 0; i < extraCols.length; i++) {
+    if (headers.indexOf(extraCols[i]) === -1) missing.push(extraCols[i]);
+  }
+  if (!missing.length) return;
+  sheet.getRange(1, lastCol + 1, 1, missing.length)
+    .setValues([missing])
+    .setFontWeight('bold')
+    .setBackground('#E8EAF6');
 }
 
 function ensureOpsiSheet() {

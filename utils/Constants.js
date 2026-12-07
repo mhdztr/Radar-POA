@@ -74,6 +74,8 @@ var SHEET_NAKHODA = {
 // ===========================================================================
 var SHEET_MASTER = {
   KAPAL:              'Kapal',
+  KAPAL_MESIN:        'Master_Kapal_Mesin',
+  KAPAL_OVERHAUL:     'TX_Kapal_Overhaul',
   KAWASAN_KONSERVASI: 'Kawasan_Konservasi',
   WPP:                'WPP',
   DIVISI:             'Divisi',
@@ -213,10 +215,11 @@ var UPT_PANGKALAN_PSDKP = [
 ];
 
 function utils_normPangkalanLabel(raw) {
-  var s = String(raw === null || raw === undefined ? '' : raw).trim();
+  var s = String(raw === null || raw === undefined ? '' : raw).replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (!s) return '';
   return s.replace(/\bStasiun\s+PSDKP\b/gi, 'Pangkalan PSDKP')
-          .replace(/^Stasiun\s+/i, 'Pangkalan ');
+          .replace(/^Stasiun\s+/i, 'Pangkalan ')
+          .replace(/\bCIlacap\b/g, 'Cilacap');
 }
 
 function utils_findUptPangkalan(rawText) {

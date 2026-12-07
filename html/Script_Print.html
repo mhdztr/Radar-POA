@@ -1425,6 +1425,31 @@
         { indikator: 'Komandan & Hari Layar', capaian: _ndIdNum(s.totalHariOperasiLaut || k.hariOperasi || 0) + ' hari', keterangan: 'Komandan: ' + (k.komandan || '-') },
         { indikator: 'Awak Aktif & Aset BMN', capaian: _ndIdNum(s.totalKruAktif || 0) + ' awak / ' + _ndIdNum(s.totalBmnKapal || 0) + ' BMN', keterangan: 'Nilai buku: ' + (s.totalNilaiBmnLabel || '-') }
       ];
+      if (k.tahunPembuatan || k.material || k.kapasitasBbmTeks) {
+        var dimList = [];
+        if (k.panjangMeter) dimList.push('P ' + _ndIdNum(k.panjangMeter) + ' m');
+        if (k.lebarMeter) dimList.push('L ' + _ndIdNum(k.lebarMeter) + ' m');
+        if (k.tinggiMeter) dimList.push('T ' + _ndIdNum(k.tinggiMeter) + ' m');
+        summaryRows.push({
+          indikator: 'Spesifikasi & Dimensi',
+          capaian: dimList.length ? dimList.join(' x ') : '-',
+          keterangan: [k.material, k.tahunPembuatan ? ('Tahun ' + k.tahunPembuatan) : '', k.kecepatanKnot ? (k.kecepatanKnot + ' knot') : ''].filter(Boolean).join(' · ') || '-'
+        });
+        summaryRows.push({
+          indikator: 'Kapasitas BBM & Endurance',
+          capaian: k.kapasitasBbmTeks || (k.kapasitasBbmLiter ? (_ndIdNum(k.kapasitasBbmLiter) + ' liter') : '-'),
+          keterangan: (k.konsumsiBbmLiterJam ? (_ndIdNum(k.konsumsiBbmLiterJam) + ' L/jam') : '-') +
+            ((s.estimasiEnduranceJam || k.estimasiEnduranceJam) ? (' · Estimasi ' + _ndIdNum(s.estimasiEnduranceJam || k.estimasiEnduranceJam) + ' jam') : '')
+        });
+      }
+      if (d.spesifikasiMesin && d.spesifikasiMesin.merkMesinUtama) {
+        summaryRows.push({
+          indikator: 'Mesin Utama',
+          capaian: d.spesifikasiMesin.merkMesinUtama,
+          keterangan: (d.spesifikasiMesin.jumlahMesin ? (d.spesifikasiMesin.jumlahMesin + ' unit mesin') : '') +
+            (d.spesifikasiMesin.merkMesinBantu ? (' · AE: ' + d.spesifikasiMesin.merkMesinBantu) : '')
+        });
+      }
 
       var charts = _captureCanvasCharts([
         { id: 'pk-chart-amunisi', title: 'Stok Akhir Amunisi Kapal ' + namaKapal },
@@ -1432,6 +1457,20 @@
       ]);
 
       var tables = [];
+      if (d.dataOverhaul && d.dataOverhaul.unitMesin && d.dataOverhaul.unitMesin.length) {
+        tables.push({
+          title: 'Status Jam Kerja dan Overhaul Permesinan (' + namaKapal + ')',
+          columns: [
+            { key: 'unit', label: 'Unit Mesin' },
+            { key: 'merk', label: 'Merk' },
+            { key: 'seri', label: 'No. Seri' },
+            { key: 'jamKerja', label: 'Jam Kerja', fmt: 'num' },
+            { key: 'overhaulTerakhir', label: 'Overhaul Terakhir', fmt: 'num' },
+            { key: 'statusOverhaul', label: 'Status', fmt: 'status' }
+          ],
+          rows: d.dataOverhaul.unitMesin
+        });
+      }
       if (d.kruAktif && d.kruAktif.length) {
         tables.push({
           title: 'Daftar Awak Kapal Aktif (' + namaKapal + ')',
@@ -1458,6 +1497,14 @@
         });
       }
 
+      var findings = [];
+      if (s.dockingAktif) {
+        findings.push({ tone: 'warn', text: namaKapal + ' sedang menjalani pemeliharaan galangan pada ' + (s.lokasiDocking || 'lokasi terdata') + '.' });
+      }
+      if (d.dataOverhaul && d.dataOverhaul.anomaliCatatan) {
+        findings.push({ tone: 'warn', text: 'Catatan verifikasi data overhaul: ' + d.dataOverhaul.anomaliCatatan });
+      }
+
       var split = _splitTables(tables);
       return {
         defaultHal: 'Laporan Profil dan Kesiapan ' + namaKapal,
@@ -1467,7 +1514,7 @@
         disconnectedSources: [],
         extraNotes: [],
         summaryRows: summaryRows,
-        findings: s.dockingAktif ? [{ tone: 'warn', text: namaKapal + ' sedang menjalani pemeliharaan galangan pada ' + (s.lokasiDocking || 'lokasi terdata') + '.' }] : [],
+        findings: findings,
         charts: charts,
         inlineTables: split.inlineTables,
         appendices: split.appendices
@@ -2138,7 +2185,8 @@
         defaultNumber: _ndDefaultNumber,
         fmtVal: _ndFmtVal,
         computeTotals: _ndComputeTotals,
-        buildOverviewSpec: _buildOverviewSpec
+        buildOverviewSpec: _buildOverviewSpec,
+        buildSpecForContext: _buildSpecForContext
       }
     };
   })(typeof window !== 'undefined' ? window : globalThis);

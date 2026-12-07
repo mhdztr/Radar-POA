@@ -501,14 +501,23 @@ function dashboard_profilKapal(token, params) {
     kapalInfo.kelasRentang = clsInfo.kelasRentang;
     kapalInfo.panjangMeter = clsInfo.panjangMeter;
     if (fleetSeed) {
-      kapalInfo.wpp = fleetSeed.wpp;
+      kapalInfo.wpp = kapalInfo.wppDefault || fleetSeed.wpp;
       kapalInfo.statusTaktis = fleetSeed.status;
       kapalInfo.komandan = fleetSeed.komandan;
-      kapalInfo.pangkalan = fleetSeed.pangkalan;
+      kapalInfo.pangkalan = kapalInfo.pangkalanHomebase || fleetSeed.pangkalan;
       kapalInfo.hariOperasi = fleetSeed.hari;
       kapalInfo.lat = fleetSeed.lat;
       kapalInfo.lng = fleetSeed.lng;
+    } else {
+      kapalInfo.wpp = kapalInfo.wppDefault || '';
+      kapalInfo.pangkalan = kapalInfo.pangkalanHomebase || kapalInfo.homebaseUpt || '';
     }
+
+    var spesifikasiMesin = _dashGetKapalMesin(kapalId);
+    var dataOverhaul = _dashGetKapalOverhaul(kapalId);
+    var totalAnomaliOverhaul = (dataOverhaul && dataOverhaul.unitMesin)
+      ? dataOverhaul.unitMesin.filter(function (u) { return u.statusOverhaul === 'PERLU_VERIFIKASI'; }).length
+      : 0;
 
     // Tarik penugasan awak aktif kapal dari satelit Nakhoda
     var nakhodaKeys = [PROP_KEY.NAKHODA_SS_ID, PROP_KEY.AWAK_SS_ID];
@@ -575,10 +584,16 @@ function dashboard_profilKapal(token, params) {
           lokasiDocking: dockingAktif && fleetSeed ? fleetSeed.pangkalan : '',
           totalHariOperasiLaut: fleetSeed ? fleetSeed.hari : 0,
           totalKruAktif: kruAktif.length,
+          kapasitasAbk: kapalInfo.jumlahAbk || null,
+          estimasiEnduranceJam: kapalInfo.estimasiEnduranceJam || null,
+          estimasiEnduranceHari: kapalInfo.estimasiEnduranceHari || null,
+          totalAnomaliOverhaul: totalAnomaliOverhaul,
           totalBmnKapal: asetKapal.length,
           totalNilaiBmn: totalNilaiBmn,
           totalNilaiBmnLabel: totalNilaiBmn > 0 ? ('Rp ' + _dashCompact(totalNilaiBmn)) : '\u2014'
         },
+        spesifikasiMesin: spesifikasiMesin,
+        dataOverhaul: dataOverhaul,
         kruAktif: kruAktif,
         asetKapal: asetList,
         riwayat: {
@@ -1094,17 +1109,170 @@ function _dashTopAlkapFromMap(byAlkap) {
   });
 }
 
+function _dashSafeText(v) {
+  if (v === null || v === undefined) return '';
+  if (Object.prototype.toString.call(v) === '[object Date]') {
+    return isNaN(v.getTime()) ? '' : Utilities.formatDate(v, 'GMT+7', 'yyyy-MM-dd HH:mm:ss');
+  }
+  return String(v).trim();
+}
+
+function _dashSafeNum(v) {
+  if (v === null || v === undefined || v === '') return null;
+  var n = Number(v);
+  return isNaN(n) ? null : n;
+}
+
 function _dashKapalInfo(kapalId) {
   try {
     var rows = sheetToObjects(openMasterSheet(SHEET_MASTER.KAPAL));
     for (var i = 0; i < rows.length; i++) {
-      if (String(rows[i]['KapalID'] || '').trim() === kapalId) {
+      var r = rows[i];
+      if (String(r['KapalID'] || '').trim() === kapalId) {
+        var tahun = _dashSafeNum(r['TahunPembuatan']);
+        var bbmLiter = _dashSafeNum(r['KapasitasBBMLiter']);
+        var bbmKons = _dashSafeNum(r['KonsumsiBBMLiterJam']);
+        var endJam = (bbmLiter > 0 && bbmKons > 0) ? Math.round((bbmLiter / bbmKons) * 10) / 10 : null;
+        var endHari = endJam ? Math.round((endJam / 24) * 10) / 10 : null;
+        var curYear = new Date().getFullYear();
         return {
-          kapalId: String(rows[i]['KapalID']),
-          nama: String(rows[i]['Nama'] || ''),
-          kelas: String(rows[i]['Kelas'] || ''),
-          homebaseUpt: String(rows[i]['Homebase_UPT'] || ''),
-          statusAktif: rows[i]['StatusAktif'] === true || String(rows[i]['StatusAktif']).toUpperCase() === 'TRUE'
+          kapalId: String(r['KapalID']),
+          nama: _dashSafeText(r['Nama']),
+          kelas: _dashSafeText(r['Kelas']),
+          kelasKapal: _dashSafeText(r['KelasKapal']),
+          panjangMeter: _dashSafeNum(r['PanjangMeter']),
+          lebarMeter: _dashSafeNum(r['LebarMeter']),
+          tinggiMeter: _dashSafeNum(r['TinggiMeter']),
+          saratMeter: _dashSafeNum(r['SaratMeter']),
+          kecepatanKnot: _dashSafeNum(r['KecepatanKnot']),
+          material: _dashSafeText(r['Material']),
+          lokasiPembangunan: _dashSafeText(r['LokasiPembangunan']),
+          tahunPembuatan: tahun,
+          usiaKapalTahun: tahun ? (curYear - tahun) : null,
+          kapasitasBbmLiter: bbmLiter,
+          kapasitasBbmTeks: _dashSafeText(r['KapasitasBBMTeks']),
+          konsumsiBbmLiterJam: bbmKons,
+          estimasiEnduranceJam: endJam,
+          estimasiEnduranceHari: endHari,
+          jumlahAbk: _dashSafeNum(r['JumlahABK']),
+          akomodasi: _dashSafeText(r['Akomodasi']),
+          peralatanNavigasi: _dashSafeText(r['PeralatanNavigasi']),
+          peralatanKomunikasi: _dashSafeText(r['PeralatanKomunikasi']),
+          kendaliOperasi: _dashSafeText(r['KendaliOperasi']),
+          wppDefault: _dashSafeText(r['WPPDefault']),
+          pangkalanHomebase: _dashSafeText(r['PangkalanHomebase']),
+          wilayahOperasiTeks: _dashSafeText(r['WilayahOperasiTeks']),
+          fotoDriveId: _dashSafeText(r['FotoDriveID']),
+          profilUpdatedAt: _dashSafeText(r['ProfilUpdatedAt']),
+          homebaseUpt: _dashSafeText(r['Homebase_UPT']),
+          statusAktif: r['StatusAktif'] === true || String(r['StatusAktif']).toUpperCase() === 'TRUE'
+        };
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
+function _dashGetKapalMesin(kapalId) {
+  try {
+    var sheet = openMasterSheet(SHEET_MASTER.KAPAL_MESIN);
+    if (!sheet) return null;
+    var rows = sheetToObjects(sheet);
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (_dashSafeText(r['KapalID']) === kapalId) {
+        return {
+          kapalId: kapalId,
+          namaKapal: _dashSafeText(r['NamaKapal']),
+          penanggungJawab: _dashSafeText(r['PenanggungJawab']),
+          jumlahMesin: _dashSafeNum(r['JumlahMesin']),
+          merkMesinUtama: _dashSafeText(r['MerkMesinUtama']),
+          merkMesinBantu: _dashSafeText(r['MerkMesinBantu']),
+          merkMesinHarbour: _dashSafeText(r['MerkMesinHarbour']),
+          merkMesinEmergency: _dashSafeText(r['MerkMesinEmergency']),
+          updatedAt: _dashSafeText(r['UpdatedAt']),
+          updatedBy: _dashSafeText(r['UpdatedBy'])
+        };
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
+function _dashBuildOverhaulSlot(unitName, kategori, merk, daya, seri, jamKerjaRaw, overhaulRaw) {
+  var m = _dashSafeText(merk);
+  var sr = _dashSafeText(seri);
+  var jk = _dashSafeNum(jamKerjaRaw);
+  var oh = _dashSafeNum(overhaulRaw);
+  if (!m && !sr && (!jk || jk <= 0) && (!oh || oh <= 0)) return null;
+
+  var jkNum = jk !== null ? jk : 0;
+  var ohNum = oh !== null ? oh : 0;
+  var selisih = null;
+  var status = 'NORMAL';
+  var catatan = '';
+
+  if ((ohNum > 0 && jkNum > 0 && ohNum > jkNum) || jkNum >= 100000) {
+    status = 'PERLU_VERIFIKASI';
+    if (ohNum > jkNum && jkNum > 0) {
+      catatan = 'Overhaul terakhir (' + ohNum + ' jam) melebihi jam kerja (' + jkNum + ' jam)';
+    } else {
+      catatan = 'Jam kerja outlier (' + jkNum + ' jam) perlu verifikasi pencatatan';
+    }
+  } else {
+    selisih = (ohNum > 0 && jkNum >= ohNum) ? (jkNum - ohNum) : jkNum;
+    if (kategori === 'UTAMA') {
+      if (selisih >= 6000) status = 'JADWAL_OVERHAUL';
+      else if (selisih >= 4000) status = 'MENDEKATI_OVERHAUL';
+    } else {
+      if (selisih >= 10000) status = 'JADWAL_OVERHAUL';
+      else if (selisih >= 7500) status = 'MENDEKATI_OVERHAUL';
+    }
+  }
+
+  return {
+    unit: unitName,
+    kategori: kategori,
+    merk: m,
+    daya: _dashSafeText(daya),
+    seri: sr,
+    jamKerja: jkNum,
+    overhaulTerakhir: ohNum,
+    selisihJam: selisih,
+    statusOverhaul: status,
+    catatan: catatan
+  };
+}
+
+function _dashGetKapalOverhaul(kapalId) {
+  try {
+    var sheet = openMasterSheet(SHEET_MASTER.KAPAL_OVERHAUL);
+    if (!sheet) return null;
+    var rows = sheetToObjects(sheet);
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (_dashSafeText(r['KapalID']) === kapalId) {
+        var unitDefs = [
+          ['Mesin Utama Kiri',    'UTAMA',     r['MerkMesinUtama'],     r['DayaMesinUtama'],     r['SeriUtamaKiri'],      r['JamKerjaUtamaKiri'],      r['OverhaulUtamaKiri']],
+          ['Mesin Utama Kanan',   'UTAMA',     r['MerkMesinUtama'],     r['DayaMesinUtama'],     r['SeriUtamaKanan'],     r['JamKerjaUtamaKanan'],     r['OverhaulUtamaKanan']],
+          ['Mesin Bantu Kiri',    'BANTU',     r['MerkMesinBantu'],     r['DayaMesinBantu'],     r['SeriBantuKiri'],      r['JamKerjaBantuKiri'],      r['OverhaulBantuKiri']],
+          ['Mesin Bantu Kanan',   'BANTU',     r['MerkMesinBantu'],     r['DayaMesinBantu'],     r['SeriBantuKanan'],     r['JamKerjaBantuKanan'],     r['OverhaulBantuKanan']],
+          ['Harbour Generator',   'HARBOUR',   r['MerkMesinHarbour'],   r['DayaMesinHarbour'],   r['SeriHarbourTengah'],  r['JamKerjaHarbourTengah'],  r['OverhaulHarbourTengah']],
+          ['Emergency Generator', 'EMERGENCY', r['MerkMesinEmergency'], r['DayaMesinEmergency'], r['SeriEmergencyTengah'],r['JamKerjaEmergencyTengah'],r['OverhaulEmergencyTengah']]
+        ];
+        var units = [];
+        for (var u = 0; u < unitDefs.length; u++) {
+          var d = unitDefs[u];
+          var slot = _dashBuildOverhaulSlot(d[0], d[1], d[2], d[3], d[4], d[5], d[6]);
+          if (slot) units.push(slot);
+        }
+        return {
+          kapalId: kapalId,
+          penanggungJawab: _dashSafeText(r['PenanggungJawab']),
+          merkShaftGenerator: _dashSafeText(r['MerkShaftGenerator']),
+          anomaliCatatan: _dashSafeText(r['AnomaliCatatan']),
+          updatedAt: _dashSafeText(r['UpdatedAt']),
+          unitMesin: units
         };
       }
     }
