@@ -813,6 +813,54 @@ function _rcFmtRp(n) {
 // 2. DOMAIN PENGADAAN (SIKAP: TX_Paket_Progres + Master_Paket)
 // ===========================================================================
 
+function _rcComputePaketTenggat(r, todayDate, kritisHari) {
+  var tahap = String(r['TahapPekerjaan'] || '').trim().toUpperCase();
+  var noBast = String(r['NomorBAST'] || '').trim();
+  var tglBast = _rcYmd(r['TglBAST']);
+  if (tahap === 'SELESAI' || (tahap === 'BAST' && noBast)) {
+    return {
+      label: 'Selesai BAST',
+      badge: _rcBadge('Selesai BAST', 'ok'),
+      isTerlambat: false,
+      isKritis: false,
+      isSelesaiBast: true,
+      urgencyRank: 0
+    };
+  }
+  var targetStr = _rcYmd(r['TglTargetBAST']) || _rcYmd(r['TglSelesaiKontrak']);
+  if (!targetStr) return null;
+  var sisa = _rcDaysUntil(targetStr, todayDate);
+  if (sisa === null) return null;
+  if (sisa < 0) {
+    return {
+      label: 'Terlambat',
+      badge: _rcBadge('Terlambat ' + Math.abs(sisa) + ' hr', 'crit'),
+      isTerlambat: true,
+      isKritis: false,
+      isSelesaiBast: false,
+      urgencyRank: 300 + Math.abs(sisa)
+    };
+  }
+  if (sisa <= kritisHari) {
+    return {
+      label: 'Kritis',
+      badge: _rcBadge('Kritis H-' + sisa, 'warn'),
+      isTerlambat: false,
+      isKritis: true,
+      isSelesaiBast: false,
+      urgencyRank: 200 - sisa
+    };
+  }
+  return {
+    label: 'Sesuai Jadwal',
+    badge: _rcBadge('H-' + sisa, 'info'),
+    isTerlambat: false,
+    isKritis: false,
+    isSelesaiBast: false,
+    urgencyRank: 10
+  };
+}
+
 function _rcPengadaan(ctx) {
   var keys = [PROP_KEY.SIKAP_SS_ID, PROP_KEY.TU_SS_ID];
   var pktRes = readSatelliteRows(keys, SHEET_SIKAP.PAKET_PROGRES, true);
@@ -836,6 +884,8 @@ function _rcPengadaan(ctx) {
 
   var endMs = ctx.range.endDate.getTime();
   var endMonth = ctx.range.endDate.getMonth() + 1;
+  var todayDate = new Date();
+  var kritisHari = RC_THRESHOLD.PAKET_KRITIS_HARI || 14;
   var allInRange = (pktRes.rows || []).filter(function (r) {
     var d = _rcDate(r['Timestamp']);
     return !d || d.getTime() <= endMs;
@@ -856,11 +906,13 @@ function _rcPengadaan(ctx) {
 
   var totalPagu = 0, totalKontrak = 0, efisiensi = 0, sumFisik = 0;
   var cntDeviasi = 0, cntTelat = 0, cntKritis = 0, cntKendala = 0;
+  var cntTerlambatBast = 0, cntKritisBast = 0, cntSelesaiBast = 0;
   var outRows = [];
 
   Object.keys(latestByPaket).forEach(function (pid) {
     var r = latestByPaket[pid];
     var m = masterMap[pid] || { nama: pid, jenis: '\u2014', pagu: 0 };
+    var namaPaket = (m.nama && m.nama !== pid) ? m.nama : (String(r['NamaPaket'] || '').trim() || pid);
     var tahapRaw = String(r['TahapPekerjaan'] || 'PERSIAPAN').trim().toUpperCase();
     var tahapLbl = _rcLbl('TAHAP_PAKET', tahapRaw);
     if (tahapCounts[tahapRaw] !== undefined) tahapCounts[tahapRaw]++;
@@ -895,10 +947,35 @@ function _rcPengadaan(ctx) {
     if (isTelat) cntTelat++;
     if (isKritis) cntKritis++;
 
+    var tenggatInfo = _rcComputePaketTenggat(r, todayDate, kritisHari);
+    if (tenggatInfo) {
+      if (tenggatInfo.isSelesaiBast) cntSelesaiBast++;
+      if (tenggatInfo.isTerlambat) cntTerlambatBast++;
+      if (tenggatInfo.isKritis) cntKritisBast++;
+    } else {
+      tenggatInfo = {
+        label: 'Belum Diisi',
+        badge: _rcBadge('Belum diisi', 'neut'),
+        isTerlambat: false,
+        isKritis: false,
+        isSelesaiBast: false,
+        urgencyRank: 0
+      };
+    }
+
     var kendala = _rcCleanInlineTokens(String(r['KendalaKeterangan'] || '').trim());
     if (kendala && kendala !== '\u2014') cntKendala++;
     var rekanan = String(r['RekananPenyedia'] || '').trim() || '\u2014';
     var noKontrak = String(r['NomorKontrak'] || '').trim() || '\u2014';
+    var ppk = String(r['PPK'] || '').trim();
+    var picKontrak = String(r['PIC_Kontrak'] || '').trim();
+    var pic = picKontrak || ppk || '\u2014';
+    var tglKontrak = _rcYmd(r['TglKontrak']);
+    var targetBast = _rcYmd(r['TglTargetBAST']) || _rcYmd(r['TglSelesaiKontrak']);
+    var noBast = String(r['NomorBAST'] || '').trim() || '\u2014';
+    var tglBast = _rcYmd(r['TglBAST']);
+    var sumberDana = _rcCleanInlineTokens(String(r['SumberDana'] || '').trim()) || '\u2014';
+    var adendumKe = parseInt(r['AdendumKe'], 10) || 0;
     var lapTgl = _rcYmd(r['Timestamp']);
 
     var histRows = (histByPaket[pid] || []).slice().sort(function (a, b) {
@@ -913,31 +990,46 @@ function _rcPengadaan(ctx) {
       };
     });
 
+    var needAttn = isKritis || isDev || isTelat || tenggatInfo.isTerlambat || tenggatInfo.isKritis;
     outRows.push({
       _id: pid,
-      _hl: isKritis || isDev || isTelat,
-      _flag: (isKritis || isDev || isTelat) ? 'Ya' : 'Tidak',
-      deviasiRank: isDev ? devAbs : -1,
-      nama: m.nama,
+      _hl: needAttn,
+      _flag: needAttn ? 'Ya' : 'Tidak',
+      deviasiRank: isDev ? devAbs : (tenggatInfo.urgencyRank > 100 ? tenggatInfo.urgencyRank : -1),
+      nama: namaPaket,
       jenis: m.jenis,
+      pic: pic,
       pagu: pagu,
       kontrak: kontrak,
       rekanan: rekanan,
       tahap: tahapLbl,
+      targetBast: targetBast,
+      tenggat: tenggatInfo.badge,
+      tenggatLabel: tenggatInfo.label,
+      noBast: noBast,
       fisik: fisik,
       keuPct: keuPct,
       deviasi: devBadge,
       kendala: kendala,
-      _evidenceUrl: String(r['EvidenceUrl'] || '').trim(),
+      _evidenceUrl: String(r['EvidenceBAST'] || r['EvidenceUrl'] || '').trim(),
       _detail: [
-        ['Nama Paket', m.nama],
+        ['Nama Paket', namaPaket],
         ['ID Paket RUP', pid],
         ['Jenis Pengadaan', m.jenis],
+        ['PIC Kontrak', picKontrak || '\u2014'],
+        ['PPK', ppk || '\u2014'],
+        ['Sumber Dana', sumberDana],
+        ['Adendum', adendumKe > 0 ? ('Adendum ke-' + adendumKe) : 'Kontrak awal'],
         ['Pagu Anggaran', _rcFmtRp(pagu)],
         ['Nomor Kontrak', noKontrak],
+        ['Tanggal Kontrak', _rcFmtDateLabel(tglKontrak)],
         ['Rekanan Penyedia', rekanan],
         ['Nilai Kontrak', _rcFmtRp(kontrak)],
         ['Tahap Pekerjaan', tahapLbl],
+        ['Target BAST', _rcFmtDateLabel(targetBast)],
+        ['Status Tenggat', tenggatInfo.badge.text],
+        ['Nomor BAST', noBast],
+        ['Tanggal BAST', _rcFmtDateLabel(tglBast)],
         ['Progres Fisik', _dashFmtDecId(fisik, 1) + '%'],
         ['Realisasi Keuangan', _rcFmtRp(keu) + ' (' + _dashFmtDecId(keuPct, 1) + '%)'],
         ['Status Kesesuaian', devBadge.text],
@@ -959,6 +1051,8 @@ function _rcPengadaan(ctx) {
 
   var avgFisik = outRows.length ? _rcRound(sumFisik / outRows.length, 1) : 0;
   var findings = [];
+  if (cntTerlambatBast > 0) findings.push({ tone: 'crit', text: cntTerlambatBast + ' kontrak melewati target tanggal BAST' });
+  if (cntKritisBast > 0) findings.push({ tone: 'warn', text: cntKritisBast + ' kontrak mendekati target BAST dalam ' + kritisHari + ' hari' });
   if (cntKritis > 0) findings.push({ tone: 'crit', text: cntKritis + ' paket baru mencapai fisik di bawah 50% menjelang akhir tahun' });
   if (cntDeviasi > 0) findings.push({ tone: 'warn', text: cntDeviasi + ' paket memiliki selisih progres fisik dan keuangan lebih dari 10 poin' });
   if (cntTelat > 0) findings.push({ tone: 'warn', text: cntTelat + ' paket masih di tahap persiapan atau pemilihan setelah Juni' });
@@ -969,17 +1063,28 @@ function _rcPengadaan(ctx) {
     return (b.deviasiRank - a.deviasiRank) || (b.kontrak - a.kontrak);
   });
 
+  var picOpts = _rcFilterOpts(lim.rows.map(function (r) { return r.pic === '\u2014' ? '' : r.pic; }));
+  var pkgFilters = [
+    { key: 'tahap', label: 'Tahap', options: _rcFilterOpts(lim.rows.map(function (r) { return r.tahap; })) },
+    { key: 'tenggatLabel', label: 'Status Tenggat', options: _rcFilterOpts(lim.rows.map(function (r) { return r.tenggatLabel; })) },
+    { key: 'jenis', label: 'Jenis', options: _rcFilterOpts(lim.rows.map(function (r) { return r.jenis; })) },
+    { key: '_flag', label: 'Perhatian', options: [{ value: 'Ya', label: 'Perlu Perhatian' }, { value: 'Tidak', label: 'Normal' }] }
+  ];
+  if (picOpts.length > 0) {
+    pkgFilters.splice(2, 0, { key: 'pic', label: 'PIC / PPK', options: picOpts });
+  }
+
   return {
     title: 'Rincian Pengadaan',
     source: { label: 'SIKAP', tone: 'sikap', connected: true, note: '' },
     summary: [
-      { label: 'Jumlah Paket', value: outRows.length, fmt: 'num', sub: cntKendala + ' mencatat kendala', tone: 'sikap' },
+      { label: 'Jumlah Paket', value: outRows.length, fmt: 'num', sub: cntSelesaiBast + ' selesai BAST \u00B7 ' + cntTerlambatBast + ' terlambat', tone: cntTerlambatBast > 0 ? 'warn' : 'sikap' },
       { label: 'Total Pagu Paket', value: totalPagu, fmt: 'rp', sub: 'Katalog pengadaan ' + ctx.year, tone: 'info' },
       { label: 'Total Nilai Kontrak', value: totalKontrak, fmt: 'rp', sub: 'Paket berkontrak', tone: 'sikap' },
       { label: 'Efisiensi Pengadaan', value: efisiensi, fmt: 'rp', sub: 'Selisih pagu dan kontrak', tone: efisiensi >= 0 ? 'ok' : 'warn' },
-      { label: 'Rata-rata Fisik', value: avgFisik, fmt: 'pct', sub: 'Capaian seluruh paket', tone: 'sikap' }
+      { label: 'Rata-rata Fisik', value: avgFisik, fmt: 'pct', sub: cntKritisBast > 0 ? (cntKritisBast + ' kontrak kritis BAST') : 'Capaian seluruh paket', tone: cntKritisBast > 0 ? 'warn' : 'sikap' }
     ],
-    findings: _rcSortFindings(findings),
+    findings: _rcSortFindings(findings).slice(0, 5),
     charts: [
       {
         id: 'pkt-tahap',
@@ -1008,27 +1113,25 @@ function _rcPengadaan(ctx) {
     sections: [{
       id: 'paket',
       title: 'Daftar Paket Pengadaan',
-      desc: 'Progres terbaru per paket pengadaan beserta deviasi fisik terhadap keuangan',
+      desc: 'Progres terbaru per paket pengadaan beserta target BAST dan deviasi fisik terhadap keuangan',
       columns: [
         { key: 'nama', label: 'Nama Paket', type: 'text', align: 'left' },
-        { key: 'jenis', label: 'Jenis', type: 'text', align: 'left' },
+        { key: 'pic', label: 'PIC / PPK', type: 'text', align: 'left' },
         { key: 'pagu', label: 'Pagu', type: 'rp', align: 'right' },
         { key: 'kontrak', label: 'Nilai Kontrak', type: 'rp', align: 'right' },
         { key: 'rekanan', label: 'Rekanan', type: 'text', align: 'left' },
         { key: 'tahap', label: 'Tahap', type: 'text', align: 'left' },
+        { key: 'targetBast', label: 'Target BAST', type: 'date', align: 'left' },
+        { key: 'tenggat', label: 'Tenggat', type: 'badge', align: 'center' },
         { key: 'fisik', label: 'Fisik', type: 'pct', align: 'right' },
         { key: 'keuPct', label: 'Keuangan', type: 'pct', align: 'right' },
         { key: 'deviasi', label: 'Kesesuaian', type: 'badge', align: 'center' },
         { key: 'kendala', label: 'Kendala', type: 'text', align: 'left' }
       ],
       rows: lim.rows,
-      filters: [
-        { key: 'tahap', label: 'Tahap', options: _rcFilterOpts(lim.rows.map(function (r) { return r.tahap; })) },
-        { key: 'jenis', label: 'Jenis', options: _rcFilterOpts(lim.rows.map(function (r) { return r.jenis; })) },
-        { key: '_flag', label: 'Perhatian', options: [{ value: 'Ya', label: 'Perlu Perhatian' }, { value: 'Tidak', label: 'Normal' }] }
-      ],
+      filters: pkgFilters,
       defaultSort: { key: 'deviasiRank', dir: 'desc' },
-      searchKeys: ['nama', 'rekanan', 'kendala'],
+      searchKeys: ['nama', 'pic', 'rekanan', 'noBast', 'kendala'],
       exportName: 'rincian-pengadaan-paket',
       truncated: lim.truncated,
       totalRows: lim.totalRows

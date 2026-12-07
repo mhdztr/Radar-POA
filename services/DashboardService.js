@@ -283,9 +283,14 @@ function dashboard_getOverview(token, filter) {
         connected: !!s.connected,
         indikatorKunci: 'Aset & Paket',
         capaian: _dashIntId(s.bmn.totalUnit) + ' unit \u00B7 ' + _dashIntId(s.paket.totalPaket) + ' paket',
-        pembanding: 'Rusak berat ' + s.bmn.kondisi.RUSAK_BERAT + ' \u00B7 Fisik ' + _dashFmtDecId(s.paket.avgProgresFisik, 1) + '%',
-        statusTeks: !s.connected ? 'Terputus' : (s.bmn.dalamPenghapusan > 0 ? (s.bmn.dalamPenghapusan + ' Penghapusan') : 'Terkendali'),
-        statusTone: !s.connected ? 'warn' : (s.bmn.kondisi.RUSAK_BERAT > 0 ? 'warn' : 'ok')
+        pembanding: 'Rusak berat ' + s.bmn.kondisi.RUSAK_BERAT + ' \u00B7 BAST ' + _dashIntId(s.paket.selesaiBastCount || 0) + '/' + _dashIntId(s.paket.totalPaket) + ' (' + _dashFmtDecId(s.paket.avgProgresFisik, 1) + '%)',
+        statusTeks: !s.connected ? 'Terputus'
+          : ((s.paket.terlambatCount || 0) > 0 ? (s.paket.terlambatCount + ' Kontrak Terlambat')
+            : ((s.paket.kritisCount || 0) > 0 ? (s.paket.kritisCount + ' Kontrak Kritis')
+              : (s.bmn.dalamPenghapusan > 0 ? (s.bmn.dalamPenghapusan + ' Penghapusan') : 'Terkendali'))),
+        statusTone: !s.connected ? 'warn'
+          : ((s.paket.terlambatCount || 0) > 0 ? 'crit'
+            : ((s.bmn.kondisi.RUSAK_BERAT > 0 || (s.paket.kritisCount || 0) > 0) ? 'warn' : 'ok'))
       },
       {
         unit: 'Pengawakan',

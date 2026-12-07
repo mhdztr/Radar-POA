@@ -268,10 +268,33 @@ function _aggIngestSikap(range, ytdRange, weekRange, months) {
   var pktRes = readSatelliteRows(keys, SHEET_SIKAP.PAKET_PROGRES, true);
   var pktRows = pktRes.rows || [];
   var totalNilaiKontrak = 0, totalRealisasiKeu = 0, sumFisik = 0;
+  var selesaiBastCount = 0, terlambatCount = 0, kritisCount = 0, adendumCount = 0;
+  var pktToday = new Date();
+  var pktTodayMs = new Date(pktToday.getFullYear(), pktToday.getMonth(), pktToday.getDate()).getTime();
+  var pktKritisHari = (typeof RC_THRESHOLD !== 'undefined' && RC_THRESHOLD.PAKET_KRITIS_HARI) ? RC_THRESHOLD.PAKET_KRITIS_HARI : 14;
+
   pktRows.forEach(function (r) {
     totalNilaiKontrak += _aggNum(r['NilaiKontrak']);
     totalRealisasiKeu += _aggNum(r['RealisasiKeuangan']);
     sumFisik += _aggNum(r['ProgresFisikPct']);
+    if ((parseInt(r['AdendumKe'], 10) || 0) > 0) adendumCount++;
+
+    var tahap = String(r['TahapPekerjaan'] || '').toUpperCase().trim();
+    var noBast = String(r['NomorBAST'] || '').trim();
+    if (tahap === 'SELESAI' || (tahap === 'BAST' && noBast)) {
+      selesaiBastCount++;
+    } else {
+      var tgtRaw = r['TglTargetBAST'] || r['TglSelesaiKontrak'];
+      if (tgtRaw) {
+        var dt = tgtRaw instanceof Date ? tgtRaw : new Date(String(tgtRaw).trim().substring(0, 10) + 'T00:00:00');
+        if (!isNaN(dt.getTime())) {
+          var tMs = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
+          var sisa = Math.round((tMs - pktTodayMs) / 86400000);
+          if (sisa < 0) terlambatCount++;
+          else if (sisa <= pktKritisHari) kritisCount++;
+        }
+      }
+    }
   });
   var avgProgresFisik = pktRows.length > 0 ? _aggRound(sumFisik / pktRows.length, 1) : 0;
 
@@ -340,7 +363,11 @@ function _aggIngestSikap(range, ytdRange, weekRange, months) {
       totalPaket: pktRows.length,
       totalNilaiKontrak: totalNilaiKontrak,
       totalRealisasiKeu: totalRealisasiKeu,
-      avgProgresFisik: avgProgresFisik
+      avgProgresFisik: avgProgresFisik,
+      selesaiBastCount: selesaiBastCount,
+      terlambatCount: terlambatCount,
+      kritisCount: kritisCount,
+      adendumCount: adendumCount
     },
     bmn: {
       totalUnit: bmnRows.length,

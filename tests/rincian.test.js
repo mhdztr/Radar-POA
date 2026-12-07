@@ -416,3 +416,61 @@ test('12. Domain Operasi: seluruh DATA_KAPAL, DATA_RUMPON, JADWAL_OPERASI, & QUA
   assert.equal(d.summary.find((s) => s.label === 'Kapal Ikan Asing').value, 2);
   assert.equal(d.summary.find((s) => s.label === 'Objek Rumpon & Ponton').value, 5);
 });
+
+test('13. Domain Pengadaan (Fase 1 Kontrak BAST): PPK/PIC, target BAST terlambat/kritis, selesai BAST, & nol token mentah', () => {
+  const sheets = buildRincianSheets(new Date(FIXED_NOW_MS));
+  const findLatestRow = (pid) => {
+    const matches = sheets.TX_Paket_Progres.filter((r) => r.Status === 'ACTIVE' && r.PaketID === pid);
+    return matches[matches.length - 1];
+  };
+  const nowRef = new Date(FIXED_NOW_MS);
+  const ymdOffset = (days) => {
+    const d = new Date(nowRef.getFullYear(), nowRef.getMonth(), nowRef.getDate() + days);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  Object.assign(findLatestRow('PKT-2026-001'), {
+    PIC_Kontrak: 'Pak Hamzah',
+    PPK: 'Pak Nanang',
+    TahapPekerjaan: 'PELAKSANAAN',
+    TglTargetBAST: ymdOffset(-5),
+    SumberDana: 'RM',
+    AdendumKe: 1
+  });
+  Object.assign(findLatestRow('PKT-2026-002'), {
+    PIC_Kontrak: 'Pak Oji',
+    PPK: 'Pak Nanang',
+    TahapPekerjaan: 'PELAKSANAAN',
+    TglTargetBAST: ymdOffset(6),
+    SumberDana: 'PNBP'
+  });
+  Object.assign(findLatestRow('PKT-2026-004'), {
+    PIC_Kontrak: 'Pak Hamzah',
+    TahapPekerjaan: 'BAST',
+    TglTargetBAST: ymdOffset(-2),
+    NomorBAST: 'BAST/101/POA/2026',
+    TglBAST: ymdOffset(-3)
+  });
+
+  const { ctx } = createRincianSandbox({ sheets });
+  const res = ctx.rincian_get('TOK_DIR', 'pengadaan', FILTER_JUN_2026);
+  assert.equal(res.success, true);
+  const d = res.data;
+  const rows = d.sections.find((s) => s.id === 'paket').rows;
+
+  const rowLate = rows.find((r) => r._id === 'PKT-2026-001');
+  assert.equal(rowLate.pic, 'Pak Hamzah');
+  assert.equal(rowLate.tenggat.tone, 'crit');
+  assert.match(rowLate.tenggat.text, /Terlambat 5 hr/);
+
+  const rowCrit = rows.find((r) => r._id === 'PKT-2026-002');
+  assert.equal(rowCrit.tenggat.tone, 'warn');
+  assert.match(rowCrit.tenggat.text, /Kritis H-6/);
+
+  const rowBast = rows.find((r) => r._id === 'PKT-2026-004');
+  assert.equal(rowBast.tenggat.tone, 'ok');
+  assert.equal(rowBast.tenggat.text, 'Selesai BAST');
+
+  assert.ok(d.findings.some((f) => /melewati target tanggal BAST/i.test(f.text)));
+  assert.ok(!/\b[A-Z]{2,}(?:_[A-Z0-9]+)+\b/.test(JSON.stringify(d)), 'Tidak boleh ada enum UPPER_SNAKE_CASE di output Rincian Pengadaan');
+});
