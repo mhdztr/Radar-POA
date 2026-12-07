@@ -1771,7 +1771,7 @@
       '</div>' +
       '<div class="chart-cell">' +
       '<div class="chart-cell-hd">' +
-      '<div class="chart-cell-title">WPPNRI Terpadat &amp; Armada Aktif</div>' +
+      '<div class="chart-cell-title">WPPNRI Kasus Terbanyak &amp; Armada Aktif</div>' +
       armDrillBtn +
       '</div>' +
       '<div class="ov-intel-panel" id="ov-wpp-fleet-panel"><div class="chart-empty">Memuat sebaran WPPNRI &amp; kapal aktif&hellip;</div></div>' +
@@ -2189,7 +2189,7 @@
       var maxWpp = topWpp.length ? (Number(topWpp[0].total) || 1) : 1;
       var wppBlock = '';
       if (opConn && topWpp.length) {
-        wppBlock = '<div class="ov-sub-hd">5 WPPNRI Penindakan Terpadat</div>' +
+        wppBlock = '<div class="ov-sub-hd">5 WPPNRI Kasus Pelanggaran Terbanyak</div>' +
           '<div class="ov-mini-list">' + topWpp.slice(0, 5).map(function (w) {
             var bw = Math.max(6, Math.round((Number(w.total) || 0) / maxWpp * 100));
             var lbl = _esc(w.label);
@@ -5055,6 +5055,7 @@
       '</tr></thead><tbody>' + rows + '</tbody></table></div>';
 
     _adnRenderLookerState(data.lookerTrigger || {});
+    _adnRenderWarmState(data.warmCacheTrigger || {});
   }
 
   function _adnRenderLookerState(trig) {
@@ -5147,6 +5148,66 @@
         _msg('adn-sat-msg', 'error', _failOrLogout(err) || 'Terjadi kesalahan. Coba lagi.');
       })
       .looker_setTriggerAktif(APP.token, next);
+  }
+
+  function _adnRenderWarmState(trig) {
+    var statusEl = document.getElementById('adn-warm-status');
+    var btnToggle = document.getElementById('btn-adn-warm-toggle');
+    var lastText = trig && trig.lastRunAt ? _fmtDateTimeId(trig.lastRunAt) : 'Belum pernah dijalankan';
+    if (statusEl) {
+      statusEl.textContent = (trig && trig.aktif)
+        ? 'Jadwal otomatis aktif (' + (trig.jadwal || 'Setiap 15 menit') + ') \u00b7 Pemanasan terakhir: ' + lastText
+        : 'Jadwal otomatis nonaktif (' + (trig && trig.jadwal ? trig.jadwal : 'Setiap 15 menit') + ') \u00b7 Pemanasan terakhir: ' + lastText;
+    }
+    if (btnToggle) {
+      btnToggle.textContent = (trig && trig.aktif) ? 'Matikan Jadwal 15 Menit' : 'Aktifkan Jadwal 15 Menit';
+      btnToggle._aktif = !!(trig && trig.aktif);
+    }
+  }
+
+  function _adnRunWarmCacheNow() {
+    var btn = document.getElementById('btn-adn-warm-run');
+    _setLoading(btn, true);
+    _msg('adn-sat-msg', null);
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        _setLoading(btn, false);
+        if (!res || !res.success) {
+          _msg('adn-sat-msg', 'error', (res && res.error) || 'Gagal memanaskan cache.');
+          return;
+        }
+        _adnRenderWarmState(res.data || {});
+        _msg('adn-sat-msg', 'success', 'Cache Ikhtisar & Rincian berhasil dipanaskan.');
+      })
+      .withFailureHandler(function (err) {
+        _setLoading(btn, false);
+        _msg('adn-sat-msg', 'error', _failOrLogout(err) || 'Terjadi kesalahan. Coba lagi.');
+      })
+      .radar_runWarmCacheNow(APP.token);
+  }
+
+  function _adnToggleWarmTrigger() {
+    var btn = document.getElementById('btn-adn-warm-toggle');
+    var next = !(btn && btn._aktif);
+    _setLoading(btn, true);
+    _msg('adn-sat-msg', null);
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        _setLoading(btn, false);
+        if (!res || !res.success) {
+          _msg('adn-sat-msg', 'error', (res && res.error) || 'Gagal mengubah jadwal Pre-Warmer.');
+          return;
+        }
+        _adnRenderWarmState(res.data || {});
+        _msg('adn-sat-msg', 'success', next ? 'Pre-Warmer cache 15 menit diaktifkan.' : 'Pre-Warmer cache otomatis dimatikan.');
+      })
+      .withFailureHandler(function (err) {
+        _setLoading(btn, false);
+        _msg('adn-sat-msg', 'error', _failOrLogout(err) || 'Terjadi kesalahan. Coba lagi.');
+      })
+      .radar_setWarmCacheTrigger(APP.token, next);
   }
 
   // ── TAB PENGINGAT MINGGUAN (SUPERADMIN) ───────────────────

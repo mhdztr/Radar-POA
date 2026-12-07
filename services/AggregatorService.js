@@ -16,8 +16,193 @@
  * paksa melalui radar_triggerSyncNow(token).
  */
 
-var _AGG_CACHE_TTL_SEC = 900; // 15 menit (ARCHITECTURE.md §4)
-var _AGG_VER_KEY       = 'RADAR_AGG_VERSION';
+var _AGG_CACHE_TTL_SEC       = 900; // 15 menit (ARCHITECTURE.md §4)
+var _AGG_VER_KEY             = 'RADAR_AGG_VERSION';
+var _AGG_CACHE_CHUNK_LEN     = 85000;
+var _AGG_SNAPSHOT_CHUNK_LEN  = 45000;
+var _AGG_SNAPSHOT_MAX_AGE_MS = 30 * 60 * 1000;
+
+// ===========================================================================
+// 3-TIER CACHING (CHUNKED RAM + SHEET SNAPSHOT + PRE-WARMER)
+// ===========================================================================
+
+function _aggCachePutChunked(key, obj, ttlSec) {
+  try {
+    var cache = CacheService.getScriptCache();
+    var json = JSON.stringify(obj);
+    var chunkLen = _AGG_CACHE_CHUNK_LEN;
+    var chunks = Math.ceil(json.length / chunkLen) || 1;
+    var map = {};
+    map[key + '_n'] = String(chunks);
+    for (var i = 0; i < chunks; i++) {
+      map[key + '_' + i] = json.substring(i * chunkLen, (i + 1) * chunkLen);
+    }
+    var ttl = ttlSec || _AGG_CACHE_TTL_SEC;
+    if (typeof cache.putAll === 'function') {
+      cache.putAll(map, ttl);
+    } else {
+      Object.keys(map).forEach(function (k) { cache.put(k, map[k], ttl); });
+    }
+    return chunks;
+  } catch (e) {
+    Logger.log('[_aggCachePutChunked] Cache put skipped: ' + e.message);
+    return 0;
+  }
+}
+
+function _aggCacheGetChunked(key) {
+  try {
+    var cache = CacheService.getScriptCache();
+    var nRaw = cache.get(key + '_n');
+    if (!nRaw) {
+      var legacy = cache.get(key);
+      if (legacy) {
+        try { return JSON.parse(legacy); } catch (eLeg) { return null; }
+      }
+      return null;
+    }
+    var n = parseInt(nRaw, 10);
+    if (!n || n < 1) return null;
+    var keys = [];
+    for (var i = 0; i < n; i++) keys.push(key + '_' + i);
+    var got = (typeof cache.getAll === 'function')
+      ? cache.getAll(keys)
+      : keys.reduce(function (acc, k) { acc[k] = cache.get(k); return acc; }, {});
+    var parts = [];
+    for (var j = 0; j < n; j++) {
+      var part = got[key + '_' + j];
+      if (part === null || part === undefined) return null;
+      parts.push(part);
+    }
+    return JSON.parse(parts.join(''));
+  } catch (e) {
+    return null;
+  }
+}
+
+function _aggIsDefaultMonthlyFilter(f) {
+  if (!f || f.mode !== 'monthly') return false;
+  var now = new Date();
+  return Number(f.month) === (now.getMonth() + 1) && Number(f.year) === now.getFullYear();
+}
+
+function _aggSnapshotKey(f) {
+  return 'AGG_DEFAULT_' + (f && f.year ? f.year : '') + '_' + (f && f.month ? f.month : '');
+}
+
+function _aggSnapshotRead(snapshotKey, expectedVer, maxAgeMs) {
+  try {
+    if (typeof openTransaksiSheet !== 'function' || typeof SHEET_PUSAT === 'undefined' || !SHEET_PUSAT.CACHE_SNAPSHOT) {
+      return null;
+    }
+    var sheet = openTransaksiSheet(SHEET_PUSAT.CACHE_SNAPSHOT);
+    if (!sheet) return null;
+    var rows = sheetToObjects(sheet);
+    if (!rows || rows.length === 0) return null;
+
+    var matched = rows.filter(function (r) {
+      return String(r['SnapshotKey'] || '') === String(snapshotKey);
+    });
+    if (!matched.length) return null;
+
+    var first = matched[0];
+    if (expectedVer && String(first['AggVersion'] || '') !== String(expectedVer)) {
+      return null;
+    }
+    var limitAge = maxAgeMs || _AGG_SNAPSHOT_MAX_AGE_MS;
+    var upd = new Date(first['UpdatedAt']);
+    if (isNaN(upd.getTime()) || (Date.now() - upd.getTime()) > limitAge) {
+      return null;
+    }
+
+    var totalChunks = parseInt(first['TotalChunks'], 10) || 0;
+    if (!totalChunks || matched.length !== totalChunks) return null;
+
+    matched.sort(function (a, b) {
+      return (parseInt(a['ChunkIndex'], 10) || 0) - (parseInt(b['ChunkIndex'], 10) || 0);
+    });
+    var joined = matched.map(function (r) { return String(r['PayloadChunk'] || ''); }).join('');
+    return JSON.parse(joined);
+  } catch (e) {
+    Logger.log('[_aggSnapshotRead] ' + e.message);
+    return null;
+  }
+}
+
+function _aggSnapshotWrite(snapshotKey, obj, ver) {
+  try {
+    if (typeof openTransaksiSheet !== 'function' || typeof SHEET_PUSAT === 'undefined' || !SHEET_PUSAT.CACHE_SNAPSHOT) {
+      return false;
+    }
+    var sheet = openTransaksiSheet(SHEET_PUSAT.CACHE_SNAPSHOT);
+    if (!sheet) return false;
+
+    var json = JSON.stringify(obj);
+    var chunkLen = _AGG_SNAPSHOT_CHUNK_LEN;
+    var total = Math.ceil(json.length / chunkLen) || 1;
+    var nowIso = new Date().toISOString();
+
+    var data = sheet.getDataRange().getValues();
+    var headers = (data && data.length > 0 && data[0].length >= 6)
+      ? data[0]
+      : ['SnapshotKey', 'ChunkIndex', 'TotalChunks', 'PayloadChunk', 'AggVersion', 'UpdatedAt'];
+    var kept = [];
+    for (var r = 1; r < data.length; r++) {
+      if (String(data[r][0] || '') !== String(snapshotKey)) {
+        kept.push(data[r]);
+      }
+    }
+    for (var i = 0; i < total; i++) {
+      kept.push([
+        snapshotKey,
+        i,
+        total,
+        json.substring(i * chunkLen, (i + 1) * chunkLen),
+        String(ver || '0'),
+        nowIso
+      ]);
+    }
+    var out = [headers].concat(kept);
+    var oldLastRow = sheet.getLastRow();
+    sheet.getRange(1, 1, out.length, headers.length).setValues(out);
+    if (oldLastRow > out.length) {
+      sheet.getRange(out.length + 1, 1, oldLastRow - out.length, headers.length).clearContent();
+    }
+    return true;
+  } catch (e) {
+    Logger.log('[_aggSnapshotWrite] ' + e.message);
+    return false;
+  }
+}
+
+function _aggSnapshotClear(snapshotKey) {
+  try {
+    if (typeof openTransaksiSheet !== 'function' || typeof SHEET_PUSAT === 'undefined' || !SHEET_PUSAT.CACHE_SNAPSHOT) {
+      return false;
+    }
+    var sheet = openTransaksiSheet(SHEET_PUSAT.CACHE_SNAPSHOT);
+    if (!sheet) return false;
+    var data = sheet.getDataRange().getValues();
+    if (!data || data.length <= 1) return true;
+    var headers = data[0];
+    var kept = [];
+    if (snapshotKey) {
+      for (var r = 1; r < data.length; r++) {
+        if (String(data[r][0] || '') !== String(snapshotKey)) kept.push(data[r]);
+      }
+    }
+    var out = [headers].concat(kept);
+    var oldLastRow = sheet.getLastRow();
+    sheet.getRange(1, 1, out.length, headers.length).setValues(out);
+    if (oldLastRow > out.length) {
+      sheet.getRange(out.length + 1, 1, oldLastRow - out.length, headers.length).clearContent();
+    }
+    return true;
+  } catch (e) {
+    Logger.log('[_aggSnapshotClear] ' + e.message);
+    return false;
+  }
+}
 
 // ===========================================================================
 // CACHE VERSIONING & SYNC ENDPOINTS
@@ -56,6 +241,7 @@ function radar_triggerSyncNow(token, filter) {
 
     _aggBumpVersion();
     try { bumpTxVersion('SYNC_MANUAL'); } catch (ignore) {}
+    _aggSnapshotClear();
 
     var payload = agg_collectAll(filter, true);
     logAudit(session.userId, 'SYNC_MANUAL', 'ALL_SATELLITES', 'AGGREGATOR',
@@ -108,19 +294,26 @@ function agg_collectAll(filter, forceRefresh) {
     ? ('range_' + (f.dateFrom || '') + '_' + (f.dateTo || ''))
     : ('monthly_' + (f.year || '') + '_' + (f.month || ''));
 
-  var cache = CacheService.getScriptCache();
-  var cacheKey = 'RADAR_AGG_V' + _aggGetVersion() + '_' + _dashTxVer() + '_' + filterKey;
+  var aggVer = _aggGetVersion();
+  var txVer = _dashTxVer();
+  var verToken = aggVer + '_' + txVer;
+  var cacheKey = 'RADAR_AGG_V' + verToken + '_' + filterKey;
 
   if (!forceRefresh) {
-    var cached = cache.get(cacheKey);
-    if (cached) {
-      try {
-        var parsed = JSON.parse(cached);
-        if (parsed) {
-          parsed.meta.fromCache = true;
-          return parsed;
-        }
-      } catch (eParse) {}
+    var cached = _aggCacheGetChunked(cacheKey);
+    if (cached && cached.meta) {
+      cached.meta.fromCache = true;
+      cached.meta.cacheTier = 1;
+      return cached;
+    }
+    if (_aggIsDefaultMonthlyFilter(f)) {
+      var snap = _aggSnapshotRead(_aggSnapshotKey(f), verToken, _AGG_SNAPSHOT_MAX_AGE_MS);
+      if (snap && snap.meta) {
+        snap.meta.fromCache = true;
+        snap.meta.cacheTier = 2;
+        _aggCachePutChunked(cacheKey, snap, _AGG_CACHE_TTL_SEC);
+        return snap;
+      }
     }
   }
 
@@ -152,6 +345,7 @@ function agg_collectAll(filter, forceRefresh) {
     meta: {
       syncedAt: new Date().toISOString(),
       fromCache: false,
+      cacheTier: 3,
       cacheTtlSec: _AGG_CACHE_TTL_SEC,
       periodeAktif: getCurrentPeriode(),
       year: year
@@ -170,10 +364,9 @@ function agg_collectAll(filter, forceRefresh) {
     operasi: operasi
   };
 
-  try {
-    cache.put(cacheKey, JSON.stringify(result), _AGG_CACHE_TTL_SEC);
-  } catch (eCache) {
-    Logger.log('[agg_collectAll] Cache put skipped: ' + eCache.message);
+  _aggCachePutChunked(cacheKey, result, _AGG_CACHE_TTL_SEC);
+  if (_aggIsDefaultMonthlyFilter(f)) {
+    _aggSnapshotWrite(_aggSnapshotKey(f), result, verToken);
   }
 
   return result;
@@ -926,5 +1119,189 @@ function _aggRowInWeek(r, weekRange) {
   var ts = new Date(r['Timestamp']);
   if (isNaN(ts.getTime())) return false;
   return ts >= weekRange.startDate && ts <= weekRange.endDate;
+}
+
+// ===========================================================================
+// BACKGROUND PRE-WARMER & TRIGGER MANAGEMENT (FASE 2 — R-3)
+// ===========================================================================
+
+/**
+ * Entry point trigger terjadwal setiap 15 menit untuk memanaskan Tier-1 RAM Cache,
+ * Tier-2 Sheet Snapshot, dan cache satelit/domain Rincian agar loading Ikhtisar < 1,5s.
+ */
+function radar_scheduledWarmCache() {
+  var lock = (typeof LockService !== 'undefined') ? LockService.getScriptLock() : null;
+  var acquired = !lock || lock.tryLock(1000);
+  if (!acquired) {
+    Logger.log('[radar_scheduledWarmCache] Dilewati: proses pemanasan sebelumnya masih berjalan.');
+    return { success: true, skipped: true, reason: 'LOCK_BUSY' };
+  }
+  try {
+    var now = new Date();
+    var defaultMonthlyFilter = {
+      mode: 'monthly',
+      month: now.getMonth() + 1,
+      year: now.getFullYear()
+    };
+    var agg = agg_collectAll(defaultMonthlyFilter, true);
+    var warmedDomains = [];
+    if (typeof rincian_warmCache === 'function') {
+      warmedDomains = rincian_warmCache(defaultMonthlyFilter) || [];
+    }
+    var runAt = new Date().toISOString();
+    try {
+      PropertiesService.getScriptProperties().setProperty(PROP_KEY.WARM_CACHE_LAST_RUN, runAt);
+    } catch (eProp) {}
+    return {
+      success: true,
+      syncedAt: agg && agg.meta ? agg.meta.syncedAt : runAt,
+      lastRunAt: runAt,
+      warmedDomains: warmedDomains
+    };
+  } catch (e) {
+    Logger.log('[radar_scheduledWarmCache] GAGAL: ' + e.message);
+    return { success: false, error: e.message };
+  } finally {
+    if (lock && acquired) {
+      try { lock.releaseLock(); } catch (eRel) {}
+    }
+  }
+}
+
+function _aggWarmTriggerState() {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty(PROP_KEY.WARM_CACHE_TRIGGER_ID);
+  var aktif = false;
+
+  if (id && typeof ScriptApp !== 'undefined') {
+    var triggers = ScriptApp.getProjectTriggers();
+    for (var i = 0; i < triggers.length; i++) {
+      if (triggers[i].getUniqueId() === id) {
+        aktif = true;
+        break;
+      }
+    }
+    if (!aktif) props.deleteProperty(PROP_KEY.WARM_CACHE_TRIGGER_ID);
+  }
+
+  return {
+    aktif: aktif,
+    jadwal: 'Setiap 15 menit',
+    lastRunAt: props.getProperty(PROP_KEY.WARM_CACHE_LAST_RUN) || null
+  };
+}
+
+function _aggInstallWarmTrigger() {
+  _aggRemoveWarmTrigger();
+  if (typeof ScriptApp === 'undefined') return;
+  var trigger = ScriptApp.newTrigger('radar_scheduledWarmCache')
+    .timeBased()
+    .everyMinutes(15)
+    .create();
+  PropertiesService.getScriptProperties().setProperty(PROP_KEY.WARM_CACHE_TRIGGER_ID, trigger.getUniqueId());
+}
+
+function _aggRemoveWarmTrigger() {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty(PROP_KEY.WARM_CACHE_TRIGGER_ID);
+  try {
+    if (typeof ScriptApp !== 'undefined') {
+      var triggers = ScriptApp.getProjectTriggers();
+      for (var i = 0; i < triggers.length; i++) {
+        var isTarget = (id && triggers[i].getUniqueId() === id) ||
+          (typeof triggers[i].getHandlerFunction === 'function' && triggers[i].getHandlerFunction() === 'radar_scheduledWarmCache');
+        if (isTarget) ScriptApp.deleteTrigger(triggers[i]);
+      }
+    }
+  } catch (e) {
+    Logger.log('[_aggRemoveWarmTrigger] ' + e.message);
+  }
+  props.deleteProperty(PROP_KEY.WARM_CACHE_TRIGGER_ID);
+}
+
+/**
+ * Ambil status Pre-Warmer Cache Otomatis (SUPERADMIN only).
+ * @param {string} token
+ */
+function radar_getWarmCacheSettings(token) {
+  try {
+    var session = _requireSession(token);
+    assertScope(session, [ROLE.SUPERADMIN], null);
+    return { success: true, data: _aggWarmTriggerState() };
+  } catch (e) {
+    Logger.log('[radar_getWarmCacheSettings] ' + e.message);
+    return { success: false, error: e.message };
+  }
+}
+
+/**
+ * Aktifkan atau nonaktifkan trigger Pre-Warmer setiap 15 menit (SUPERADMIN only).
+ * @param {string} token
+ * @param {boolean} aktif
+ */
+function radar_setWarmCacheTrigger(token, aktif) {
+  try {
+    return withLock(function () {
+      var session = _requireSession(token);
+      assertScope(session, [ROLE.SUPERADMIN], null);
+
+      if (aktif === true) {
+        _aggInstallWarmTrigger();
+      } else if (aktif === false) {
+        _aggRemoveWarmTrigger();
+      } else {
+        return { success: false, error: 'Nilai aktif tidak valid.' };
+      }
+
+      logAudit(
+        session.userId,
+        'UPDATE',
+        'CACHE_PREWARMER',
+        'SYSTEM_WARM_TRIGGER',
+        'Pre-Warmer cache otomatis ' + (aktif ? 'diaktifkan (setiap 15 menit)' : 'dinonaktifkan') + ' oleh Superadmin.'
+      );
+
+      return { success: true, data: _aggWarmTriggerState() };
+    });
+  } catch (e) {
+    Logger.log('[radar_setWarmCacheTrigger] ' + e.message);
+    return { success: false, error: e.message };
+  }
+}
+
+/**
+ * Jalankan Pre-Warmer Cache secara langsung (SUPERADMIN only).
+ * @param {string} token
+ */
+function radar_runWarmCacheNow(token) {
+  try {
+    var session = _requireSession(token);
+    assertScope(session, [ROLE.SUPERADMIN], null);
+
+    var res = radar_scheduledWarmCache();
+    if (!res || res.success === false) {
+      return { success: false, error: (res && res.error) || 'Gagal memanaskan cache.' };
+    }
+
+    logAudit(
+      session.userId,
+      'SYNC_MANUAL',
+      'CACHE_PREWARMER',
+      'MANUAL_WARM',
+      'Pre-Warmer cache dijalankan manual (' + (res.syncedAt || '-') + ').'
+    );
+
+    return {
+      success: true,
+      data: Object.assign({}, _aggWarmTriggerState(), {
+        skipped: !!res.skipped,
+        syncedAt: res.syncedAt || null,
+        warmedDomains: res.warmedDomains || []
+      })
+    };
+  } catch (e) {
+    Logger.log('[radar_runWarmCacheNow] ' + e.message);
+    return { success: false, error: e.message };
+  }
 }
 

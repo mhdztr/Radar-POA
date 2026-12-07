@@ -16,6 +16,7 @@
 
 var _RC_CACHE_TTL_SEC = 900;
 var _RC_CACHE_CHUNK_LEN = 90000;
+var _RC_EXEC_SAT_MEM = {};
 var _RC_MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 var _RC_MONTHS_FULL = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
@@ -38,6 +39,7 @@ function _rcBuilders() {
 
 function rincian_get(token, domain, filter) {
   try {
+    _RC_EXEC_SAT_MEM = {};
     _rcAssert(token);
     var d = String(domain || '').trim();
     var builders = _rcBuilders();
@@ -157,6 +159,66 @@ function _rcCacheGet(key) {
   } catch (e) {
     return null;
   }
+}
+
+/**
+ * Pembacaan satelit ter-cache (in-execution memory + CacheService berpotongan)
+ * agar domain seperti Armada, Awak, & Operasi tidak membuka ulang spreadsheet yang sama.
+ */
+function _rcReadSatCached(satKeys, sheetName, activeOnly) {
+  var aggV = (typeof _aggGetVersion === 'function') ? _aggGetVersion() : '0';
+  var txV = (typeof _dashTxVer === 'function') ? _dashTxVer() : '0';
+  var primary = Array.isArray(satKeys) ? satKeys.join('|') : String(satKeys || '');
+  var memKey = 'RC_SAT_' + aggV + '_' + txV + '_' + primary + '_' + sheetName + '_' + (activeOnly ? '1' : '0');
+
+  if (_RC_EXEC_SAT_MEM[memKey]) return _RC_EXEC_SAT_MEM[memKey];
+
+  var cached = _rcCacheGet(memKey);
+  if (cached && cached.connected) {
+    _RC_EXEC_SAT_MEM[memKey] = cached;
+    return cached;
+  }
+
+  var res = readSatelliteRows(satKeys, sheetName, activeOnly);
+  if (res && res.connected) {
+    try {
+      var safeCopy = JSON.parse(JSON.stringify(res));
+      _rcCachePut(memKey, safeCopy);
+      _RC_EXEC_SAT_MEM[memKey] = safeCopy;
+      return safeCopy;
+    } catch (eCopy) {
+      _RC_EXEC_SAT_MEM[memKey] = res;
+    }
+  }
+  return res;
+}
+
+/**
+ * Memanaskan cache Rincian domain populer untuk filter aktif (dipanggil Pre-Warmer).
+ */
+function rincian_warmCache(filter) {
+  _RC_EXEC_SAT_MEM = {};
+  var f = filter || { mode: 'monthly', month: new Date().getMonth() + 1, year: new Date().getFullYear() };
+  var domains = ['anggaran', 'pengadaan', 'armada', 'awak', 'operasi'];
+  var builders = _rcBuilders();
+  var ctx = _rcContext(f);
+  var warmed = [];
+  for (var i = 0; i < domains.length; i++) {
+    var d = domains[i];
+    if (!builders[d]) continue;
+    try {
+      var data = builders[d](ctx);
+      data.domain = d;
+      data.generatedAt = new Date().toISOString();
+      data.periodeLabel = ctx.periodeLabel;
+      data.fromCache = false;
+      _rcCachePut(_rcCacheKey(d, f), data);
+      warmed.push(d);
+    } catch (eDom) {
+      Logger.log('[rincian_warmCache] ' + d + ': ' + eDom.message);
+    }
+  }
+  return warmed;
 }
 
 // ===========================================================================
@@ -388,7 +450,7 @@ function _rcReadLookupMap(satKeys, sheetName, idCol, labelCol, fallbackPrefixStr
   } catch (eM) { }
   if (Object.keys(map).length === 0 && satKeys) {
     try {
-      var sRes = readSatelliteRows(satKeys, sheetName, false);
+      var sRes = _rcReadSatCached(satKeys, sheetName, false);
       fill(sRes.rows);
     } catch (eS) { }
   }
@@ -403,8 +465,8 @@ function _rcReadLookupMap(satKeys, sheetName, idCol, labelCol, fallbackPrefixStr
 
 function _rcSafeManningMetrics(kapalMap, todayStr) {
   var nakhodaKeys = [PROP_KEY.NAKHODA_SS_ID, PROP_KEY.AWAK_SS_ID];
-  var tgsRes = readSatelliteRows(nakhodaKeys, SHEET_NAKHODA.PENUGASAN_KAPAL, true);
-  var manRes = readSatelliteRows(nakhodaKeys, SHEET_NAKHODA.MASTER_SAFE_MANNING, false);
+  var tgsRes = _rcReadSatCached(nakhodaKeys, SHEET_NAKHODA.PENUGASAN_KAPAL, true);
+  var manRes = _rcReadSatCached(nakhodaKeys, SHEET_NAKHODA.MASTER_SAFE_MANNING, false);
   if ((!tgsRes.connected && !tgsRes.ssId) || !(manRes.rows || []).length) {
     return { available: false, byKapal: {} };
   }
@@ -483,7 +545,7 @@ function _rcSafeManningMetrics(kapalMap, todayStr) {
 
 function _rcAnggaran(ctx) {
   var keys = [PROP_KEY.SIKAP_SS_ID, PROP_KEY.TU_SS_ID];
-  var res = readSatelliteRows(keys, SHEET_SIKAP.TATA_USAHA, true);
+  var res = _rcReadSatCached(keys, SHEET_SIKAP.TATA_USAHA, true);
   if (!res.connected && !res.ssId) {
     return _rcDisconnected('SIKAP', 'sikap', 'Rincian Anggaran');
   }
@@ -863,12 +925,12 @@ function _rcComputePaketTenggat(r, todayDate, kritisHari) {
 
 function _rcPengadaan(ctx) {
   var keys = [PROP_KEY.SIKAP_SS_ID, PROP_KEY.TU_SS_ID];
-  var pktRes = readSatelliteRows(keys, SHEET_SIKAP.PAKET_PROGRES, true);
+  var pktRes = _rcReadSatCached(keys, SHEET_SIKAP.PAKET_PROGRES, true);
   if (!pktRes.connected && !pktRes.ssId) {
     return _rcDisconnected('SIKAP', 'sikap', 'Rincian Pengadaan');
   }
 
-  var mRes = readSatelliteRows(keys, SHEET_SIKAP.MASTER_PAKET, false);
+  var mRes = _rcReadSatCached(keys, SHEET_SIKAP.MASTER_PAKET, false);
   var masterMap = {};
   (mRes.rows || []).forEach(function (m) {
     var pid = String(m['PaketID'] || '').trim();
@@ -1146,12 +1208,12 @@ function _rcPengadaan(ctx) {
 
 function _rcBmn(ctx) {
   var keys = [PROP_KEY.SIKAP_SS_ID, PROP_KEY.TU_SS_ID];
-  var asetRes = readSatelliteRows(keys, SHEET_SIKAP.BMN_ASET, true);
+  var asetRes = _rcReadSatCached(keys, SHEET_SIKAP.BMN_ASET, true);
   if (!asetRes.connected && !asetRes.ssId) {
     return _rcDisconnected('SIKAP', 'sikap', 'Rincian Aset BMN');
   }
 
-  var hpsRes = readSatelliteRows(keys, SHEET_SIKAP.BMN_PENGHAPUSAN, true);
+  var hpsRes = _rcReadSatCached(keys, SHEET_SIKAP.BMN_PENGHAPUSAN, true);
   var kapalMap = _rcKapalMap();
   var resolveLokasi = _rcReadLookupMap(keys, 'Master_Lokasi_UPT', 'LokasiID', 'NamaLokasi', /^UPT-/i);
   var resolveKategori = _rcReadLookupMap(keys, 'Master_BMN_Kategori', 'KodeKategori', 'NamaKategori', /^KAT-/i);
@@ -1464,16 +1526,16 @@ function _rcBmn(ctx) {
 
 function _rcAwak(ctx) {
   var nakhodaKeys = [PROP_KEY.NAKHODA_SS_ID, PROP_KEY.AWAK_SS_ID];
-  var aknRes = readSatelliteRows(nakhodaKeys, SHEET_NAKHODA.PENGAWAKAN_AKN, true);
+  var aknRes = _rcReadSatCached(nakhodaKeys, SHEET_NAKHODA.PENGAWAKAN_AKN, true);
   if (!aknRes.connected && !aknRes.ssId) {
     return _rcDisconnected('Nakhoda', 'nakhoda', 'Rincian Awak Kapal');
   }
 
-  var awakRes = readSatelliteRows(nakhodaKeys, SHEET_NAKHODA.MASTER_AWAK, false);
-  var srtRes = readSatelliteRows(nakhodaKeys, SHEET_NAKHODA.PELATIHAN_AWAK, true);
-  var kegRes = readSatelliteRows(nakhodaKeys, SHEET_NAKHODA.PENGAWAKAN_KEGIATAN, true);
+  var awakRes = _rcReadSatCached(nakhodaKeys, SHEET_NAKHODA.MASTER_AWAK, false);
+  var srtRes = _rcReadSatCached(nakhodaKeys, SHEET_NAKHODA.PELATIHAN_AWAK, true);
+  var kegRes = _rcReadSatCached(nakhodaKeys, SHEET_NAKHODA.PENGAWAKAN_KEGIATAN, true);
   var sikapKeys = [PROP_KEY.SIKAP_SS_ID, PROP_KEY.TU_SS_ID];
-  var pegMasterRes = readSatelliteRows(sikapKeys, SHEET_SIKAP.PEGAWAI_MASTER, false);
+  var pegMasterRes = _rcReadSatCached(sikapKeys, SHEET_SIKAP.PEGAWAI_MASTER, false);
   var kapalMap = _rcKapalMap();
 
   var resolvePangkalan = _rcReadLookupMap(nakhodaKeys, 'Master_Lokasi_UPT', 'LokasiID', 'NamaLokasi', /^UPT-/i);
@@ -1933,7 +1995,7 @@ function _rcArmada(ctx) {
   var manning = _rcSafeManningMetrics(kapalMap, ctx.todayStr);
 
   var sikapKeys = [PROP_KEY.SIKAP_SS_ID, PROP_KEY.TU_SS_ID];
-  var bmnRes = readSatelliteRows(sikapKeys, SHEET_SIKAP.BMN_ASET, true);
+  var bmnRes = _rcReadSatCached(sikapKeys, SHEET_SIKAP.BMN_ASET, true);
   var sikapConnected = !!(bmnRes.connected || bmnRes.ssId);
   var bmnByKapal = {};
   (bmnRes.rows || []).forEach(function (b) {
@@ -2098,7 +2160,7 @@ function _rcOpCleanVal(v) {
 
 function _rcOperasi(ctx) {
   var opKeys = [PROP_KEY.OPERASI_SS_ID];
-  var kapalRes = readSatelliteRows(opKeys, SHEET_OPERASI.DATA_KAPAL, false);
+  var kapalRes = _rcReadSatCached(opKeys, SHEET_OPERASI.DATA_KAPAL, false);
   if (!kapalRes.connected && !kapalRes.ssId) {
     return {
       title: 'Rincian Operasi & Penindakan',
@@ -2107,10 +2169,10 @@ function _rcOperasi(ctx) {
     };
   }
 
-  var rumponRes = readSatelliteRows(opKeys, SHEET_OPERASI.DATA_RUMPON, false);
-  var jadwalRes = readSatelliteRows(opKeys, SHEET_OPERASI.JADWAL_OPERASI, false);
-  var qKapalRes = readSatelliteRows(opKeys, SHEET_OPERASI.QUALITY_KAPAL, false);
-  var qRumponRes = readSatelliteRows(opKeys, SHEET_OPERASI.QUALITY_RUMPON, false);
+  var rumponRes = _rcReadSatCached(opKeys, SHEET_OPERASI.DATA_RUMPON, false);
+  var jadwalRes = _rcReadSatCached(opKeys, SHEET_OPERASI.JADWAL_OPERASI, false);
+  var qKapalRes = _rcReadSatCached(opKeys, SHEET_OPERASI.QUALITY_KAPAL, false);
+  var qRumponRes = _rcReadSatCached(opKeys, SHEET_OPERASI.QUALITY_RUMPON, false);
 
   var kapalRowsRaw = kapalRes.rows || [];
   var rumponRowsRaw = rumponRes.rows || [];
@@ -2692,20 +2754,20 @@ function _rcKepatuhan(ctx) {
   });
 
   // Tarik baris SIKAP & Nakhoda
-  var tuRes = readSatelliteRows([PROP_KEY.SIKAP_SS_ID, PROP_KEY.TU_SS_ID], SHEET_SIKAP.TATA_USAHA, true);
+  var tuRes = _rcReadSatCached([PROP_KEY.SIKAP_SS_ID, PROP_KEY.TU_SS_ID], SHEET_SIKAP.TATA_USAHA, true);
   var sikapConn = !!(tuRes.connected || tuRes.ssId);
 
   var nakKeys = [PROP_KEY.NAKHODA_SS_ID, PROP_KEY.AWAK_SS_ID];
-  var aknRes = readSatelliteRows(nakKeys, SHEET_NAKHODA.PENGAWAKAN_AKN, true);
-  var kegRes = readSatelliteRows(nakKeys, SHEET_NAKHODA.PENGAWAKAN_KEGIATAN, true);
-  var kfmRes = readSatelliteRows(nakKeys, SHEET_NAKHODA.KONFIRMASI_MINGGUAN, true);
+  var aknRes = _rcReadSatCached(nakKeys, SHEET_NAKHODA.PENGAWAKAN_AKN, true);
+  var kegRes = _rcReadSatCached(nakKeys, SHEET_NAKHODA.PENGAWAKAN_KEGIATAN, true);
+  var kfmRes = _rcReadSatCached(nakKeys, SHEET_NAKHODA.KONFIRMASI_MINGGUAN, true);
   var nakhodaConn = !!(aknRes.connected || aknRes.ssId);
   var nakhodaRows = [].concat(aknRes.rows || [], kegRes.rows || [], kfmRes.rows || []);
 
   var opKeys = [PROP_KEY.OPERASI_SS_ID];
-  var opKapalRes = readSatelliteRows(opKeys, SHEET_OPERASI.DATA_KAPAL, false);
-  var opRumponRes = readSatelliteRows(opKeys, SHEET_OPERASI.DATA_RUMPON, false);
-  var opJadwalRes = readSatelliteRows(opKeys, SHEET_OPERASI.JADWAL_OPERASI, false);
+  var opKapalRes = _rcReadSatCached(opKeys, SHEET_OPERASI.DATA_KAPAL, false);
+  var opRumponRes = _rcReadSatCached(opKeys, SHEET_OPERASI.DATA_RUMPON, false);
+  var opJadwalRes = _rcReadSatCached(opKeys, SHEET_OPERASI.JADWAL_OPERASI, false);
   var opConn = !!(opKapalRes.connected || opKapalRes.ssId);
   var opRows = [].concat(opKapalRes.rows || [], opRumponRes.rows || [], opJadwalRes.rows || []).map(function (r) {
     var dtOp = _rcOpDate(r['TANGGAL_PEMERIKSAAN'] || r['TANGGAL_OPERASI'] || r['CREATED_AT']);

@@ -394,6 +394,8 @@ function _autoCreatePusatSheet(ss, sheetName) {
     headers = STD_COLS.concat(['JudulKegiatan', 'Tanggal', 'Deskripsi', 'PihakHadir', 'EvidenceUrl']);
   } else if (sheetName === SHEET_PUSAT.EVIDENCE) {
     headers = ['EvidenceID', 'RefSheet', 'RefRowID', 'DriveFileID', 'FileName', 'FileType', 'SourceMode', 'UploadedBy', 'UploadedAt'];
+  } else if (sheetName === SHEET_PUSAT.CACHE_SNAPSHOT) {
+    headers = ['SnapshotKey', 'ChunkIndex', 'TotalChunks', 'PayloadChunk', 'AggVersion', 'UpdatedAt'];
   }
   if (!headers) return null;
   var created = ss.insertSheet(sheetName);

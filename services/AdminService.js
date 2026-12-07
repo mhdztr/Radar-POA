@@ -389,6 +389,18 @@ function _adnGetLookerStateSnapshot(props) {
   };
 }
 
+function _adnGetWarmStateSnapshot() {
+  if (typeof _aggWarmTriggerState === 'function') {
+    return _aggWarmTriggerState();
+  }
+  var props = PropertiesService.getScriptProperties();
+  return {
+    aktif: !!props.getProperty(PROP_KEY.WARM_CACHE_TRIGGER_ID),
+    jadwal: 'Setiap 15 menit',
+    lastRunAt: props.getProperty(PROP_KEY.WARM_CACHE_LAST_RUN) || null
+  };
+}
+
 /**
  * Ambil konfigurasi & status konektivitas 5 satelit + Data Mart Looker Studio.
  * Hanya SUPERADMIN.
@@ -407,7 +419,8 @@ function admin_getSatelliteConfig(token) {
       data: {
         pusatId: ids.pusatId || '',
         items: _adnBuildSatelliteStatus(props),
-        lookerTrigger: _adnGetLookerStateSnapshot(props)
+        lookerTrigger: _adnGetLookerStateSnapshot(props),
+        warmCacheTrigger: _adnGetWarmStateSnapshot()
       }
     };
   } catch (e) {
@@ -479,7 +492,8 @@ function admin_saveSatelliteConfig(token, params) {
           changed: updatedKeys.length > 0,
           updatedKeys: updatedKeys,
           items: _adnBuildSatelliteStatus(props),
-          lookerTrigger: _adnGetLookerStateSnapshot(props)
+          lookerTrigger: _adnGetLookerStateSnapshot(props),
+          warmCacheTrigger: _adnGetWarmStateSnapshot()
         }
       };
     });

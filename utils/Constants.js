@@ -34,7 +34,8 @@ var SHEET_OPERASI = {
 // ===========================================================================
 var SHEET_PUSAT = {
   KEGIATAN_DIREKTORAT: 'TX_KegiatanDirektorat',
-  EVIDENCE:            'TX_Evidence'
+  EVIDENCE:            'TX_Evidence',
+  CACHE_SNAPSHOT:      'Cache_Snapshot_Ikhtisar'
 };
 
 var SHEET_TX = SHEET_PUSAT;
@@ -254,8 +255,10 @@ var PROP_KEY = {
   INTEL_SS_ID:         'INTEL_SS_ID',
   PANTAU_SS_ID:        'PANTAU_SS_ID',
   SETUP_COMPLETED:     'SETUP_COMPLETED',
-  CARTO_API_KEY:       'CARTO_API_KEY',
-  REMINDER_TRIGGER_ID: 'REMINDER_TRIGGER_ID'
+  CARTO_API_KEY:         'CARTO_API_KEY',
+  REMINDER_TRIGGER_ID:   'REMINDER_TRIGGER_ID',
+  WARM_CACHE_TRIGGER_ID: 'WARM_CACHE_TRIGGER_ID',
+  WARM_CACHE_LAST_RUN:   'WARM_CACHE_LAST_RUN'
 };
 
 function getCartoApiKey() {
