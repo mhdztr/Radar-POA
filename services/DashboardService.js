@@ -410,10 +410,20 @@ function dashboard_getOverview(token, filter) {
       }
     };
 
+    var ikuSummary = null;
+    if (typeof _ikuComputeSummary === 'function') {
+      try {
+        ikuSummary = _ikuComputeSummary((agg.meta && agg.meta.year) || new Date().getFullYear(), null);
+      } catch (eIku) {
+        Logger.log('[dashboard_getOverview] ikuSummary skipped: ' + eIku.message);
+      }
+    }
+
     var data = {
       periode: agg.meta.periodeAktif,
       meta: agg.meta,
       satellites: agg.satellites,
+      ikuSummary: ikuSummary,
       headline: headline,
       divisi: divisi,
       executiveGrid: executiveGrid,

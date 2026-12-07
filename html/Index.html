@@ -601,6 +601,103 @@
     </div>
   </div>
 
+  <!-- =========================================================
+     MODAL — Kelola & Kunci Cut-Off IKU Triwulan (Fase 2 R-1)
+     ========================================================= -->
+  <div class="n-overlay n-hidden" id="modal-iku">
+    <div class="n-modal nd-modal">
+      <div class="n-modal-hd-head">
+        <div>
+          <h2>Kelola &amp; Kunci Cut-Off IKU Triwulan</h2>
+          <div class="nd-modal-sub">Angka capaian per triwulan dikunci agar konsisten saat rapat pimpinan</div>
+        </div>
+        <button type="button" class="n-iconbtn-x" data-ico="x" title="Tutup" aria-label="Tutup" onclick="_ikuCloseModal()"></button>
+      </div>
+      <div class="n-modal-hd-scroll">
+        <div class="iku-m-controls">
+          <div class="form-grp">
+            <label for="iku-m-tahun">Tahun</label>
+            <select id="iku-m-tahun" class="n-input" onchange="_ikuModalSwitchTw()">
+              <option value="2025">2025</option>
+              <option value="2026" selected>2026</option>
+              <option value="2027">2027</option>
+            </select>
+          </div>
+          <div class="form-grp">
+            <label for="iku-m-tw">Triwulan</label>
+            <select id="iku-m-tw" class="n-input" onchange="_ikuModalSwitchTw()">
+              <option value="TW1">Triwulan I (s.d. 31 Mar)</option>
+              <option value="TW2">Triwulan II (s.d. 30 Jun)</option>
+              <option value="TW3">Triwulan III (s.d. 30 Sep)</option>
+              <option value="TW4">Triwulan IV (s.d. 31 Des)</option>
+            </select>
+          </div>
+          <div class="form-grp">
+            <label for="iku-m-cutoff">Tanggal Cut-Off</label>
+            <input type="date" id="iku-m-cutoff" class="n-input date-picker-locked" onkeydown="return false"
+              onpaste="return false" ondrop="return false" onclick="_openDatePicker(this)"
+              onfocus="_openDatePicker(this)">
+          </div>
+        </div>
+
+        <div id="iku-m-lock-banner" class="iku-m-lock-banner"></div>
+        <div id="iku-m-lock-actions" class="iku-m-lock-actions"></div>
+        <div id="iku-m-msg" class="n-msg"></div>
+
+        <div class="n-table-wrap">
+          <table class="n-table n-table-full">
+            <thead>
+              <tr>
+                <th>Kode</th>
+                <th>Indikator Kinerja Utama</th>
+                <th>Target</th>
+                <th>Realisasi</th>
+                <th>Capaian</th>
+                <th>Catatan Analisis</th>
+              </tr>
+            </thead>
+            <tbody id="iku-m-tbody">
+              <tr><td colspan="6" class="n-pad-muted">Memuat data IKU&hellip;</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <details class="nd-adv-box mt-md" id="iku-m-add-box">
+          <summary class="nd-adv-toggle">Tambah Indikator Kinerja Utama (Master IKU)</summary>
+          <div class="nd-adv-body">
+            <div class="form-grid-2">
+              <div class="form-grp">
+                <label for="iku-new-kode">Kode IKU</label>
+                <input type="text" id="iku-new-kode" class="n-input" placeholder="IKU-06">
+              </div>
+              <div class="form-grp">
+                <label for="iku-new-satuan">Satuan</label>
+                <input type="text" id="iku-new-satuan" class="n-input" placeholder="% / Indeks / Hari" value="%">
+              </div>
+            </div>
+            <div class="form-grp">
+              <label for="iku-new-nama">Nama Indikator Kinerja Utama</label>
+              <input type="text" id="iku-new-nama" class="n-input" placeholder="Nama resmi IKU sesuai Renstra">
+            </div>
+            <div class="iku-m-targets-grid">
+              <div class="form-grp"><label for="iku-new-t1">Target TW I</label><input type="number" step="0.1" id="iku-new-t1" class="n-input" value="75"></div>
+              <div class="form-grp"><label for="iku-new-t2">Target TW II</label><input type="number" step="0.1" id="iku-new-t2" class="n-input" value="80"></div>
+              <div class="form-grp"><label for="iku-new-t3">Target TW III</label><input type="number" step="0.1" id="iku-new-t3" class="n-input" value="85"></div>
+              <div class="form-grp"><label for="iku-new-t4">Target TW IV</label><input type="number" step="0.1" id="iku-new-t4" class="n-input" value="90"></div>
+            </div>
+            <div class="ctl-row ctl-sm">
+              <button type="button" class="btn-outline" id="btn-iku-add-master" onclick="_ikuSaveNewMaster()">Simpan Indikator Baru</button>
+            </div>
+          </div>
+        </details>
+      </div>
+      <div class="ctl-row ctl-md nd-modal-foot">
+        <button type="button" class="btn-secondary" onclick="_ikuCloseModal()">Tutup</button>
+        <button type="button" class="btn-primary" id="btn-iku-save" onclick="_ikuSaveCapaian()">Simpan Capaian TW</button>
+      </div>
+    </div>
+  </div>
+
   <div id="n-toaster" aria-live="polite" aria-atomic="true"></div>
 
   <?!= html_include('html/WppGeoData'); ?>

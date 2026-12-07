@@ -396,6 +396,10 @@ function _autoCreatePusatSheet(ss, sheetName) {
     headers = ['EvidenceID', 'RefSheet', 'RefRowID', 'DriveFileID', 'FileName', 'FileType', 'SourceMode', 'UploadedBy', 'UploadedAt'];
   } else if (sheetName === SHEET_PUSAT.CACHE_SNAPSHOT) {
     headers = ['SnapshotKey', 'ChunkIndex', 'TotalChunks', 'PayloadChunk', 'AggVersion', 'UpdatedAt'];
+  } else if (sheetName === SHEET_PUSAT.MASTER_IKU) {
+    headers = ['IkuID', 'Tahun', 'KodeIKU', 'NamaIKU', 'Satuan', 'TargetTW1', 'TargetTW2', 'TargetTW3', 'TargetTW4', 'PIC_DivisiID', 'SumberManual', 'Urutan', 'IsActive'];
+  } else if (sheetName === SHEET_PUSAT.IKU_CAPAIAN) {
+    headers = STD_COLS.concat(['IkuID', 'Tahun', 'Triwulan', 'TanggalCutOff', 'Realisasi', 'PersenCapaian', 'StatusCutOff', 'CatatanAnalisis', 'LockedBy', 'LockedAt']);
   }
   if (!headers) return null;
   var created = ss.insertSheet(sheetName);

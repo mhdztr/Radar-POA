@@ -49,7 +49,10 @@
       'TIDAK_MELAPOR': 'Tidak melapor',
       'SELESAI_BAST': 'Selesai BAST',
       'ON_TRACK': 'Sesuai Jadwal',
-      'TANPA_TARGET': 'Belum Diisi'
+      'TANPA_TARGET': 'Belum Diisi',
+      'FINAL_LOCKED': 'Terkunci (Final)',
+      'DRAFT': 'Draf',
+      'BELUM_ADA': 'Belum Diisi'
     };
 
     var _PII_KEYS = {
@@ -866,6 +869,7 @@
 
     var _OV_SCOPES = [
       { id: 'ringkasan', label: 'Ringkasan Capaian & Unit Kerja', defaultOn: true, needsDomain: null },
+      { id: 'iku_triwulan', label: 'Capaian IKU Cut-Off Triwulan', defaultOn: true, needsDomain: null },
       { id: 'ops_ringkas', label: 'Ringkasan Operasi (KII/KIA, Negara & WPP)', defaultOn: true, needsDomain: null },
       { id: 'armada_wpp', label: 'Sebaran Armada per WPPNRI', defaultOn: true, needsDomain: null },
       { id: 'armada_kapal', label: 'Daftar Lengkap 34 Kapal Pengawas', defaultOn: false, needsDomain: null },
@@ -880,7 +884,7 @@
     ];
 
     var _OV_PRESETS = [
-      { id: 'ringkasan', label: 'Ringkasan Lengkap', hal: 'Laporan Ikhtisar Kinerja Operasional', items: ['ringkasan', 'ops_ringkas', 'armada_wpp'] },
+      { id: 'ringkasan', label: 'Ringkasan Lengkap', hal: 'Laporan Ikhtisar Kinerja Operasional', items: ['ringkasan', 'iku_triwulan', 'ops_ringkas', 'armada_wpp'] },
       { id: 'div_tu', label: 'Tata Usaha', hal: 'Laporan Kinerja Tata Usaha (Anggaran, Pengadaan & BMN)', items: ['tu_anggaran', 'tu_pengadaan', 'tu_bmn'], rbac: true },
       { id: 'div_awak', label: 'Pengawakan', hal: 'Laporan Kinerja Pengawakan dan Sertifikasi Awak Kapal', items: ['awak_detail'], rbac: true },
       { id: 'div_armada', label: 'Armada', hal: 'Laporan Kesiapan Armada dan 20 Pangkalan PSDKP', items: ['armada_wpp', 'armada_kapal', 'armada_pangkalan'] },
@@ -1065,6 +1069,35 @@
             { key: 'statusTeks', label: 'Status' }
           ],
           rows: grid,
+          forceInline: true
+        });
+      }
+
+      var iku = d.ikuSummary || null;
+      if ((has.ringkasan || has.iku_triwulan) && iku && iku.items && iku.items.length) {
+        var ikuRows = iku.items.map(function (it) {
+          return {
+            kodeIku: it.kodeIku || '-',
+            namaIku: it.namaIku || '-',
+            satuan: it.satuan || '-',
+            targetTw: (it.targetTw !== null && it.targetTw !== undefined) ? _ndIdDec(it.targetTw, 1) : '-',
+            realisasi: it.hasRealisasi ? _ndIdDec(it.realisasi, 1) : '-',
+            persenCapaian: it.hasRealisasi ? (_ndIdDec(it.persenCapaian, 1) + '%') : '-',
+            catatanAnalisis: it.catatanAnalisis ? _ndHumanizeTokens(it.catatanAnalisis) : '-'
+          };
+        });
+        tables.push({
+          title: 'Capaian Indikator Kinerja Utama (IKU) - ' + (iku.triwulanLabel || _ndHumanPeriode(iku.triwulanAktif || '')),
+          columns: [
+            { key: 'kodeIku', label: 'Kode' },
+            { key: 'namaIku', label: 'Indikator Kinerja Utama' },
+            { key: 'satuan', label: 'Satuan' },
+            { key: 'targetTw', label: 'Target' },
+            { key: 'realisasi', label: 'Realisasi' },
+            { key: 'persenCapaian', label: 'Capaian' },
+            { key: 'catatanAnalisis', label: 'Catatan Analisis' }
+          ],
+          rows: ikuRows,
           forceInline: true
         });
       }

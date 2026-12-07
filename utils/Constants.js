@@ -35,7 +35,9 @@ var SHEET_OPERASI = {
 var SHEET_PUSAT = {
   KEGIATAN_DIREKTORAT: 'TX_KegiatanDirektorat',
   EVIDENCE:            'TX_Evidence',
-  CACHE_SNAPSHOT:      'Cache_Snapshot_Ikhtisar'
+  CACHE_SNAPSHOT:      'Cache_Snapshot_Ikhtisar',
+  MASTER_IKU:          'Master_IKU',
+  IKU_CAPAIAN:         'TX_IKU_Capaian'
 };
 
 var SHEET_TX = SHEET_PUSAT;

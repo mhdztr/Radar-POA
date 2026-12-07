@@ -7869,4 +7869,554 @@
       margin-bottom: 2.5mm;
     }
   }
+
+  /* =========================================================
+     MODUL IKU CUT-OFF TRIWULAN (FASE 2 R-1)
+     ========================================================= */
+  .iku-panel-card {
+    padding: 18px 20px;
+  }
+
+  .iku-panel-hd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+
+  .iku-panel-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .iku-panel-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .iku-badge-lock {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: #E8F5F1;
+    color: #0F766E;
+    border: 1px solid #BFE3D8;
+  }
+
+  .iku-badge-draft {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: #FEF3C7;
+    color: #92400E;
+    border: 1px solid #FDE68A;
+  }
+
+  .iku-tw-tabs {
+    display: inline-flex;
+    align-items: center;
+    background: var(--n-surface-2, #F1F5F9);
+    border: 1px solid var(--n-border, #E2E8F0);
+    border-radius: 8px;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .iku-tw-btn {
+    border: none;
+    background: transparent;
+    color: var(--n-text-muted, #475569);
+    height: var(--ctl-h-sm);
+    padding: 0 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .iku-tw-btn.is-active {
+    background: #FFFFFF;
+    color: #0E1722;
+    box-shadow: 0 1px 2px rgba(14, 23, 34, 0.08);
+  }
+
+  .iku-summary-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: #F8FAFC;
+    border: 1px solid var(--n-border, #E2E8F0);
+    margin-bottom: 14px;
+    font-size: 12px;
+    color: var(--n-text-muted, #475569);
+  }
+
+  .iku-summary-bar strong {
+    color: #0E1722;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .iku-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 12px;
+  }
+
+  .iku-card {
+    background: #FFFFFF;
+    border: 1px solid var(--n-border, #E2E8F0);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .iku-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .iku-kode {
+    font-size: 12px;
+    font-weight: 700;
+    color: #0B4F6C;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .iku-pct-pill {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .iku-pct-pill.is-ok { background: #ECFDF5; color: #047857; }
+  .iku-pct-pill.is-warn { background: #FFFBEB; color: #B45309; }
+  .iku-pct-pill.is-crit { background: #FEF2F2; color: #B91C1C; }
+  .iku-pct-pill.is-neutral { background: #F1F5F9; color: #475569; }
+
+  .iku-nama {
+    font-size: 13px;
+    font-weight: 600;
+    color: #0E1722;
+    line-height: 1.35;
+  }
+
+  .iku-meta-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--n-text-muted, #64748B);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .iku-meta-row strong {
+    font-size: 15px;
+    color: #0E1722;
+  }
+
+  .iku-prog-track {
+    width: 100%;
+    height: 6px;
+    background: #E2E8F0;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .iku-prog-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: #0F766E;
+  }
+
+  .iku-prog-fill.is-warn { background: #D97706; }
+  .iku-prog-fill.is-crit { background: #DC2626; }
+  .iku-prog-fill.is-neutral { background: #94A3B8; }
+
+  .iku-note {
+    font-size: 12px;
+    color: #475569;
+    line-height: 1.35;
+  }
+
+  .iku-m-controls {
+    display: grid;
+    grid-template-columns: 110px 1fr 170px;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .iku-m-targets-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .iku-m-lock-banner {
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    margin-bottom: 10px;
+    border: 1px solid #E2E8F0;
+    background: #F8FAFC;
+    color: #0E1722;
+  }
+
+  .iku-m-lock-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+
+  /* =========================================================
+     MODE LAYAR TV PAK DIR (#tv — FASE 2 R-2, 16:9 ZERO SCROLL)
+     ========================================================= */
+  body.tv-mode {
+    overflow: hidden;
+    background: #F1F5F9;
+  }
+
+  body.tv-mode #app-topbar,
+  body.tv-mode #app-nav-bar,
+  body.tv-mode #app-dock,
+  body.tv-mode #dock-more-mask,
+  body.tv-mode #dock-more-sheet,
+  body.tv-mode #reminder-strip,
+  body.tv-mode #page-header,
+  body.tv-mode #page-finding {
+    display: none;
+  }
+
+  body.tv-mode .app-main {
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  body.tv-mode .page-content {
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .tv-shell {
+    height: 100vh;
+    box-sizing: border-box;
+    padding: 10px 16px;
+    display: grid;
+    grid-template-rows: 48px auto minmax(0, 1fr);
+    gap: 10px;
+    background: #F1F5F9;
+    overflow: hidden;
+  }
+
+  .tv-topbar {
+    height: 48px;
+    background: #0E1722;
+    color: #FFFFFF;
+    border-radius: 10px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .tv-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .tv-brand-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+
+  .tv-brand-sub {
+    font-size: 12px;
+    color: #CBD5E1;
+    white-space: nowrap;
+  }
+
+  .tv-top-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .tv-clock {
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #F8FAFC;
+    background: rgba(255, 255, 255, 0.1);
+    padding: 4px 10px;
+    border-radius: 6px;
+  }
+
+  .tv-sync-badge {
+    font-size: 12px;
+    color: #E2E8F0;
+    background: rgba(15, 118, 110, 0.35);
+    border: 1px solid rgba(94, 234, 212, 0.35);
+    padding: 4px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .tv-exit-btn {
+    background: #FFFFFF;
+    color: #0E1722;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    padding: 0 12px;
+    height: var(--ctl-h-sm);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .tv-kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .tv-kpi-card {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .tv-kpi-lbl {
+    font-size: 12px;
+    font-weight: 600;
+    color: #475569;
+  }
+
+  .tv-kpi-val {
+    font-size: clamp(22px, 1.9vw, 32px);
+    font-weight: 800;
+    color: #0E1722;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tv-kpi-sub {
+    font-size: 12px;
+    color: #64748B;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tv-main-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+    gap: 10px;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .tv-col-left,
+  .tv-col-right {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .tv-card {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .tv-map-card {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .tv-card-hd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+  }
+
+  .tv-card-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #0E1722;
+  }
+
+  .tv-map-wrap {
+    flex: 1;
+    min-height: 0;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #E2E8F0;
+  }
+
+  .tv-map-canvas {
+    width: 100%;
+    height: 100%;
+    min-height: 180px;
+  }
+
+  .tv-ops-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 8px;
+    flex-shrink: 0;
+  }
+
+  .tv-ops-pill {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    color: #475569;
+  }
+
+  .tv-ops-pill strong {
+    display: block;
+    font-size: 14px;
+    color: #0E1722;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tv-iku-card {
+    flex: 1.25;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .tv-iku-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    overflow: hidden;
+    flex: 1;
+  }
+
+  .tv-iku-item {
+    display: grid;
+    grid-template-columns: 54px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+  }
+
+  .tv-iku-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: #0E1722;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tv-iku-val {
+    font-size: 12px;
+    font-weight: 700;
+    color: #0E1722;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .tv-sat-card {
+    flex: 0.85;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .tv-sat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .tv-sat-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    font-size: 12px;
+  }
+
+  .tv-sat-lbl {
+    font-weight: 600;
+    color: #0E1722;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tv-sat-val {
+    font-weight: 700;
+    color: #0B4F6C;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
 </style>

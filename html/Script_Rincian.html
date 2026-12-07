@@ -55,6 +55,7 @@
   }
 
   function _routeRincian() {
+    if (typeof _tvTeardown === 'function') _tvTeardown();
     if (!_rcCanAccess()) {
       _routeTo('overview');
       return;
