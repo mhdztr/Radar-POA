@@ -70,6 +70,558 @@ function _ikuNum(v) {
   return isNaN(n) ? 0 : n;
 }
 
+function _ikuCleanText(v) {
+  if (v === null || v === undefined) return '';
+  return String(v).replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function _ikuParseNumberNullable(v) {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v === 'number') return isNaN(v) ? null : v;
+  var s = _ikuCleanText(v);
+  if (!s || s === '-' || s === '\u2014') return null;
+  var m = s.match(/-?\d[\d.,]*/);
+  if (!m) return null;
+  var tok = m[0];
+  var hasDot = tok.indexOf('.') !== -1;
+  var hasComma = tok.indexOf(',') !== -1;
+  if (hasDot && hasComma) {
+    tok = tok.replace(/\./g, '').replace(',', '.');
+  } else if (hasComma) {
+    tok = tok.replace(',', '.');
+  } else if (hasDot && /^-?\d{1,3}(\.\d{3})+$/.test(tok)) {
+    tok = tok.replace(/\./g, '');
+  }
+  var n = parseFloat(tok);
+  return isNaN(n) ? null : n;
+}
+
+function _ikuDecodeXmlEntities(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&#x([0-9a-fA-F]+);/g, function (_, hex) { return String.fromCharCode(parseInt(hex, 16)); })
+    .replace(/&#(\d+);/g, function (_, dec) { return String.fromCharCode(parseInt(dec, 10)); })
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+function _ikuColRefToIndex(colLetters) {
+  var s = String(colLetters || '').toUpperCase();
+  var idx = 0;
+  for (var i = 0; i < s.length; i++) {
+    var code = s.charCodeAt(i);
+    if (code >= 65 && code <= 90) {
+      idx = idx * 26 + (code - 64);
+    }
+  }
+  return idx > 0 ? idx - 1 : 0;
+}
+
+function _ikuGetAttr(attrs, name) {
+  if (!attrs) return '';
+  var re = new RegExp('(?:^|\\s)(?:[a-zA-Z0-9_]+:)?' + name + '=["\']([^"\']*)["\']', 'i');
+  var m = attrs.match(re);
+  return m ? _ikuDecodeXmlEntities(m[1]) : '';
+}
+
+function _ikuExtractSheetRowsXml(xmlStr, sharedStrings) {
+  var rows = [];
+  if (!xmlStr) return rows;
+  var rowRe = /<row\b([^>]*)>([\s\S]*?)<\/row>/g;
+  var rowM;
+  var fallbackRowIdx = 0;
+  while ((rowM = rowRe.exec(xmlStr)) !== null) {
+    var rowAttrs = rowM[1] || '';
+    var rowBody = rowM[2] || '';
+    var rAttr = _ikuGetAttr(rowAttrs, 'r');
+    var rowIdx = rAttr ? (parseInt(rAttr, 10) - 1) : fallbackRowIdx;
+    fallbackRowIdx = rowIdx + 1;
+    if (rowIdx < 0) continue;
+    while (rows.length <= rowIdx) rows.push([]);
+
+    var cellRe = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
+    var cellM;
+    var fallbackCol = 0;
+    while ((cellM = cellRe.exec(rowBody)) !== null) {
+      var cAttrs = cellM[1] || '';
+      var cBody = cellM[2] || '';
+      var ref = _ikuGetAttr(cAttrs, 'r');
+      var colIdx = fallbackCol;
+      if (ref) {
+        var colPart = ref.replace(/\d+/g, '');
+        if (colPart) colIdx = _ikuColRefToIndex(colPart);
+      }
+      fallbackCol = colIdx + 1;
+
+      var tType = _ikuGetAttr(cAttrs, 't');
+      var val = '';
+      if (tType === 'inlineStr') {
+        var itRe = /<t\b[^>]*>([\s\S]*?)<\/t>/g;
+        var itM;
+        var parts = [];
+        while ((itM = itRe.exec(cBody)) !== null) {
+          parts.push(_ikuDecodeXmlEntities(itM[1]));
+        }
+        val = parts.join('');
+      } else {
+        var vM = cBody.match(/<v\b[^>]*>([\s\S]*?)<\/v>/);
+        var rawV = vM ? _ikuDecodeXmlEntities(vM[1]) : '';
+        if (tType === 's' && rawV !== '') {
+          var ssIdx = parseInt(rawV, 10);
+          val = (!isNaN(ssIdx) && sharedStrings[ssIdx] !== undefined) ? sharedStrings[ssIdx] : '';
+        } else {
+          val = rawV;
+        }
+      }
+      while (rows[rowIdx].length <= colIdx) rows[rowIdx].push('');
+      rows[rowIdx][colIdx] = val;
+    }
+  }
+  return rows;
+}
+
+function _ikuParseXlsxZipEntries(entriesMap, preferredSheetName) {
+  var keys = Object.keys(entriesMap || {});
+  var findEntry = function (suffix) {
+    var sufLow = suffix.toLowerCase();
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i].toLowerCase() === sufLow || keys[i].toLowerCase().endsWith('/' + sufLow)) {
+        return entriesMap[keys[i]];
+      }
+    }
+    return '';
+  };
+
+  // 1. Parse sharedStrings.xml
+  var sharedStrings = [];
+  var ssXml = findEntry('xl/sharedStrings.xml');
+  if (ssXml) {
+    var siRe = /<si\b([^>]*?)(?:\/>|>([\s\S]*?)<\/si>)/g;
+    var siM;
+    while ((siM = siRe.exec(ssXml)) !== null) {
+      var siBody = siM[2] || '';
+      if (!siBody) {
+        sharedStrings.push('');
+        continue;
+      }
+      var tRe = /<t\b[^>]*>([\s\S]*?)<\/t>/g;
+      var tM;
+      var txt = [];
+      while ((tM = tRe.exec(siBody)) !== null) {
+        txt.push(_ikuDecodeXmlEntities(tM[1]));
+      }
+      sharedStrings.push(txt.join(''));
+    }
+  }
+
+  // 2. Map sheet name -> target xml via workbook.xml & workbook.xml.rels
+  var wbXml = findEntry('xl/workbook.xml');
+  var relsXml = findEntry('xl/_rels/workbook.xml.rels');
+  var relMap = {};
+  if (relsXml) {
+    var relRe = /<Relationship\b([^>]*?)\/?\s*>/g;
+    var rM;
+    while ((rM = relRe.exec(relsXml)) !== null) {
+      var rId = _ikuGetAttr(rM[1], 'Id');
+      var tgt = _ikuGetAttr(rM[1], 'Target');
+      if (rId && tgt) {
+        var normTgt = tgt.replace(/^\/+/, '');
+        if (normTgt.toLowerCase().indexOf('xl/') !== 0) normTgt = 'xl/' + normTgt;
+        relMap[rId] = normTgt;
+      }
+    }
+  }
+
+  var sheets = [];
+  if (wbXml) {
+    var shRe = /<sheet\b([^>]*?)\/?\s*>/g;
+    var sM;
+    while ((sM = shRe.exec(wbXml)) !== null) {
+      var shName = _ikuGetAttr(sM[1], 'name');
+      var rid = _ikuGetAttr(sM[1], 'id');
+      var target = rid && relMap[rid] ? relMap[rid] : '';
+      sheets.push({ name: shName, target: target });
+    }
+  }
+
+  var chosen = null;
+  var prefLow = String(preferredSheetName || '').trim().toLowerCase();
+  if (prefLow) {
+    for (var s = 0; s < sheets.length; s++) {
+      if (sheets[s].name.trim().toLowerCase() === prefLow) {
+        chosen = sheets[s];
+        break;
+      }
+    }
+  }
+  if (!chosen && sheets.length) {
+    for (var f = 0; f < sheets.length; f++) {
+      var xmlCand = sheets[f].target ? findEntry(sheets[f].target) : '';
+      if (xmlCand && xmlCand.indexOf('<row') !== -1) {
+        chosen = sheets[f];
+        break;
+      }
+    }
+    if (!chosen) chosen = sheets[0];
+  }
+
+  var targetXml = '';
+  var outSheetName = chosen ? chosen.name : (preferredSheetName || 'Sheet1');
+  if (chosen && chosen.target) {
+    targetXml = findEntry(chosen.target);
+  }
+  if (!targetXml) {
+    targetXml = findEntry('xl/worksheets/sheet1.xml');
+  }
+
+  return {
+    sheetName: outSheetName,
+    rows: _ikuExtractSheetRowsXml(targetXml, sharedStrings)
+  };
+}
+
+function _ikuResolveExternalFileId() {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var propKey = (typeof PROP_KEY !== 'undefined' && PROP_KEY.IKU_SS_ID) ? PROP_KEY.IKU_SS_ID : 'IKU_SS_ID';
+    var val = String(props.getProperty(propKey) || '').trim();
+    if (val === '__DISABLED__') return '';
+    if (val) return val;
+  } catch (e) {}
+  return (typeof DEFAULT_IKU_SS_ID !== 'undefined') ? String(DEFAULT_IKU_SS_ID || '').trim() : '';
+}
+
+function _ikuReadExternalSource(fileId, forceRefresh) {
+  if (!fileId) return null;
+  var cacheKey = 'IKU_EXT_V1_' + fileId;
+  if (!forceRefresh) {
+    try {
+      var cached = CacheService.getScriptCache().get(cacheKey);
+      if (cached) return JSON.parse(cached);
+    } catch (eCacheGet) {}
+  }
+
+  var prefSheet = (typeof DEFAULT_IKU_SHEET_NAME !== 'undefined' && DEFAULT_IKU_SHEET_NAME)
+    ? DEFAULT_IKU_SHEET_NAME : 'Level 2';
+  var payload = null;
+
+  // Jalur 1: Native Google Sheet (SpreadsheetApp.openById)
+  if (typeof SpreadsheetApp !== 'undefined' && typeof SpreadsheetApp.openById === 'function') {
+    try {
+      var ss = SpreadsheetApp.openById(fileId);
+      if (ss) {
+        var sheet = ss.getSheetByName(prefSheet);
+        if (!sheet) {
+          var allSheets = ss.getSheets();
+          for (var i = 0; i < allSheets.length; i++) {
+            if (allSheets[i].getLastRow() > 0) {
+              sheet = allSheets[i];
+              break;
+            }
+          }
+          if (!sheet && allSheets.length) sheet = allSheets[0];
+        }
+        if (sheet) {
+          var vals = sheet.getLastRow() > 0 ? sheet.getDataRange().getValues() : [];
+          payload = {
+            fileId: fileId,
+            fileName: typeof ss.getName === 'function' ? String(ss.getName() || '') : 'Spreadsheet IKU',
+            sheetName: sheet.getName(),
+            sourceMode: 'GSHEET_READONLY',
+            updatedAt: _ikuFmtIso(new Date()),
+            rows: vals.map(function (r) {
+              return r.map(function (cell) {
+                return (cell instanceof Date) ? _ikuFmtIso(cell) : cell;
+              });
+            })
+          };
+        }
+      }
+    } catch (eSs) {
+      // File Office (.xlsx) akan melempar exception di sini -> lanjut ke Jalur 2
+    }
+  }
+
+  // Jalur 2: File Excel (.xlsx) di Google Drive via DriveApp + Utilities.unzip (100% read-only)
+  if (!payload && typeof DriveApp !== 'undefined' && typeof DriveApp.getFileById === 'function' &&
+      typeof Utilities !== 'undefined' && typeof Utilities.unzip === 'function') {
+    try {
+      var file = DriveApp.getFileById(fileId);
+      if (file) {
+        var blob = file.getBlob();
+        var zipBlob = typeof blob.copyBlob === 'function' ? blob.copyBlob() : blob;
+        if (typeof zipBlob.setContentType === 'function') {
+          zipBlob.setContentType('application/zip');
+        }
+        var blobs = Utilities.unzip(zipBlob);
+        var entriesMap = {};
+        for (var b = 0; b < blobs.length; b++) {
+          var bName = String(blobs[b].getName() || '');
+          var low = bName.toLowerCase();
+          if (low.indexOf('.xml') !== -1 || low.indexOf('.rels') !== -1) {
+            entriesMap[bName] = blobs[b].getDataAsString('UTF-8');
+          }
+        }
+        var parsed = _ikuParseXlsxZipEntries(entriesMap, prefSheet);
+        if (parsed && parsed.rows && parsed.rows.length) {
+          var lu = typeof file.getLastUpdated === 'function' ? file.getLastUpdated() : null;
+          payload = {
+            fileId: fileId,
+            fileName: typeof file.getName === 'function' ? String(file.getName() || 'Capaian Kinerja 2026.xlsx') : 'Capaian Kinerja 2026.xlsx',
+            sheetName: parsed.sheetName,
+            sourceMode: 'XLSX_DRIVE_READONLY',
+            updatedAt: lu ? _ikuFmtIso(lu) : _ikuFmtIso(new Date()),
+            rows: parsed.rows
+          };
+        }
+      }
+    } catch (eDrive) {
+      Logger.log('[_ikuReadExternalSource Drive] ' + eDrive.message);
+    }
+  }
+
+  if (payload) {
+    try {
+      CacheService.getScriptCache().put(cacheKey, JSON.stringify(payload), 600);
+    } catch (eCachePut) {}
+  }
+  return payload;
+}
+
+function _ikuDetectExternalColumns(aoa) {
+  var hdrIdx = -1;
+  var colNo = 1, colNama = 2, colSatuan = 3;
+  var targetCols = { TW1: 4, TW2: 5, TW3: 6, TW4: 7 };
+  var capCols = { TW1: 8, TW2: 9, TW3: 10, TW4: 11 };
+
+  for (var r = 0; r < Math.min(aoa.length, 15); r++) {
+    var row = aoa[r] || [];
+    for (var c = 0; c < row.length; c++) {
+      var cell = _ikuCleanText(row[c]).toUpperCase();
+      if (cell.indexOf('INDIKATOR KINERJA') !== -1) {
+        hdrIdx = r;
+        colNama = c;
+        break;
+      }
+    }
+    if (hdrIdx !== -1) break;
+  }
+  if (hdrIdx === -1) return null;
+
+  var hRow = aoa[hdrIdx] || [];
+  var twHits = { TW1: [], TW2: [], TW3: [], TW4: [] };
+  for (var c2 = 0; c2 < hRow.length; c2++) {
+    var lbl = _ikuCleanText(hRow[c2]).toUpperCase();
+    if (lbl === 'NO') colNo = c2;
+    else if (lbl === 'SATUAN') colSatuan = c2;
+    var twTok = _ikuNormalizeTw(lbl);
+    if (twTok) twHits[twTok].push(c2);
+  }
+  if (twHits.TW1.length >= 2 && twHits.TW4.length >= 2) {
+    targetCols = { TW1: twHits.TW1[0], TW2: twHits.TW2[0], TW3: twHits.TW3[0], TW4: twHits.TW4[0] };
+    capCols = { TW1: twHits.TW1[1], TW2: twHits.TW2[1], TW3: twHits.TW3[1], TW4: twHits.TW4[1] };
+  }
+
+  return {
+    hdrIdx: hdrIdx,
+    colNo: colNo,
+    colNama: colNama,
+    colSatuan: colSatuan,
+    targetCols: targetCols,
+    capCols: capCols
+  };
+}
+
+function _ikuBuildSummaryFromExternal(ext, tahun, requestedTw) {
+  var rows = ext.rows || [];
+  var cols = _ikuDetectExternalColumns(rows);
+  if (!cols) return null;
+
+  var yMatch = String(ext.fileName || '').match(/\b(20\d{2})\b/);
+  var y = Number(tahun) || (yMatch ? Number(yMatch[1]) : new Date().getFullYear());
+  var rawItems = [];
+  for (var r = cols.hdrIdx + 1; r < rows.length; r++) {
+    var row = rows[r] || [];
+    var nama = _ikuCleanText(row[cols.colNama]);
+    if (!nama) continue;
+    var noNum = _ikuParseNumberNullable(row[cols.colNo]);
+    var seq = noNum !== null ? Math.round(noNum) : (rawItems.length + 1);
+    var padSeq = (seq < 10 ? '0' : '') + String(seq);
+    var satuan = _ikuCleanText(row[cols.colSatuan]) || '%';
+    var targets = {
+      TW1: _ikuParseNumberNullable(row[cols.targetCols.TW1]),
+      TW2: _ikuParseNumberNullable(row[cols.targetCols.TW2]),
+      TW3: _ikuParseNumberNullable(row[cols.targetCols.TW3]),
+      TW4: _ikuParseNumberNullable(row[cols.targetCols.TW4])
+    };
+    var caps = {
+      TW1: _ikuParseNumberNullable(row[cols.capCols.TW1]),
+      TW2: _ikuParseNumberNullable(row[cols.capCols.TW2]),
+      TW3: _ikuParseNumberNullable(row[cols.capCols.TW3]),
+      TW4: _ikuParseNumberNullable(row[cols.capCols.TW4])
+    };
+    rawItems.push({
+      ikuId: 'IKU-' + y + '-' + padSeq,
+      kodeIku: 'IKU-' + padSeq,
+      namaIku: nama,
+      satuan: satuan,
+      targets: targets,
+      caps: caps,
+      urutan: seq
+    });
+  }
+  if (!rawItems.length) return null;
+
+  var availableTriwulan = _IKU_TW_LIST.map(function (tw) {
+    var targetCnt = 0;
+    var filledCnt = 0;
+    for (var i = 0; i < rawItems.length; i++) {
+      if (rawItems[i].targets[tw] !== null) targetCnt++;
+      if (rawItems[i].caps[tw] !== null) filledCnt++;
+    }
+    var st = filledCnt > 0 ? 'LIVE_READONLY' : 'MENUNGGU_CAPAIAN';
+    return {
+      triwulan: tw,
+      shortLabel: _ikuTwShort(tw),
+      label: _ikuTwRoman(tw),
+      status: st,
+      statusLabel: filledCnt > 0 ? 'Tersinkron (Read-Only)' : 'Target Aktif',
+      tanggalCutOff: _ikuDefaultCutOff(y, tw),
+      tanggalCutOffLabel: _ikuFmtDateId(_ikuDefaultCutOff(y, tw)),
+      targetCount: targetCnt,
+      count: filledCnt,
+      lockedBy: '',
+      lockedAt: ''
+    };
+  });
+
+  var twAktif = _ikuNormalizeTw(requestedTw);
+  if (!twAktif) {
+    for (var cIdx = _IKU_TW_LIST.length - 1; cIdx >= 0; cIdx--) {
+      if (availableTriwulan[cIdx].count > 0) {
+        twAktif = availableTriwulan[cIdx].triwulan;
+        break;
+      }
+    }
+    if (!twAktif) {
+      var curQ = 'TW' + (Math.floor(new Date().getMonth() / 3) + 1);
+      var qMeta = availableTriwulan[_IKU_TW_LIST.indexOf(curQ)];
+      if (qMeta && qMeta.targetCount > 0) twAktif = curQ;
+    }
+    if (!twAktif) {
+      for (var tIdx = _IKU_TW_LIST.length - 1; tIdx >= 0; tIdx--) {
+        if (availableTriwulan[tIdx].targetCount > 0) {
+          twAktif = availableTriwulan[tIdx].triwulan;
+          break;
+        }
+      }
+    }
+    if (!twAktif) twAktif = 'TW4';
+  }
+
+  var activeMeta = availableTriwulan[_IKU_TW_LIST.indexOf(twAktif)] || availableTriwulan[3];
+  var sumPct = 0;
+  var countPct = 0;
+  var countFilled = 0;
+  var ditargetkanCount = 0;
+  var tercapaiCount = 0;
+  var perhatianCount = 0;
+  var kritisCount = 0;
+
+  var items = rawItems.map(function (it) {
+    var tgt = it.targets[twAktif];
+    var real = it.caps[twAktif];
+    var hasTgt = tgt !== null;
+    var hasReal = real !== null;
+    if (hasTgt) ditargetkanCount++;
+    if (hasReal) countFilled++;
+
+    var pct = (hasReal && hasTgt && tgt > 0) ? _ikuRound((real / tgt) * 100, 1) : null;
+    var warna = 'neutral';
+    if (pct !== null) {
+      sumPct += pct;
+      countPct++;
+      if (pct >= 95) {
+        warna = 'ok';
+        tercapaiCount++;
+      } else if (pct >= 75) {
+        warna = 'warn';
+        perhatianCount++;
+      } else {
+        warna = 'crit';
+        kritisCount++;
+      }
+    }
+
+    var catatan = '';
+    if (!hasTgt && !hasReal) catatan = 'Tidak ditargetkan pada ' + _ikuTwRoman(twAktif);
+    else if (hasTgt && !hasReal) catatan = 'Menunggu input capaian pada spreadsheet sumber';
+
+    return {
+      ikuId: it.ikuId,
+      kodeIku: it.kodeIku,
+      namaIku: it.namaIku,
+      satuan: it.satuan,
+      hasTarget: hasTgt,
+      targetTw: tgt,
+      targetTw1: it.targets.TW1,
+      targetTw2: it.targets.TW2,
+      targetTw3: it.targets.TW3,
+      targetTw4: it.targets.TW4,
+      realisasi: real,
+      persenCapaian: pct,
+      hasRealisasi: hasReal,
+      statusWarna: warna,
+      statusCutOff: 'LIVE_READONLY',
+      catatanAnalisis: catatan,
+      picDivisi: 'PUSAT',
+      sumberManual: ext.fileName || 'Capaian Kinerja 2026',
+      urutan: it.urutan
+    };
+  });
+
+  var rataPct = countPct > 0 ? _ikuRound(sumPct / countPct, 1) : 0;
+  var cutOffIso = activeMeta.tanggalCutOff || _ikuDefaultCutOff(y, twAktif);
+  var gid = (typeof DEFAULT_IKU_GID !== 'undefined' && DEFAULT_IKU_GID) ? DEFAULT_IKU_GID : '1715168813';
+
+  return {
+    tahun: y,
+    isReadOnly: true,
+    sourceMode: 'EXTERNAL_READONLY',
+    sourceFileId: ext.fileId,
+    sourceFileName: ext.fileName || 'Capaian Kinerja 2026.xlsx',
+    sourceSheetName: ext.sheetName || 'Level 2',
+    sourceUrl: 'https://docs.google.com/spreadsheets/d/' + ext.fileId + '/edit?gid=' + gid + '#gid=' + gid,
+    sourceUpdatedAt: ext.updatedAt || '',
+    triwulanAktif: twAktif,
+    triwulanShort: _ikuTwShort(twAktif),
+    triwulanRoman: _ikuTwRoman(twAktif),
+    triwulanLabel: _ikuTwRoman(twAktif) + ' · Sumber Live (Read-Only)',
+    tanggalCutOff: cutOffIso,
+    tanggalCutOffLabel: _ikuFmtDateId(cutOffIso),
+    statusCutOff: 'LIVE_READONLY',
+    statusCutOffLabel: 'Tersinkron (Read-Only)',
+    rataCapaianPct: rataPct,
+    totalIku: items.length,
+    ditargetkanCount: ditargetkanCount,
+    terisiCount: countFilled,
+    tercapaiCount: tercapaiCount,
+    perhatianCount: perhatianCount,
+    kritisCount: kritisCount,
+    availableTriwulan: availableTriwulan,
+    items: items
+  };
+}
+
+function _ikuIsExternalActive() {
+  var extId = _ikuResolveExternalFileId();
+  if (!extId) return false;
+  return Boolean(_ikuReadExternalSource(extId, false));
+}
+
 function _ikuRound(v, dec) {
   var f = Math.pow(10, dec || 0);
   return Math.round(Number(v) * f) / f;
@@ -191,7 +743,16 @@ function _ikuStatusCutOffLabel(st) {
   return 'Belum Diisi';
 }
 
-function _ikuComputeSummary(tahun, requestedTw) {
+function _ikuComputeSummary(tahun, requestedTw, forceRefresh) {
+  var extId = _ikuResolveExternalFileId();
+  if (extId) {
+    var ext = _ikuReadExternalSource(extId, Boolean(forceRefresh));
+    if (ext) {
+      var extSum = _ikuBuildSummaryFromExternal(ext, tahun, requestedTw);
+      if (extSum) return extSum;
+    }
+  }
+
   var y = Number(tahun) || new Date().getFullYear();
   _ikuEnsureSeeded(y);
 
@@ -308,6 +869,7 @@ function _ikuComputeSummary(tahun, requestedTw) {
       namaIku: String(m['NamaIKU'] || ''),
       satuan: String(m['Satuan'] || '%'),
       targetTw: targetTw,
+      hasTarget: true,
       targetTw1: _ikuNum(m['TargetTW1']),
       targetTw2: _ikuNum(m['TargetTW2']),
       targetTw3: _ikuNum(m['TargetTW3']),
@@ -358,7 +920,7 @@ function iku_getDashboard(token, params) {
     var p = params || {};
     var tahun = Number(p.tahun) || new Date().getFullYear();
     var tw = p.triwulan ? _ikuNormalizeTw(p.triwulan) : '';
-    return { success: true, data: _ikuComputeSummary(tahun, tw) };
+    return { success: true, data: _ikuComputeSummary(tahun, tw, Boolean(p.forceRefresh)) };
   } catch (e) {
     Logger.log('[iku_getDashboard] ' + e.message);
     return { success: false, error: e.message };
@@ -370,6 +932,9 @@ function iku_saveMaster(token, payload) {
     return withLock(function () {
       var session = _requireSession(token);
       assertScope(session, [ROLE.SUPERADMIN, ROLE.KADIV], null);
+      if (_ikuIsExternalActive()) {
+        return { success: false, error: 'Data IKU terhubung langsung ke file eksternal (mode baca-saja). Pembaruan dilakukan langsung pada file sumber di Google Drive.' };
+      }
 
       var p = payload || {};
       var tahun = Number(p.tahun) || new Date().getFullYear();
@@ -452,6 +1017,9 @@ function iku_saveCapaian(token, payload) {
     return withLock(function () {
       var session = _requireSession(token);
       assertScope(session, [ROLE.SUPERADMIN, ROLE.DIREKTUR, ROLE.KADIV, ROLE.STAF], null);
+      if (_ikuIsExternalActive()) {
+        return { success: false, error: 'Data IKU terhubung langsung ke file eksternal (mode baca-saja). Pembaruan dilakukan langsung pada file sumber di Google Drive.' };
+      }
 
       var p = payload || {};
       var tahun = Number(p.tahun) || new Date().getFullYear();
@@ -560,6 +1128,9 @@ function iku_lockTriwulan(token, payload) {
   try {
     return withLock(function () {
       var session = _requireSession(token);
+      if (_ikuIsExternalActive()) {
+        return { success: false, error: 'Data IKU terhubung langsung ke file eksternal (mode baca-saja). Penguncian cut-off hanya berlaku untuk penyimpanan internal.' };
+      }
       var p = payload || {};
       var shouldLock = (p.lock !== false);
       if (shouldLock) {

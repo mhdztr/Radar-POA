@@ -19,6 +19,9 @@ var SS_NAME = {
 };
 
 var DEFAULT_OPERASI_SS_ID = '1CNpDiiOxG-56Tf6hzU3LiOI-oSoOoDvgV4UW06ilApM';
+var DEFAULT_IKU_SS_ID = '1eC4pYxFfACznqNEsyGT9Br63SnrGrrYp';
+var DEFAULT_IKU_SHEET_NAME = 'Level 2';
+var DEFAULT_IKU_GID = '1715168813';
 
 var SHEET_OPERASI = {
   DATA_KAPAL:      'DATA_KAPAL',
@@ -257,6 +260,7 @@ var PROP_KEY = {
   SISTIK_SS_ID:        'SISTIK_SS_ID',
   SIAGA_SS_ID:         'SIAGA_SS_ID',
   OPERASI_SS_ID:       'OPERASI_SS_ID',
+  IKU_SS_ID:           'IKU_SS_ID',
   INTEL_SS_ID:         'INTEL_SS_ID',
   PANTAU_SS_ID:        'PANTAU_SS_ID',
   SETUP_COMPLETED:     'SETUP_COMPLETED',
@@ -292,7 +296,8 @@ function getSpreadsheetIds() {
     nakhodaId:    props.getProperty(PROP_KEY.NAKHODA_SS_ID) || props.getProperty(PROP_KEY.AWAK_SS_ID) || null,
     sistikId:     props.getProperty(PROP_KEY.SISTIK_SS_ID) || null,
     siagaId:      props.getProperty(PROP_KEY.SIAGA_SS_ID) || null,
-    operasiId:    props.getProperty(PROP_KEY.OPERASI_SS_ID) || null
+    operasiId:    props.getProperty(PROP_KEY.OPERASI_SS_ID) || null,
+    ikuId:        props.getProperty(PROP_KEY.IKU_SS_ID) || null
   };
 }
 

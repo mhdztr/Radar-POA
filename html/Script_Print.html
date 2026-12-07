@@ -1057,6 +1057,7 @@
         : [];
 
       var tables = [];
+      var extraNotes = [];
       if (has.ringkasan) {
         tables.push({
           title: 'Ringkasan Kinerja Sumber Data Unit Kerja',
@@ -1075,15 +1076,23 @@
 
       var iku = d.ikuSummary || null;
       if ((has.ringkasan || has.iku_triwulan) && iku && iku.items && iku.items.length) {
+        if (iku.isReadOnly && iku.sourceFileName) {
+          extraNotes.push('Data Indikator Kinerja Utama (IKU) bersumber baca-saja dari berkas "' +
+            iku.sourceFileName + '"' + (iku.sourceSheetName ? (' (sheet ' + iku.sourceSheetName + ')') : '') + '.');
+        }
         var ikuRows = iku.items.map(function (it) {
+          var hasTgt = (it.hasTarget !== undefined) ? Boolean(it.hasTarget) : (it.targetTw !== null && it.targetTw !== undefined);
+          var noteText = it.catatanAnalisis
+            ? _ndHumanizeTokens(it.catatanAnalisis)
+            : ((!hasTgt && !it.hasRealisasi) ? 'Tidak ditargetkan pada triwulan ini' : '-');
           return {
             kodeIku: it.kodeIku || '-',
             namaIku: it.namaIku || '-',
             satuan: it.satuan || '-',
-            targetTw: (it.targetTw !== null && it.targetTw !== undefined) ? _ndIdDec(it.targetTw, 1) : '-',
+            targetTw: hasTgt ? _ndIdDec(it.targetTw, 1) : '-',
             realisasi: it.hasRealisasi ? _ndIdDec(it.realisasi, 1) : '-',
-            persenCapaian: it.hasRealisasi ? (_ndIdDec(it.persenCapaian, 1) + '%') : '-',
-            catatanAnalisis: it.catatanAnalisis ? _ndHumanizeTokens(it.catatanAnalisis) : '-'
+            persenCapaian: (it.hasRealisasi && it.persenCapaian !== null && it.persenCapaian !== undefined) ? (_ndIdDec(it.persenCapaian, 1) + '%') : '-',
+            catatanAnalisis: noteText
           };
         });
         tables.push({
@@ -1216,7 +1225,6 @@
       }
 
       var opConnected = !!(d.operasi && d.operasi.connected);
-      var extraNotes = [];
       if (has.ringkasan || has.armada_wpp || has.armada_kapal) {
         extraNotes.push(opConnected
           ? 'Data posisi dan hari layar armada bersumber dari rekapitulasi armada; data penindakan kapal dan pemantauan rumpon bersumber langsung dari aplikasi unit Operasi.'
