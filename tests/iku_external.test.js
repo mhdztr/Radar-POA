@@ -421,19 +421,29 @@ test('5. Playwright E2E: #overview 17 IKU (TW1/TW4 switcher + tombol read-only) 
     await page.addInitScript(() => { sessionStorage.setItem('radarpoa_token', 'TOK-DIR'); });
 
     await page.goto(`http://127.0.0.1:${port}/#overview`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#ov-iku-grid .iku-card', { timeout: 10000 });
+    await page.waitForSelector('#ov-iku-grid .iku-row', { timeout: 10000 });
 
-    // Default TW4 -> brief view shows 4 representative IKU cards, Detail button shows all 17
-    assert.equal(await page.locator('#ov-iku-grid .iku-card').count(), 4);
+    // Default TW4 -> brief view shows 4 ledger rows + 1 "+13 indikator lainnya" row, zero Read-Only English jargon
+    assert.equal(await page.locator('#ov-iku-grid .iku-row:not(.iku-row-more)').count(), 4);
+    assert.equal(await page.locator('#ov-iku-grid .iku-row-more').isVisible(), true);
+    assert.match(await page.textContent('#ov-iku-grid .iku-row-more'), /\+13 indikator lainnya/);
     assert.equal(await page.locator('#btn-ov-iku-detail').isVisible(), true);
-    assert.match(await page.textContent('#btn-ov-iku-detail'), /Lihat Semua \(17\)/);
-    assert.equal(await page.locator('#btn-ov-iku-manage').isVisible(), false);
+    assert.match(await page.textContent('#btn-ov-iku-detail'), /Lihat semua 17 indikator/i);
+    assert.equal(await page.locator('#btn-ov-iku-manage').count(), 0);
     assert.equal(await page.locator('#btn-ov-iku-refresh').isVisible(), true);
     assert.equal(await page.locator('#lnk-ov-iku-source').isVisible(), true);
-    assert.match(await page.textContent('#ov-iku-status-badge'), /Read-Only/i);
-    assert.match(await page.textContent('#ov-iku-foot'), /Capaian Kinerja 2026\.xlsx/);
+    assert.match(await page.textContent('#ov-iku-status-badge'), /Sinkron otomatis/i);
+    assert.match(await page.textContent('#lnk-ov-iku-source'), /Capaian Kinerja 2026/);
+    assert.equal(await page.locator('#ov-iku-summary .iku-ring-wrap svg').isVisible(), true);
+    assert.equal(await page.locator('#ov-iku-summary .iku-qbars .iku-qbar-btn').count(), 4);
+    assert.equal(await page.locator('#ov-iku-grid .iku-row-bar').count(), 4);
 
-    // Click "Lihat Semua (17)" -> open detail modal with all 17 rows & TW targets
+    // Click TW I bar inside the 4-quarter bar chart -> updates hero & ring to TW I (7 / 17 IKU)
+    await page.click('#ov-iku-summary .iku-qbars .iku-qbar-btn >> nth=0');
+    await page.waitForTimeout(150);
+    assert.match(await page.textContent('#ov-iku-summary .iku-hero-val'), /7\s*\/\s*17/);
+
+    // Click "Lihat semua 17 indikator" -> open detail modal with all 17 rows & TW targets
     await page.click('#btn-ov-iku-detail');
     await page.waitForSelector('#modal-iku-detail:not(.n-hidden) #iku-d-tbody tr', { timeout: 5000 });
     assert.equal(await page.locator('#iku-d-tbody tr').count(), 17);
@@ -451,10 +461,10 @@ test('5. Playwright E2E: #overview 17 IKU (TW1/TW4 switcher + tombol read-only) 
     assert.equal(await page.locator('#iku-d-tbody tr').count(), 1);
     assert.match(await page.textContent('#iku-d-tbody'), /IKU-04/);
 
-    // Close modal, then click first brief IKU tile -> modal re-opens highlighting clicked indicator
+    // Close modal, then click first brief IKU row -> modal re-opens highlighting clicked indicator
     await page.click('#modal-iku-detail .iku-d-foot button:has-text("Tutup")');
     await page.waitForSelector('#modal-iku-detail.n-hidden', { state: 'attached', timeout: 3000 });
-    await page.click('#ov-iku-grid .iku-card >> nth=0');
+    await page.click('#ov-iku-grid .iku-row:not(.iku-row-more) >> nth=0');
     await page.waitForSelector('#modal-iku-detail:not(.n-hidden) #iku-d-tbody tr.is-highlighted', { timeout: 5000 });
     assert.equal(await page.locator('#iku-d-tbody tr.is-highlighted').count(), 1);
     await page.click('#modal-iku-detail .iku-d-foot button:has-text("Tutup")');

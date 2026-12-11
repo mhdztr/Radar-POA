@@ -429,14 +429,14 @@ test('7. Playwright: Overview IKU Panel & #tv Mode Layar TV zero-scroll at 1920x
     });
 
     await page.goto(`http://127.0.0.1:${port}/#overview`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#ov-iku-grid .iku-card', { timeout: 10000 });
+    await page.waitForSelector('#ov-iku-grid .iku-row', { timeout: 10000 });
 
-    const ikuCardsCount = await page.locator('#ov-iku-grid .iku-card').count();
-    assert.equal(ikuCardsCount, 4);
+    const ikuRowsCount = await page.locator('#ov-iku-grid .iku-row:not(.iku-row-more)').count();
+    assert.equal(ikuRowsCount, 4);
     const badgeText = await page.textContent('#ov-iku-status-badge');
     assert.match(badgeText, /TW III.*Terkunci/i);
 
-    // Click "Lihat Semua (5)" -> detail modal lists all 5 seeded indicators
+    // Click "Lihat semua 5 indikator" -> detail modal lists all 5 seeded indicators
     await page.click('#btn-ov-iku-detail');
     await page.waitForSelector('#modal-iku-detail:not(.n-hidden) #iku-d-tbody tr', { timeout: 5000 });
     assert.equal(await page.locator('#iku-d-tbody tr').count(), 5);

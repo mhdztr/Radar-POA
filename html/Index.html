@@ -710,8 +710,8 @@
         </div>
         <div class="ctl-row ctl-sm iku-d-head-acts">
           <span id="iku-d-ro-actions" class="iku-ro-actions n-hidden">
-            <button type="button" class="btn-outline" id="btn-iku-d-refresh" data-no-ico onclick="_ovRefreshIku()">Segarkan</button>
-            <a class="btn-outline iku-src-link" id="lnk-iku-d-source" href="#" target="_blank" rel="noopener">Buka Sumber</a>
+            <button type="button" class="btn-outline" id="btn-iku-d-refresh" data-no-ico onclick="_ovRefreshIku()">Perbarui</button>
+            <a class="btn-outline iku-src-link" id="lnk-iku-d-source" href="#" target="_blank" rel="noopener">Buka Spreadsheet</a>
           </span>
           <button type="button" class="btn-outline n-hidden" id="btn-iku-d-manage" data-no-ico onclick="_ikuCloseDetailModal(); _ikuOpenModal();">Kelola / Input</button>
           <button type="button" class="n-iconbtn-x" data-ico="x" title="Tutup" aria-label="Tutup" onclick="_ikuCloseDetailModal()"></button>
@@ -727,7 +727,7 @@
             <button type="button" class="iku-tw-btn" data-tw="TW4" onclick="_ikuDetailSwitchTw('TW4')">TW IV</button>
           </div>
           <div id="iku-d-filter-row" class="iku-filter-row"></div>
-          <input type="search" id="iku-d-search" class="n-input iku-d-search" placeholder="Cari kode atau indikator..." aria-label="Cari indikator IKU" oninput="_ikuDetailSetSearch(this.value)">
+          <input type="search" id="iku-d-search" class="n-input iku-d-search" placeholder="Cari indikator" aria-label="Cari indikator" oninput="_ikuDetailSetSearch(this.value)">
         </div>
         <div id="iku-d-count" class="iku-d-count"></div>
         <div class="n-table-wrap">
