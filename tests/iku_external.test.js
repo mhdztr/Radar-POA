@@ -423,8 +423,9 @@ test('5. Playwright E2E: #overview 17 IKU (TW1/TW4 switcher + tombol read-only) 
     await page.goto(`http://127.0.0.1:${port}/#overview`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#ov-iku-grid .iku-row', { timeout: 10000 });
 
-    // Default TW4 -> brief view shows 4 ledger rows + 1 "+13 indikator lainnya" row, zero Read-Only English jargon
-    assert.equal(await page.locator('#ov-iku-grid .iku-row:not(.iku-row-more)').count(), 4);
+    // Default TW4 -> editorial split shows 4-row 4-quarter matrix + "+13 indikator lainnya" row, zero Read-Only English jargon
+    assert.equal(await page.locator('#ov-iku-grid .iku-mini-table tbody tr.iku-row').count(), 4);
+    assert.match(await page.textContent('#ov-iku-grid .iku-mini-table thead th.is-active-tw'), /TW IV/);
     assert.equal(await page.locator('#ov-iku-grid .iku-row-more').isVisible(), true);
     assert.match(await page.textContent('#ov-iku-grid .iku-row-more'), /\+13 indikator lainnya/);
     assert.equal(await page.locator('#btn-ov-iku-detail').isVisible(), true);
@@ -434,14 +435,13 @@ test('5. Playwright E2E: #overview 17 IKU (TW1/TW4 switcher + tombol read-only) 
     assert.equal(await page.locator('#lnk-ov-iku-source').isVisible(), true);
     assert.match(await page.textContent('#ov-iku-status-badge'), /Sinkron otomatis/i);
     assert.match(await page.textContent('#lnk-ov-iku-source'), /Capaian Kinerja 2026/);
-    assert.equal(await page.locator('#ov-iku-summary .iku-ring-wrap svg').isVisible(), true);
     assert.equal(await page.locator('#ov-iku-summary .iku-qbars .iku-qbar-btn').count(), 4);
-    assert.equal(await page.locator('#ov-iku-grid .iku-row-bar').count(), 4);
 
-    // Click TW I bar inside the 4-quarter bar chart -> updates hero & ring to TW I (7 / 17 IKU)
+    // Click TW I bar inside the 4-quarter bar chart -> updates hero to 7 / 17 & active column to TW I
     await page.click('#ov-iku-summary .iku-qbars .iku-qbar-btn >> nth=0');
     await page.waitForTimeout(150);
     assert.match(await page.textContent('#ov-iku-summary .iku-hero-val'), /7\s*\/\s*17/);
+    assert.match(await page.textContent('#ov-iku-grid .iku-mini-table thead th.is-active-tw'), /TW I/);
 
     // Click "Lihat semua 17 indikator" -> open detail modal with all 17 rows & TW targets
     await page.click('#btn-ov-iku-detail');
