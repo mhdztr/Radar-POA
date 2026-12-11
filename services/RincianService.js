@@ -14,19 +14,21 @@
  *   - CacheService dipecah per chunk <= 90.000 char (batas 100 KB/kunci).
  */
 
-var _RC_CACHE_TTL_SEC   = 900;
+var _RC_CACHE_TTL_SEC = 900;
 var _RC_CACHE_CHUNK_LEN = 90000;
-var _RC_MONTHS_SHORT    = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-var _RC_MONTHS_FULL     = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+var _RC_EXEC_SAT_MEM = {};
+var _RC_MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+var _RC_MONTHS_FULL = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
 function _rcBuilders() {
   return {
-    anggaran:  _rcAnggaran,
+    anggaran: _rcAnggaran,
     pengadaan: _rcPengadaan,
-    bmn:       _rcBmn,
-    awak:      _rcAwak,
-    armada:    _rcArmada,
-    kegiatan:  _rcKegiatan,
+    bmn: _rcBmn,
+    awak: _rcAwak,
+    armada: _rcArmada,
+    operasi: _rcOperasi,
+    kegiatan: _rcKegiatan,
     kepatuhan: _rcKepatuhan
   };
 }
@@ -37,6 +39,7 @@ function _rcBuilders() {
 
 function rincian_get(token, domain, filter) {
   try {
+    _RC_EXEC_SAT_MEM = {};
     _rcAssert(token);
     var d = String(domain || '').trim();
     var builders = _rcBuilders();
@@ -107,7 +110,7 @@ function _rcContext(f) {
 
 function _rcCacheKey(domain, f) {
   var aggV = (typeof _aggGetVersion === 'function') ? _aggGetVersion() : '0';
-  var txV  = (typeof _dashTxVer === 'function') ? _dashTxVer() : '0';
+  var txV = (typeof _dashTxVer === 'function') ? _dashTxVer() : '0';
   var fKey = (f.mode === 'range')
     ? ('range_' + (f.dateFrom || '') + '_' + (f.dateTo || ''))
     : ('monthly_' + (f.year || '') + '_' + (f.month || ''));
@@ -156,6 +159,66 @@ function _rcCacheGet(key) {
   } catch (e) {
     return null;
   }
+}
+
+/**
+ * Pembacaan satelit ter-cache (in-execution memory + CacheService berpotongan)
+ * agar domain seperti Armada, Awak, & Operasi tidak membuka ulang spreadsheet yang sama.
+ */
+function _rcReadSatCached(satKeys, sheetName, activeOnly) {
+  var aggV = (typeof _aggGetVersion === 'function') ? _aggGetVersion() : '0';
+  var txV = (typeof _dashTxVer === 'function') ? _dashTxVer() : '0';
+  var primary = Array.isArray(satKeys) ? satKeys.join('|') : String(satKeys || '');
+  var memKey = 'RC_SAT_' + aggV + '_' + txV + '_' + primary + '_' + sheetName + '_' + (activeOnly ? '1' : '0');
+
+  if (_RC_EXEC_SAT_MEM[memKey]) return _RC_EXEC_SAT_MEM[memKey];
+
+  var cached = _rcCacheGet(memKey);
+  if (cached && cached.connected) {
+    _RC_EXEC_SAT_MEM[memKey] = cached;
+    return cached;
+  }
+
+  var res = readSatelliteRows(satKeys, sheetName, activeOnly);
+  if (res && res.connected) {
+    try {
+      var safeCopy = JSON.parse(JSON.stringify(res));
+      _rcCachePut(memKey, safeCopy);
+      _RC_EXEC_SAT_MEM[memKey] = safeCopy;
+      return safeCopy;
+    } catch (eCopy) {
+      _RC_EXEC_SAT_MEM[memKey] = res;
+    }
+  }
+  return res;
+}
+
+/**
+ * Memanaskan cache Rincian domain populer untuk filter aktif (dipanggil Pre-Warmer).
+ */
+function rincian_warmCache(filter) {
+  _RC_EXEC_SAT_MEM = {};
+  var f = filter || { mode: 'monthly', month: new Date().getMonth() + 1, year: new Date().getFullYear() };
+  var domains = ['anggaran', 'pengadaan', 'armada', 'awak', 'operasi'];
+  var builders = _rcBuilders();
+  var ctx = _rcContext(f);
+  var warmed = [];
+  for (var i = 0; i < domains.length; i++) {
+    var d = domains[i];
+    if (!builders[d]) continue;
+    try {
+      var data = builders[d](ctx);
+      data.domain = d;
+      data.generatedAt = new Date().toISOString();
+      data.periodeLabel = ctx.periodeLabel;
+      data.fromCache = false;
+      _rcCachePut(_rcCacheKey(d, f), data);
+      warmed.push(d);
+    } catch (eDom) {
+      Logger.log('[rincian_warmCache] ' + d + ': ' + eDom.message);
+    }
+  }
+  return warmed;
 }
 
 // ===========================================================================
@@ -299,7 +362,7 @@ function _rcKapalMap() {
         kelasLabel: cls.kelasLabel
       };
     });
-  } catch (e) {}
+  } catch (e) { }
   return map;
 }
 
@@ -384,12 +447,12 @@ function _rcReadLookupMap(satKeys, sheetName, idCol, labelCol, fallbackPrefixStr
   };
   try {
     fill(sheetToObjects(openMasterSheet(sheetName)));
-  } catch (eM) {}
+  } catch (eM) { }
   if (Object.keys(map).length === 0 && satKeys) {
     try {
-      var sRes = readSatelliteRows(satKeys, sheetName, false);
+      var sRes = _rcReadSatCached(satKeys, sheetName, false);
       fill(sRes.rows);
-    } catch (eS) {}
+    } catch (eS) { }
   }
   return function (rawId) {
     var k = String(rawId || '').trim();
@@ -402,8 +465,8 @@ function _rcReadLookupMap(satKeys, sheetName, idCol, labelCol, fallbackPrefixStr
 
 function _rcSafeManningMetrics(kapalMap, todayStr) {
   var nakhodaKeys = [PROP_KEY.NAKHODA_SS_ID, PROP_KEY.AWAK_SS_ID];
-  var tgsRes = readSatelliteRows(nakhodaKeys, SHEET_NAKHODA.PENUGASAN_KAPAL, true);
-  var manRes = readSatelliteRows(nakhodaKeys, SHEET_NAKHODA.MASTER_SAFE_MANNING, false);
+  var tgsRes = _rcReadSatCached(nakhodaKeys, SHEET_NAKHODA.PENUGASAN_KAPAL, true);
+  var manRes = _rcReadSatCached(nakhodaKeys, SHEET_NAKHODA.MASTER_SAFE_MANNING, false);
   if ((!tgsRes.connected && !tgsRes.ssId) || !(manRes.rows || []).length) {
     return { available: false, byKapal: {} };
   }
@@ -432,7 +495,7 @@ function _rcSafeManningMetrics(kapalMap, todayStr) {
   var shipRows = [];
   try {
     shipRows = sheetToObjects(openMasterSheet(SHEET_MASTER.KAPAL)) || [];
-  } catch (eK) {}
+  } catch (eK) { }
   if (!shipRows.length) {
     (FLEET_34_TACTICAL_SEED || []).forEach(function (k) {
       shipRows.push({ KapalID: k.id, Nama: k.nama, KelasKapal: k.kelasKapal, Kelas: k.kelas, PanjangMeter: k.panjangMeter, StatusAktif: true });
@@ -482,7 +545,7 @@ function _rcSafeManningMetrics(kapalMap, todayStr) {
 
 function _rcAnggaran(ctx) {
   var keys = [PROP_KEY.SIKAP_SS_ID, PROP_KEY.TU_SS_ID];
-  var res = readSatelliteRows(keys, SHEET_SIKAP.TATA_USAHA, true);
+  var res = _rcReadSatCached(keys, SHEET_SIKAP.TATA_USAHA, true);
   if (!res.connected && !res.ssId) {
     return _rcDisconnected('SIKAP', 'sikap', 'Rincian Anggaran');
   }
@@ -535,13 +598,13 @@ function _rcAnggaran(ctx) {
     if (monthBuckets[mk]) {
       monthBuckets[mk].sp2dReg += vals.sReg;
       monthBuckets[mk].sp2dAbt += vals.sAbt;
-      monthBuckets[mk].akrReg  += vals.aReg;
-      monthBuckets[mk].akrAbt  += vals.aAbt;
+      monthBuckets[mk].akrReg += vals.aReg;
+      monthBuckets[mk].akrAbt += vals.aAbt;
     }
 
     if (tMs >= ytdStartMs && tMs <= endMs) {
       sp2dYtd += vals.sReg + vals.sAbt;
-      akrYtd  += vals.aReg + vals.aAbt;
+      akrYtd += vals.aReg + vals.aAbt;
       var rowPagu = _rcNum(r['PaguReguler']) + _rcNum(r['PaguABT']);
       var dikirimYmd = _rcYmd(item.ts);
       var cat = String(r['CatatanRevisiPagu'] || '').trim();
@@ -602,7 +665,96 @@ function _rcAnggaran(ctx) {
 
   var sp2dPct = _rcPct(sp2dYtd, paguTotal, 1);
   var akrualPct = _rcPct(akrYtd, paguTotal, 1);
+  var sisaSp2d = paguTotal - sp2dYtd;
+  var ketersediaanDana = paguTotal - akrYtd;
   var belumCair = Math.max(0, akrYtd - sp2dYtd);
+
+  // Rincian RO / Output / Komponen (TX_Anggaran_RO)
+  var roRes = { rows: [] };
+  try {
+    if (typeof SHEET_SIKAP !== 'undefined' && SHEET_SIKAP.ANGGARAN_RO) {
+      roRes = _rcReadSatCached(keys, SHEET_SIKAP.ANGGARAN_RO, true) || { rows: [] };
+    }
+  } catch (eRo) {
+    roRes = { rows: [] };
+  }
+  var roAll = roRes.rows || [];
+  var endYm = (ctx.months && ctx.months.length)
+    ? ctx.months[ctx.months.length - 1]
+    : _rcYmd(ctx.range.endDate).substring(0, 7);
+  var roMonthsMap = {};
+  roAll.forEach(function (r) {
+    var b = String(r['Bulan'] || '').trim();
+    if (/^\d{4}-\d{2}$/.test(b)) roMonthsMap[b] = true;
+  });
+  var roMonths = Object.keys(roMonthsMap).sort();
+  var roMonthsLeq = roMonths.filter(function (m) { return !endYm || m <= endYm; });
+  var targetRoBulan = roMonthsLeq.length ? roMonthsLeq[roMonthsLeq.length - 1] : '';
+
+  var roSectionRows = [];
+  var roOutputTop = [];
+  var sumberLabels = { REGULER: 'Reguler', ABT: 'ABT', MIXED: 'Reguler & ABT' };
+  var kegLabels = {
+    '2350': '2350 \u00B7 Pengendalian Operasi',
+    '2352': '2352 \u00B7 Pemantauan SDKP',
+    '2355': '2355 \u00B7 Dukungan Manajemen'
+  };
+
+  if (targetRoBulan) {
+    roAll.forEach(function (r, idx) {
+      if (String(r['Bulan'] || '').trim() !== targetRoBulan) return;
+      var keg = String(r['KodeKegiatan'] || '').trim() || 'Lainnya';
+      var kodeRO = String(r['KodeRO'] || '').trim();
+      var level = String(r['Level'] || 'OUTPUT').toUpperCase().trim();
+      var nama = String(r['NamaUraian'] || '').trim();
+      var sumberRaw = String(r['SumberDana'] || 'REGULER').toUpperCase().trim();
+      var sumberLabel = sumberLabels[sumberRaw] || 'Reguler';
+      var paguR = _rcNum(r['PaguAnggaran']);
+      var sp2dR = _rcNum(r['RealisasiSP2D']);
+      var akruR = _rcNum(r['RealisasiAkrual']);
+      var keterR = (r['KetersediaanDana'] !== '' && r['KetersediaanDana'] !== undefined && r['KetersediaanDana'] !== null)
+        ? _rcNum(r['KetersediaanDana'])
+        : (paguR - akruR);
+      var pctS = _rcPct(sp2dR, paguR, 2);
+      var pctA = _rcPct(akruR, paguR, 2);
+      var kegDisp = kegLabels[keg] || keg;
+      var uraianDisp = level === 'KOMPONEN' ? ('\u00B7 ' + nama) : nama;
+
+      roSectionRows.push({
+        _id: String(r['RowID'] || (targetRoBulan + '-' + kodeRO + '-' + idx)),
+        _sortIdx: idx,
+        kode: kodeRO,
+        uraian: uraianDisp,
+        kegiatan: kegDisp,
+        sumber: sumberLabel,
+        pagu: paguR,
+        sp2d: sp2dR,
+        pctSp2d: pctS,
+        akrual: akruR,
+        pctAkrual: pctA,
+        ketersediaan: keterR,
+        _detail: [
+          ['Bulan Cut-Off', _rcMonthLabel(targetRoBulan)],
+          ['Kode Kegiatan', kegDisp],
+          ['Kode Output / Komponen', kodeRO],
+          ['Uraian', nama],
+          ['Level', level === 'KOMPONEN' ? 'Sub-Komponen' : 'Rincian Output'],
+          ['Sumber Dana', sumberLabel],
+          ['Pagu Anggaran', _rcFmtRp(paguR)],
+          ['Realisasi SP2D', _rcFmtRp(sp2dR) + ' (' + _dashFmtDecId(pctS, 2) + '%)'],
+          ['Realisasi Akrual', _rcFmtRp(akruR) + ' (' + _dashFmtDecId(pctA, 2) + '%)'],
+          ['Ketersediaan Dana', _rcFmtRp(keterR)]
+        ]
+      });
+
+      if (level === 'OUTPUT') {
+        roOutputTop.push({ kode: kodeRO, nama: nama, pagu: paguR, sp2d: sp2dR, akrual: akruR });
+      }
+    });
+  }
+
+  roOutputTop.sort(function (a, b) { return b.pagu - a.pagu; });
+  var top8Outputs = roOutputTop.slice(0, 8);
 
   var endMonthCount = Math.max(1, ctx.range.endDate.getMonth() + 1);
   var rataBulan = sp2dYtd / endMonthCount;
@@ -624,7 +776,7 @@ function _rcAnggaran(ctx) {
     var totS = b.sp2dReg + b.sp2dAbt;
     var totA = b.akrReg + b.akrAbt;
     kumSp2d += totS;
-    kumAkr  += totA;
+    kumAkr += totA;
     kumSp2dSeries.push(kumSp2d);
     kumAkrSeries.push(kumAkr);
     paguSeries.push(paguTotal);
@@ -693,57 +845,105 @@ function _rcAnggaran(ctx) {
 
   var monthLabels = ctx.months.map(_rcMonthLabel);
   var mingguanLim = _rcLimitRows(weeklyRows, function (a, b) { return b.dikirim.localeCompare(a.dikirim); });
-  var revisiLim   = _rcLimitRows(revisiRows, function (a, b) { return b.tanggal.localeCompare(a.tanggal); });
+  var revisiLim = _rcLimitRows(revisiRows, function (a, b) { return b.tanggal.localeCompare(a.tanggal); });
 
-  return {
-    title: 'Rincian Anggaran',
-    source: { label: 'SIKAP', tone: 'sikap', connected: true, note: '' },
-    summary: [
-      { label: 'Pagu Total', value: paguTotal, fmt: 'rp', sub: 'Reguler Rp ' + _dashCompact(paguReg) + ' \u00B7 ABT Rp ' + _dashCompact(paguAbt), tone: 'sikap' },
-      { label: 'Realisasi SP2D', value: sp2dPct, fmt: 'pct', sub: 'Rp ' + _dashCompact(sp2dYtd) + ' s.d. bulan ini', tone: 'sikap' },
-      { label: 'Realisasi Akrual', value: akrualPct, fmt: 'pct', sub: 'Rp ' + _dashCompact(akrYtd) + ' s.d. bulan ini', tone: 'info' },
-      { label: 'Tagihan Belum Cair', value: belumCair, fmt: 'rp', sub: 'Selisih Akrual dan SP2D', tone: gapPoin > RC_THRESHOLD.GAP_AKRUAL_POIN ? 'warn' : 'neut' },
-      { label: 'Proyeksi Akhir Tahun', value: proyeksiPct, fmt: 'pct', sub: 'Laju rata-rata ' + endMonthCount + ' bulan', tone: proyeksiPct < RC_THRESHOLD.PROYEKSI_MIN_PCT ? 'warn' : 'ok' }
-    ],
-    findings: _rcSortFindings(findings),
-    charts: [
-      {
-        id: 'ang-kum',
-        title: 'Kumulatif Realisasi vs Pagu',
-        type: 'line',
-        fmt: 'rp',
-        labels: monthLabels,
-        datasets: [
-          { label: 'SP2D Kumulatif', data: kumSp2dSeries, tone: 'sikap' },
-          { label: 'Akrual Kumulatif', data: kumAkrSeries, tone: 'primary', dashed: true },
-          { label: 'Pagu Total', data: paguSeries, tone: 'neut', dashed: true }
-        ]
-      },
-      {
-        id: 'ang-sumber',
-        title: 'SP2D per Sumber Dana',
-        type: 'stack',
-        fmt: 'rp',
-        labels: monthLabels,
-        datasets: [
-          { label: 'Reguler', data: sp2dRegSeries, tone: 'sikap' },
-          { label: 'ABT', data: sp2dAbtSeries, tone: 'brass' }
-        ]
-      }
-    ],
-    sections: [
+  var charts = [
+    {
+      id: 'ang-kum',
+      title: 'Kumulatif Realisasi vs Pagu',
+      type: 'line',
+      fmt: 'rp',
+      labels: monthLabels,
+      datasets: [
+        { label: 'SP2D Kumulatif', data: kumSp2dSeries, tone: 'sikap' },
+        { label: 'Akrual Kumulatif', data: kumAkrSeries, tone: 'primary', dashed: true },
+        { label: 'Pagu Total', data: paguSeries, tone: 'neut', dashed: true }
+      ]
+    },
+    {
+      id: 'ang-sumber',
+      title: 'SP2D per Sumber Dana',
+      type: 'stack',
+      fmt: 'rp',
+      labels: monthLabels,
+      datasets: [
+        { label: 'Reguler', data: sp2dRegSeries, tone: 'sikap' },
+        { label: 'ABT', data: sp2dAbtSeries, tone: 'brass' }
+      ]
+    }
+  ];
+  if (top8Outputs.length > 0) {
+    charts.push({
+      id: 'ang-output',
+      title: 'Serapan per Output Utama (' + _rcMonthLabel(targetRoBulan) + ')',
+      type: 'hbar',
+      fmt: 'rp',
+      labels: top8Outputs.map(function (o) {
+        var lbl = o.kode + ' ' + o.nama;
+        return lbl.length > 34 ? lbl.substring(0, 33) + '\u2026' : lbl;
+      }),
+      datasets: [
+        { label: 'Pagu', data: top8Outputs.map(function (o) { return o.pagu; }), tone: 'neut' },
+        { label: 'Realisasi SP2D', data: top8Outputs.map(function (o) { return o.sp2d; }), tone: 'sikap' },
+        { label: 'Realisasi Akrual', data: top8Outputs.map(function (o) { return o.akrual; }), tone: 'brass' }
+      ]
+    });
+  }
+
+  var sections = [];
+  if (roSectionRows.length > 0) {
+    var kegOptions = [];
+    var kegSeen = {};
+    roSectionRows.forEach(function (r) {
+      if (!kegSeen[r.kegiatan]) { kegSeen[r.kegiatan] = true; kegOptions.push(r.kegiatan); }
+    });
+    var sumberOptions = [];
+    var sSeen = {};
+    roSectionRows.forEach(function (r) {
+      if (!sSeen[r.sumber]) { sSeen[r.sumber] = true; sumberOptions.push(r.sumber); }
+    });
+    sections.push({
+      id: 'rincian_ro',
+      title: 'Rincian per Kegiatan, Output & Komponen (' + _rcMonthLabel(targetRoBulan) + ')',
+      desc: 'Rincian pagu, realisasi SP2D, akrual, dan ketersediaan dana per kegiatan dan output',
+      columns: [
+        { key: 'kode', label: 'Kode', type: 'text', align: 'left' },
+        { key: 'uraian', label: 'Kegiatan / Output / Komponen', type: 'text', align: 'left' },
+        { key: 'kegiatan', label: 'Kegiatan', type: 'text', align: 'left' },
+        { key: 'sumber', label: 'Sumber Dana', type: 'badge', align: 'center' },
+        { key: 'pagu', label: 'Pagu Anggaran', type: 'rp', align: 'right' },
+        { key: 'sp2d', label: 'Realisasi SP2D', type: 'rp', align: 'right' },
+        { key: 'pctSp2d', label: '% SP2D', type: 'pct', align: 'right' },
+        { key: 'akrual', label: 'Realisasi Akrual', type: 'rp', align: 'right' },
+        { key: 'pctAkrual', label: '% Akrual', type: 'pct', align: 'right' },
+        { key: 'ketersediaan', label: 'Ketersediaan Dana', type: 'rp', align: 'right' }
+      ],
+      rows: roSectionRows,
+      filters: [
+        { key: 'kegiatan', label: 'Kegiatan', options: kegOptions },
+        { key: 'sumber', label: 'Sumber Dana', options: sumberOptions }
+      ],
+      defaultSort: { key: '_sortIdx', dir: 'asc' },
+      searchKeys: ['kode', 'uraian', 'kegiatan'],
+      exportName: 'rincian-anggaran-ro-' + targetRoBulan,
+      truncated: false,
+      totalRows: roSectionRows.length
+    });
+  }
+
+  sections.push(
       {
         id: 'bulanan',
         title: 'Rekap Bulanan',
         desc: 'Realisasi SP2D, Akrual, dan kumulatif terhadap pagu per bulan berjalan',
         columns: [
-          { key: 'bulan',   label: 'Bulan',          type: 'text', align: 'left' },
-          { key: 'sp2dReg', label: 'SP2D Reguler',   type: 'rp',   align: 'right' },
-          { key: 'sp2dAbt', label: 'SP2D ABT',       type: 'rp',   align: 'right' },
-          { key: 'akrReg',  label: 'Akrual Reguler', type: 'rp',   align: 'right' },
-          { key: 'akrAbt',  label: 'Akrual ABT',     type: 'rp',   align: 'right' },
-          { key: 'kumSp2d', label: 'Kumulatif SP2D', type: 'rp',   align: 'right' },
-          { key: 'pctPagu', label: 'Serapan',        type: 'pct',  align: 'right' },
+          { key: 'bulan', label: 'Bulan', type: 'text', align: 'left' },
+          { key: 'sp2dReg', label: 'SP2D Reguler', type: 'rp', align: 'right' },
+          { key: 'sp2dAbt', label: 'SP2D ABT', type: 'rp', align: 'right' },
+          { key: 'akrReg', label: 'Akrual Reguler', type: 'rp', align: 'right' },
+          { key: 'akrAbt', label: 'Akrual ABT', type: 'rp', align: 'right' },
+          { key: 'kumSp2d', label: 'Kumulatif SP2D', type: 'rp', align: 'right' },
+          { key: 'pctPagu', label: 'Serapan', type: 'pct', align: 'right' },
           { key: 'selisih', label: 'Akrual \u2212 SP2D', type: 'rp', align: 'right' }
         ],
         rows: bulananRows,
@@ -759,14 +959,14 @@ function _rcAnggaran(ctx) {
         title: 'Laporan Mingguan',
         desc: 'Seluruh laporan realisasi mingguan Subbag Tata Usaha hingga periode terpilih',
         columns: [
-          { key: 'periode', label: 'Periode',             type: 'text', align: 'left' },
-          { key: 'sp2dReg', label: 'SP2D Reguler',        type: 'rp',   align: 'right' },
-          { key: 'sp2dAbt', label: 'SP2D ABT',            type: 'rp',   align: 'right' },
-          { key: 'akrReg',  label: 'Akrual Reguler',      type: 'rp',   align: 'right' },
-          { key: 'akrAbt',  label: 'Akrual ABT',          type: 'rp',   align: 'right' },
-          { key: 'pagu',    label: 'Pagu Berlaku',        type: 'rp',   align: 'right' },
+          { key: 'periode', label: 'Periode', type: 'text', align: 'left' },
+          { key: 'sp2dReg', label: 'SP2D Reguler', type: 'rp', align: 'right' },
+          { key: 'sp2dAbt', label: 'SP2D ABT', type: 'rp', align: 'right' },
+          { key: 'akrReg', label: 'Akrual Reguler', type: 'rp', align: 'right' },
+          { key: 'akrAbt', label: 'Akrual ABT', type: 'rp', align: 'right' },
+          { key: 'pagu', label: 'Pagu Berlaku', type: 'rp', align: 'right' },
           { key: 'catatan', label: 'Catatan Revisi Pagu', type: 'text', align: 'left' },
-          { key: 'dikirim', label: 'Dikirim',             type: 'date', align: 'left' }
+          { key: 'dikirim', label: 'Dikirim', type: 'date', align: 'left' }
         ],
         rows: mingguanLim.rows,
         filters: [],
@@ -781,12 +981,12 @@ function _rcAnggaran(ctx) {
         title: 'Riwayat Revisi Pagu',
         desc: 'Perubahan nilai Pagu Reguler maupun ABT beserta catatannya sepanjang tahun berjalan',
         columns: [
-          { key: 'tanggal',     label: 'Tanggal',      type: 'date', align: 'left' },
-          { key: 'paguRegLama', label: 'Reguler Lama', type: 'rp',   align: 'right' },
-          { key: 'paguRegBaru', label: 'Reguler Baru', type: 'rp',   align: 'right' },
-          { key: 'paguAbtLama', label: 'ABT Lama',     type: 'rp',   align: 'right' },
-          { key: 'paguAbtBaru', label: 'ABT Baru',     type: 'rp',   align: 'right' },
-          { key: 'catatan',     label: 'Catatan',      type: 'text', align: 'left' }
+          { key: 'tanggal', label: 'Tanggal', type: 'date', align: 'left' },
+          { key: 'paguRegLama', label: 'Reguler Lama', type: 'rp', align: 'right' },
+          { key: 'paguRegBaru', label: 'Reguler Baru', type: 'rp', align: 'right' },
+          { key: 'paguAbtLama', label: 'ABT Lama', type: 'rp', align: 'right' },
+          { key: 'paguAbtBaru', label: 'ABT Baru', type: 'rp', align: 'right' },
+          { key: 'catatan', label: 'Catatan', type: 'text', align: 'left' }
         ],
         rows: revisiLim.rows,
         filters: [],
@@ -796,7 +996,22 @@ function _rcAnggaran(ctx) {
         truncated: revisiLim.truncated,
         totalRows: revisiLim.totalRows
       }
+  );
+
+  return {
+    title: 'Rincian Anggaran',
+    source: { label: 'SIKAP', tone: 'sikap', connected: true, note: '' },
+    summary: [
+      { label: 'Pagu Total', value: paguTotal, fmt: 'rp', sub: 'Reguler Rp ' + _dashCompact(paguReg) + ' \u00B7 ABT Rp ' + _dashCompact(paguAbt), tone: 'sikap' },
+      { label: 'Realisasi SP2D', value: sp2dPct, fmt: 'pct', sub: 'Rp ' + _dashCompact(sp2dYtd) + ' \u00B7 Sisa Rp ' + _dashCompact(sisaSp2d), tone: 'sikap' },
+      { label: 'Realisasi Akrual', value: akrualPct, fmt: 'pct', sub: 'Rp ' + _dashCompact(akrYtd) + ' s.d. bulan ini', tone: 'info' },
+      { label: 'Ketersediaan Dana', value: ketersediaanDana, fmt: 'rp', sub: 'Sisa pagu setelah komitmen akrual', tone: ketersediaanDana < 0 ? 'warn' : 'ok' },
+      { label: 'Tagihan Belum Cair', value: belumCair, fmt: 'rp', sub: 'Selisih Akrual dan SP2D', tone: gapPoin > RC_THRESHOLD.GAP_AKRUAL_POIN ? 'warn' : 'neut' },
+      { label: 'Proyeksi Akhir Tahun', value: proyeksiPct, fmt: 'pct', sub: 'Laju rata-rata ' + endMonthCount + ' bulan', tone: proyeksiPct < RC_THRESHOLD.PROYEKSI_MIN_PCT ? 'warn' : 'ok' }
     ],
+    findings: _rcSortFindings(findings),
+    charts: charts,
+    sections: sections,
     matrix: null
   };
 }
@@ -812,14 +1027,62 @@ function _rcFmtRp(n) {
 // 2. DOMAIN PENGADAAN (SIKAP: TX_Paket_Progres + Master_Paket)
 // ===========================================================================
 
+function _rcComputePaketTenggat(r, todayDate, kritisHari) {
+  var tahap = String(r['TahapPekerjaan'] || '').trim().toUpperCase();
+  var noBast = String(r['NomorBAST'] || '').trim();
+  var tglBast = _rcYmd(r['TglBAST']);
+  if (tahap === 'SELESAI' || (tahap === 'BAST' && noBast)) {
+    return {
+      label: 'Selesai BAST',
+      badge: _rcBadge('Selesai BAST', 'ok'),
+      isTerlambat: false,
+      isKritis: false,
+      isSelesaiBast: true,
+      urgencyRank: 0
+    };
+  }
+  var targetStr = _rcYmd(r['TglTargetBAST']) || _rcYmd(r['TglSelesaiKontrak']);
+  if (!targetStr) return null;
+  var sisa = _rcDaysUntil(targetStr, todayDate);
+  if (sisa === null) return null;
+  if (sisa < 0) {
+    return {
+      label: 'Terlambat',
+      badge: _rcBadge('Terlambat ' + Math.abs(sisa) + ' hr', 'crit'),
+      isTerlambat: true,
+      isKritis: false,
+      isSelesaiBast: false,
+      urgencyRank: 300 + Math.abs(sisa)
+    };
+  }
+  if (sisa <= kritisHari) {
+    return {
+      label: 'Kritis',
+      badge: _rcBadge('Kritis H-' + sisa, 'warn'),
+      isTerlambat: false,
+      isKritis: true,
+      isSelesaiBast: false,
+      urgencyRank: 200 - sisa
+    };
+  }
+  return {
+    label: 'Sesuai Jadwal',
+    badge: _rcBadge('H-' + sisa, 'info'),
+    isTerlambat: false,
+    isKritis: false,
+    isSelesaiBast: false,
+    urgencyRank: 10
+  };
+}
+
 function _rcPengadaan(ctx) {
   var keys = [PROP_KEY.SIKAP_SS_ID, PROP_KEY.TU_SS_ID];
-  var pktRes = readSatelliteRows(keys, SHEET_SIKAP.PAKET_PROGRES, true);
+  var pktRes = _rcReadSatCached(keys, SHEET_SIKAP.PAKET_PROGRES, true);
   if (!pktRes.connected && !pktRes.ssId) {
     return _rcDisconnected('SIKAP', 'sikap', 'Rincian Pengadaan');
   }
 
-  var mRes = readSatelliteRows(keys, SHEET_SIKAP.MASTER_PAKET, false);
+  var mRes = _rcReadSatCached(keys, SHEET_SIKAP.MASTER_PAKET, false);
   var masterMap = {};
   (mRes.rows || []).forEach(function (m) {
     var pid = String(m['PaketID'] || '').trim();
@@ -835,6 +1098,8 @@ function _rcPengadaan(ctx) {
 
   var endMs = ctx.range.endDate.getTime();
   var endMonth = ctx.range.endDate.getMonth() + 1;
+  var todayDate = new Date();
+  var kritisHari = RC_THRESHOLD.PAKET_KRITIS_HARI || 14;
   var allInRange = (pktRes.rows || []).filter(function (r) {
     var d = _rcDate(r['Timestamp']);
     return !d || d.getTime() <= endMs;
@@ -855,11 +1120,13 @@ function _rcPengadaan(ctx) {
 
   var totalPagu = 0, totalKontrak = 0, efisiensi = 0, sumFisik = 0;
   var cntDeviasi = 0, cntTelat = 0, cntKritis = 0, cntKendala = 0;
+  var cntTerlambatBast = 0, cntKritisBast = 0, cntSelesaiBast = 0;
   var outRows = [];
 
   Object.keys(latestByPaket).forEach(function (pid) {
     var r = latestByPaket[pid];
     var m = masterMap[pid] || { nama: pid, jenis: '\u2014', pagu: 0 };
+    var namaPaket = (m.nama && m.nama !== pid) ? m.nama : (String(r['NamaPaket'] || '').trim() || pid);
     var tahapRaw = String(r['TahapPekerjaan'] || 'PERSIAPAN').trim().toUpperCase();
     var tahapLbl = _rcLbl('TAHAP_PAKET', tahapRaw);
     if (tahapCounts[tahapRaw] !== undefined) tahapCounts[tahapRaw]++;
@@ -894,10 +1161,35 @@ function _rcPengadaan(ctx) {
     if (isTelat) cntTelat++;
     if (isKritis) cntKritis++;
 
+    var tenggatInfo = _rcComputePaketTenggat(r, todayDate, kritisHari);
+    if (tenggatInfo) {
+      if (tenggatInfo.isSelesaiBast) cntSelesaiBast++;
+      if (tenggatInfo.isTerlambat) cntTerlambatBast++;
+      if (tenggatInfo.isKritis) cntKritisBast++;
+    } else {
+      tenggatInfo = {
+        label: 'Belum Diisi',
+        badge: _rcBadge('Belum diisi', 'neut'),
+        isTerlambat: false,
+        isKritis: false,
+        isSelesaiBast: false,
+        urgencyRank: 0
+      };
+    }
+
     var kendala = _rcCleanInlineTokens(String(r['KendalaKeterangan'] || '').trim());
     if (kendala && kendala !== '\u2014') cntKendala++;
     var rekanan = String(r['RekananPenyedia'] || '').trim() || '\u2014';
     var noKontrak = String(r['NomorKontrak'] || '').trim() || '\u2014';
+    var ppk = String(r['PPK'] || '').trim();
+    var picKontrak = String(r['PIC_Kontrak'] || '').trim();
+    var pic = picKontrak || ppk || '\u2014';
+    var tglKontrak = _rcYmd(r['TglKontrak']);
+    var targetBast = _rcYmd(r['TglTargetBAST']) || _rcYmd(r['TglSelesaiKontrak']);
+    var noBast = String(r['NomorBAST'] || '').trim() || '\u2014';
+    var tglBast = _rcYmd(r['TglBAST']);
+    var sumberDana = _rcCleanInlineTokens(String(r['SumberDana'] || '').trim()) || '\u2014';
+    var adendumKe = parseInt(r['AdendumKe'], 10) || 0;
     var lapTgl = _rcYmd(r['Timestamp']);
 
     var histRows = (histByPaket[pid] || []).slice().sort(function (a, b) {
@@ -912,31 +1204,46 @@ function _rcPengadaan(ctx) {
       };
     });
 
+    var needAttn = isKritis || isDev || isTelat || tenggatInfo.isTerlambat || tenggatInfo.isKritis;
     outRows.push({
       _id: pid,
-      _hl: isKritis || isDev || isTelat,
-      _flag: (isKritis || isDev || isTelat) ? 'Ya' : 'Tidak',
-      deviasiRank: isDev ? devAbs : -1,
-      nama: m.nama,
+      _hl: needAttn,
+      _flag: needAttn ? 'Ya' : 'Tidak',
+      deviasiRank: isDev ? devAbs : (tenggatInfo.urgencyRank > 100 ? tenggatInfo.urgencyRank : -1),
+      nama: namaPaket,
       jenis: m.jenis,
+      pic: pic,
       pagu: pagu,
       kontrak: kontrak,
       rekanan: rekanan,
       tahap: tahapLbl,
+      targetBast: targetBast,
+      tenggat: tenggatInfo.badge,
+      tenggatLabel: tenggatInfo.label,
+      noBast: noBast,
       fisik: fisik,
       keuPct: keuPct,
       deviasi: devBadge,
       kendala: kendala,
-      _evidenceUrl: String(r['EvidenceUrl'] || '').trim(),
+      _evidenceUrl: String(r['EvidenceBAST'] || r['EvidenceUrl'] || '').trim(),
       _detail: [
-        ['Nama Paket', m.nama],
+        ['Nama Paket', namaPaket],
         ['ID Paket RUP', pid],
         ['Jenis Pengadaan', m.jenis],
+        ['PIC Kontrak', picKontrak || '\u2014'],
+        ['PPK', ppk || '\u2014'],
+        ['Sumber Dana', sumberDana],
+        ['Adendum', adendumKe > 0 ? ('Adendum ke-' + adendumKe) : 'Kontrak awal'],
         ['Pagu Anggaran', _rcFmtRp(pagu)],
         ['Nomor Kontrak', noKontrak],
+        ['Tanggal Kontrak', _rcFmtDateLabel(tglKontrak)],
         ['Rekanan Penyedia', rekanan],
         ['Nilai Kontrak', _rcFmtRp(kontrak)],
         ['Tahap Pekerjaan', tahapLbl],
+        ['Target BAST', _rcFmtDateLabel(targetBast)],
+        ['Status Tenggat', tenggatInfo.badge.text],
+        ['Nomor BAST', noBast],
+        ['Tanggal BAST', _rcFmtDateLabel(tglBast)],
         ['Progres Fisik', _dashFmtDecId(fisik, 1) + '%'],
         ['Realisasi Keuangan', _rcFmtRp(keu) + ' (' + _dashFmtDecId(keuPct, 1) + '%)'],
         ['Status Kesesuaian', devBadge.text],
@@ -945,11 +1252,11 @@ function _rcPengadaan(ctx) {
       ],
       _history: {
         columns: [
-          { key: 'tanggal', label: 'Tanggal',   type: 'date', align: 'left' },
-          { key: 'tahap',   label: 'Tahap',     type: 'text', align: 'left' },
-          { key: 'fisik',   label: 'Fisik',     type: 'pct',  align: 'right' },
-          { key: 'keu',     label: 'Keuangan',  type: 'rp',   align: 'right' },
-          { key: 'kendala', label: 'Kendala',   type: 'text', align: 'left' }
+          { key: 'tanggal', label: 'Tanggal', type: 'date', align: 'left' },
+          { key: 'tahap', label: 'Tahap', type: 'text', align: 'left' },
+          { key: 'fisik', label: 'Fisik', type: 'pct', align: 'right' },
+          { key: 'keu', label: 'Keuangan', type: 'rp', align: 'right' },
+          { key: 'kendala', label: 'Kendala', type: 'text', align: 'left' }
         ],
         rows: histRows
       }
@@ -958,6 +1265,8 @@ function _rcPengadaan(ctx) {
 
   var avgFisik = outRows.length ? _rcRound(sumFisik / outRows.length, 1) : 0;
   var findings = [];
+  if (cntTerlambatBast > 0) findings.push({ tone: 'crit', text: cntTerlambatBast + ' kontrak melewati target tanggal BAST' });
+  if (cntKritisBast > 0) findings.push({ tone: 'warn', text: cntKritisBast + ' kontrak mendekati target BAST dalam ' + kritisHari + ' hari' });
   if (cntKritis > 0) findings.push({ tone: 'crit', text: cntKritis + ' paket baru mencapai fisik di bawah 50% menjelang akhir tahun' });
   if (cntDeviasi > 0) findings.push({ tone: 'warn', text: cntDeviasi + ' paket memiliki selisih progres fisik dan keuangan lebih dari 10 poin' });
   if (cntTelat > 0) findings.push({ tone: 'warn', text: cntTelat + ' paket masih di tahap persiapan atau pemilihan setelah Juni' });
@@ -968,17 +1277,28 @@ function _rcPengadaan(ctx) {
     return (b.deviasiRank - a.deviasiRank) || (b.kontrak - a.kontrak);
   });
 
+  var picOpts = _rcFilterOpts(lim.rows.map(function (r) { return r.pic === '\u2014' ? '' : r.pic; }));
+  var pkgFilters = [
+    { key: 'tahap', label: 'Tahap', options: _rcFilterOpts(lim.rows.map(function (r) { return r.tahap; })) },
+    { key: 'tenggatLabel', label: 'Status Tenggat', options: _rcFilterOpts(lim.rows.map(function (r) { return r.tenggatLabel; })) },
+    { key: 'jenis', label: 'Jenis', options: _rcFilterOpts(lim.rows.map(function (r) { return r.jenis; })) },
+    { key: '_flag', label: 'Perhatian', options: [{ value: 'Ya', label: 'Perlu Perhatian' }, { value: 'Tidak', label: 'Normal' }] }
+  ];
+  if (picOpts.length > 0) {
+    pkgFilters.splice(2, 0, { key: 'pic', label: 'PIC / PPK', options: picOpts });
+  }
+
   return {
     title: 'Rincian Pengadaan',
     source: { label: 'SIKAP', tone: 'sikap', connected: true, note: '' },
     summary: [
-      { label: 'Jumlah Paket', value: outRows.length, fmt: 'num', sub: cntKendala + ' mencatat kendala', tone: 'sikap' },
+      { label: 'Jumlah Paket', value: outRows.length, fmt: 'num', sub: cntSelesaiBast + ' selesai BAST \u00B7 ' + cntTerlambatBast + ' terlambat', tone: cntTerlambatBast > 0 ? 'warn' : 'sikap' },
       { label: 'Total Pagu Paket', value: totalPagu, fmt: 'rp', sub: 'Katalog pengadaan ' + ctx.year, tone: 'info' },
       { label: 'Total Nilai Kontrak', value: totalKontrak, fmt: 'rp', sub: 'Paket berkontrak', tone: 'sikap' },
       { label: 'Efisiensi Pengadaan', value: efisiensi, fmt: 'rp', sub: 'Selisih pagu dan kontrak', tone: efisiensi >= 0 ? 'ok' : 'warn' },
-      { label: 'Rata-rata Fisik', value: avgFisik, fmt: 'pct', sub: 'Capaian seluruh paket', tone: 'sikap' }
+      { label: 'Rata-rata Fisik', value: avgFisik, fmt: 'pct', sub: cntKritisBast > 0 ? (cntKritisBast + ' kontrak kritis BAST') : 'Capaian seluruh paket', tone: cntKritisBast > 0 ? 'warn' : 'sikap' }
     ],
-    findings: _rcSortFindings(findings),
+    findings: _rcSortFindings(findings).slice(0, 5),
     charts: [
       {
         id: 'pkt-tahap',
@@ -1007,27 +1327,25 @@ function _rcPengadaan(ctx) {
     sections: [{
       id: 'paket',
       title: 'Daftar Paket Pengadaan',
-      desc: 'Progres terbaru per paket pengadaan beserta deviasi fisik terhadap keuangan',
+      desc: 'Progres terbaru per paket pengadaan beserta target BAST dan deviasi fisik terhadap keuangan',
       columns: [
-        { key: 'nama',    label: 'Nama Paket',    type: 'text',  align: 'left' },
-        { key: 'jenis',   label: 'Jenis',         type: 'text',  align: 'left' },
-        { key: 'pagu',    label: 'Pagu',          type: 'rp',    align: 'right' },
-        { key: 'kontrak', label: 'Nilai Kontrak', type: 'rp',    align: 'right' },
-        { key: 'rekanan', label: 'Rekanan',       type: 'text',  align: 'left' },
-        { key: 'tahap',   label: 'Tahap',         type: 'text',  align: 'left' },
-        { key: 'fisik',   label: 'Fisik',         type: 'pct',   align: 'right' },
-        { key: 'keuPct',  label: 'Keuangan',      type: 'pct',   align: 'right' },
-        { key: 'deviasi', label: 'Kesesuaian',    type: 'badge', align: 'center' },
-        { key: 'kendala', label: 'Kendala',       type: 'text',  align: 'left' }
+        { key: 'nama', label: 'Nama Paket', type: 'text', align: 'left' },
+        { key: 'pic', label: 'PIC / PPK', type: 'text', align: 'left' },
+        { key: 'pagu', label: 'Pagu', type: 'rp', align: 'right' },
+        { key: 'kontrak', label: 'Nilai Kontrak', type: 'rp', align: 'right' },
+        { key: 'rekanan', label: 'Rekanan', type: 'text', align: 'left' },
+        { key: 'tahap', label: 'Tahap', type: 'text', align: 'left' },
+        { key: 'targetBast', label: 'Target BAST', type: 'date', align: 'left' },
+        { key: 'tenggat', label: 'Tenggat', type: 'badge', align: 'center' },
+        { key: 'fisik', label: 'Fisik', type: 'pct', align: 'right' },
+        { key: 'keuPct', label: 'Keuangan', type: 'pct', align: 'right' },
+        { key: 'deviasi', label: 'Kesesuaian', type: 'badge', align: 'center' },
+        { key: 'kendala', label: 'Kendala', type: 'text', align: 'left' }
       ],
       rows: lim.rows,
-      filters: [
-        { key: 'tahap', label: 'Tahap', options: _rcFilterOpts(lim.rows.map(function (r) { return r.tahap; })) },
-        { key: 'jenis', label: 'Jenis', options: _rcFilterOpts(lim.rows.map(function (r) { return r.jenis; })) },
-        { key: '_flag', label: 'Perhatian', options: [{ value: 'Ya', label: 'Perlu Perhatian' }, { value: 'Tidak', label: 'Normal' }] }
-      ],
+      filters: pkgFilters,
       defaultSort: { key: 'deviasiRank', dir: 'desc' },
-      searchKeys: ['nama', 'rekanan', 'kendala'],
+      searchKeys: ['nama', 'pic', 'rekanan', 'noBast', 'kendala'],
       exportName: 'rincian-pengadaan-paket',
       truncated: lim.truncated,
       totalRows: lim.totalRows
@@ -1042,12 +1360,12 @@ function _rcPengadaan(ctx) {
 
 function _rcBmn(ctx) {
   var keys = [PROP_KEY.SIKAP_SS_ID, PROP_KEY.TU_SS_ID];
-  var asetRes = readSatelliteRows(keys, SHEET_SIKAP.BMN_ASET, true);
+  var asetRes = _rcReadSatCached(keys, SHEET_SIKAP.BMN_ASET, true);
   if (!asetRes.connected && !asetRes.ssId) {
     return _rcDisconnected('SIKAP', 'sikap', 'Rincian Aset BMN');
   }
 
-  var hpsRes = readSatelliteRows(keys, SHEET_SIKAP.BMN_PENGHAPUSAN, true);
+  var hpsRes = _rcReadSatCached(keys, SHEET_SIKAP.BMN_PENGHAPUSAN, true);
   var kapalMap = _rcKapalMap();
   var resolveLokasi = _rcReadLookupMap(keys, 'Master_Lokasi_UPT', 'LokasiID', 'NamaLokasi', /^UPT-/i);
   var resolveKategori = _rcReadLookupMap(keys, 'Master_BMN_Kategori', 'KodeKategori', 'NamaKategori', /^KAT-/i);
@@ -1073,6 +1391,7 @@ function _rcBmn(ctx) {
     var perolehan = _rcNum(r['NilaiPerolehan']);
     var buku = _rcNum(r['NilaiBuku']);
     var lokasiLbl = resolveLokasi(r['LokasiID']);
+    if (typeof utils_normPangkalanLabel === 'function') lokasiLbl = utils_normPangkalanLabel(lokasiLbl) || lokasiLbl;
     var katLbl = resolveKategori(r['KodeKategori']);
     var kId = String(r['KapalID'] || '').trim();
     var kapalCell = kId ? _rcKapalCell(kapalMap, kId) : null;
@@ -1149,7 +1468,7 @@ function _rcBmn(ctx) {
       var pjkYmd = _rcYmd(r['TglPajakTahunan']);
       var stnkYmd = _rcYmd(r['TglStnkLimaTahunan']);
       var sisaPajak = pjkYmd ? _rcDaysUntil(pjkYmd, ctx.today) : 999;
-      var sisaStnk  = stnkYmd ? _rcDaysUntil(stnkYmd, ctx.today) : 999;
+      var sisaStnk = stnkYmd ? _rcDaysUntil(stnkYmd, ctx.today) : 999;
       var kBadge;
       if (sisaPajak < 0) {
         pajakLewat++;
@@ -1231,7 +1550,7 @@ function _rcBmn(ctx) {
 
   var topLok = Object.keys(byLokasi).sort(function (a, b) { return byLokasi[b].total - byLokasi[a].total; }).slice(0, 10);
   var asetLim = _rcLimitRows(asetOut, function (a, b) { return (b.kondisiRank - a.kondisiRank) || (b.buku - a.buku); });
-  var hpsLim  = _rcLimitRows(hpsOut, function (a, b) { return b.berkas.localeCompare(a.berkas); });
+  var hpsLim = _rcLimitRows(hpsOut, function (a, b) { return b.berkas.localeCompare(a.berkas); });
   var kendLim = _rcLimitRows(kendOut, function (a, b) { return (a.sisaPajak === null ? 9999 : a.sisaPajak) - (b.sisaPajak === null ? 9999 : b.sisaPajak); });
 
   return {
@@ -1251,7 +1570,10 @@ function _rcBmn(ctx) {
         title: 'Kondisi Aset per Lokasi (10 Terbanyak)',
         type: 'stack',
         fmt: 'num',
-        labels: topLok.map(function (l) { return l.replace(/^Pangkalan PSDKP |^Stasiun PSDKP /i, ''); }),
+        labels: topLok.map(function (l) {
+          var norm = (typeof utils_normPangkalanLabel === 'function') ? utils_normPangkalanLabel(l) : String(l || '');
+          return norm.replace(/^Pangkalan PSDKP /i, '');
+        }),
         datasets: [
           { label: 'Baik', data: topLok.map(function (l) { return byLokasi[l].baik; }), tone: 'ok' },
           { label: 'Rusak Ringan', data: topLok.map(function (l) { return byLokasi[l].ringan; }), tone: 'warn' },
@@ -1277,23 +1599,23 @@ function _rcBmn(ctx) {
         title: 'Inventaris Fisik Aset BMN',
         desc: 'Daftar unit BMN aktif dan usulan penghapusan beserta lokasi dan kondisi terkini',
         columns: [
-          { key: 'kode',       label: 'Kode / NUP',  type: 'text',  align: 'left' },
-          { key: 'nama',       label: 'Nama Barang', type: 'text',  align: 'left' },
-          { key: 'merek',      label: 'Merek / Tipe',type: 'text',  align: 'left' },
-          { key: 'lokasi',     label: 'Lokasi',      type: 'text',  align: 'left' },
-          { key: 'kapal',      label: 'Kapal',       type: 'kapal', align: 'left' },
-          { key: 'kondisi',    label: 'Kondisi',     type: 'badge', align: 'center' },
-          { key: 'perolehan',  label: 'Perolehan',   type: 'rp',    align: 'right' },
-          { key: 'buku',       label: 'Nilai Buku',  type: 'rp',    align: 'right' },
-          { key: 'verifikasi', label: 'Verifikasi',  type: 'date',  align: 'left' },
-          { key: 'status',     label: 'Status',      type: 'text',  align: 'left' }
+          { key: 'kode', label: 'Kode / NUP', type: 'text', align: 'left' },
+          { key: 'nama', label: 'Nama Barang', type: 'text', align: 'left' },
+          { key: 'merek', label: 'Merek / Tipe', type: 'text', align: 'left' },
+          { key: 'lokasi', label: 'Lokasi', type: 'text', align: 'left' },
+          { key: 'kapal', label: 'Kapal', type: 'kapal', align: 'left' },
+          { key: 'kondisi', label: 'Kondisi', type: 'badge', align: 'center' },
+          { key: 'perolehan', label: 'Perolehan', type: 'rp', align: 'right' },
+          { key: 'buku', label: 'Nilai Buku', type: 'rp', align: 'right' },
+          { key: 'verifikasi', label: 'Verifikasi', type: 'date', align: 'left' },
+          { key: 'status', label: 'Status', type: 'text', align: 'left' }
         ],
         rows: asetLim.rows,
         filters: [
-          { key: 'kondisiText',   label: 'Kondisi',          options: _rcFilterOpts(asetLim.rows.map(function (r) { return r.kondisiText; })) },
-          { key: 'status',        label: 'Status',           options: _rcFilterOpts(asetLim.rows.map(function (r) { return r.status; })) },
-          { key: 'lokasi',        label: 'Lokasi',           options: _rcFilterOpts(asetLim.rows.map(function (r) { return r.lokasi; })) },
-          { key: 'kategori',      label: 'Kategori',         options: _rcFilterOpts(asetLim.rows.map(function (r) { return r.kategori; })) },
+          { key: 'kondisiText', label: 'Kondisi', options: _rcFilterOpts(asetLim.rows.map(function (r) { return r.kondisiText; })) },
+          { key: 'status', label: 'Status', options: _rcFilterOpts(asetLim.rows.map(function (r) { return r.status; })) },
+          { key: 'lokasi', label: 'Lokasi', options: _rcFilterOpts(asetLim.rows.map(function (r) { return r.lokasi; })) },
+          { key: 'kategori', label: 'Kategori', options: _rcFilterOpts(asetLim.rows.map(function (r) { return r.kategori; })) },
           { key: '_melekatKapal', label: 'Melekat di Kapal', options: [{ value: 'Ya', label: 'Ya' }, { value: 'Tidak', label: 'Tidak' }] }
         ],
         defaultSort: { key: 'kondisiRank', dir: 'desc' },
@@ -1307,14 +1629,14 @@ function _rcBmn(ctx) {
         title: 'Berkas Usulan Penghapusan',
         desc: 'Progres persetujuan penghapusan BMN menuju Kemenkeu / KPKNL',
         columns: [
-          { key: 'berkas',    label: 'No. Berkas',  type: 'text', align: 'left' },
-          { key: 'alasan',    label: 'Alasan',      type: 'text', align: 'left' },
-          { key: 'tahap',     label: 'Tahap',       type: 'text', align: 'left' },
-          { key: 'unit',      label: 'Unit',        type: 'num',  align: 'right' },
-          { key: 'perolehan', label: 'Perolehan',   type: 'rp',   align: 'right' },
-          { key: 'buku',      label: 'Nilai Buku',  type: 'rp',   align: 'right' },
-          { key: 'surat',     label: 'Surat Usulan',type: 'text', align: 'left' },
-          { key: 'sk',        label: 'Nomor SK',    type: 'text', align: 'left' }
+          { key: 'berkas', label: 'No. Berkas', type: 'text', align: 'left' },
+          { key: 'alasan', label: 'Alasan', type: 'text', align: 'left' },
+          { key: 'tahap', label: 'Tahap', type: 'text', align: 'left' },
+          { key: 'unit', label: 'Unit', type: 'num', align: 'right' },
+          { key: 'perolehan', label: 'Perolehan', type: 'rp', align: 'right' },
+          { key: 'buku', label: 'Nilai Buku', type: 'rp', align: 'right' },
+          { key: 'surat', label: 'Surat Usulan', type: 'text', align: 'left' },
+          { key: 'sk', label: 'Nomor SK', type: 'text', align: 'left' }
         ],
         rows: hpsLim.rows,
         filters: [{ key: 'tahap', label: 'Tahap', options: _rcFilterOpts(hpsLim.rows.map(function (r) { return r.tahap; })) }],
@@ -1329,13 +1651,13 @@ function _rcBmn(ctx) {
         title: 'Kendaraan Dinas & Jatuh Tempo Pajak',
         desc: 'Pemantauan pajak tahunan dan STNK 5 tahunan aset kendaraan dinas',
         columns: [
-          { key: 'nopol',     label: 'No. Polisi',    type: 'text',  align: 'left' },
-          { key: 'nama',      label: 'Kendaraan',     type: 'text',  align: 'left' },
-          { key: 'pajak',     label: 'Pajak Tahunan', type: 'date',  align: 'left' },
-          { key: 'sisaPajak', label: 'Sisa Pajak',    type: 'days',  align: 'right' },
-          { key: 'stnk',      label: 'STNK 5 Tahunan',type: 'date',  align: 'left' },
-          { key: 'sisaStnk',  label: 'Sisa STNK',     type: 'days',  align: 'right' },
-          { key: 'status',    label: 'Status',        type: 'badge', align: 'center' }
+          { key: 'nopol', label: 'No. Polisi', type: 'text', align: 'left' },
+          { key: 'nama', label: 'Kendaraan', type: 'text', align: 'left' },
+          { key: 'pajak', label: 'Pajak Tahunan', type: 'date', align: 'left' },
+          { key: 'sisaPajak', label: 'Sisa Pajak', type: 'days', align: 'right' },
+          { key: 'stnk', label: 'STNK 5 Tahunan', type: 'date', align: 'left' },
+          { key: 'sisaStnk', label: 'Sisa STNK', type: 'days', align: 'right' },
+          { key: 'status', label: 'Status', type: 'badge', align: 'center' }
         ],
         rows: kendLim.rows,
         filters: [],
@@ -1356,16 +1678,16 @@ function _rcBmn(ctx) {
 
 function _rcAwak(ctx) {
   var nakhodaKeys = [PROP_KEY.NAKHODA_SS_ID, PROP_KEY.AWAK_SS_ID];
-  var aknRes = readSatelliteRows(nakhodaKeys, SHEET_NAKHODA.PENGAWAKAN_AKN, true);
+  var aknRes = _rcReadSatCached(nakhodaKeys, SHEET_NAKHODA.PENGAWAKAN_AKN, true);
   if (!aknRes.connected && !aknRes.ssId) {
     return _rcDisconnected('Nakhoda', 'nakhoda', 'Rincian Awak Kapal');
   }
 
-  var awakRes = readSatelliteRows(nakhodaKeys, SHEET_NAKHODA.MASTER_AWAK, false);
-  var srtRes  = readSatelliteRows(nakhodaKeys, SHEET_NAKHODA.PELATIHAN_AWAK, true);
-  var kegRes  = readSatelliteRows(nakhodaKeys, SHEET_NAKHODA.PENGAWAKAN_KEGIATAN, true);
+  var awakRes = _rcReadSatCached(nakhodaKeys, SHEET_NAKHODA.MASTER_AWAK, false);
+  var srtRes = _rcReadSatCached(nakhodaKeys, SHEET_NAKHODA.PELATIHAN_AWAK, true);
+  var kegRes = _rcReadSatCached(nakhodaKeys, SHEET_NAKHODA.PENGAWAKAN_KEGIATAN, true);
   var sikapKeys = [PROP_KEY.SIKAP_SS_ID, PROP_KEY.TU_SS_ID];
-  var pegMasterRes = readSatelliteRows(sikapKeys, SHEET_SIKAP.PEGAWAI_MASTER, false);
+  var pegMasterRes = _rcReadSatCached(sikapKeys, SHEET_SIKAP.PEGAWAI_MASTER, false);
   var kapalMap = _rcKapalMap();
 
   var resolvePangkalan = _rcReadLookupMap(nakhodaKeys, 'Master_Lokasi_UPT', 'LokasiID', 'NamaLokasi', /^UPT-/i);
@@ -1374,31 +1696,31 @@ function _rcAwak(ctx) {
   var awakMap = {};
   var dirOut = [];
   var rumpunStack = {
-    PNS:             { dek: 0, mesin: 0, penunjang: 0 },
-    P3K:             { dek: 0, mesin: 0, penunjang: 0 },
+    PNS: { dek: 0, mesin: 0, penunjang: 0 },
+    P3K: { dek: 0, mesin: 0, penunjang: 0 },
     P3K_PARUH_WAKTU: { dek: 0, mesin: 0, penunjang: 0 },
-    PJLP:            { dek: 0, mesin: 0, penunjang: 0 }
+    PJLP: { dek: 0, mesin: 0, penunjang: 0 }
   };
   var kontrakOut = [];
 
   (awakRes.rows || []).forEach(function (a) {
     var pegId = String(a['PegawaiID'] || '').trim();
-    var nama  = String(a['Nama'] || '').trim() || '\u2014';
-    var jab   = _rcHuman(a['KelompokJabatan'] || a['Jabatan'] || '');
-    var kls   = _rcHuman(a['KelasKapal'] || '');
+    var nama = String(a['Nama'] || '').trim() || '\u2014';
+    var jab = _rcHuman(a['KelompokJabatan'] || a['Jabatan'] || '');
+    var kls = _rcHuman(a['KelasKapal'] || '');
     var rmpRaw = String(a['Rumpun'] || '').trim().toUpperCase();
     var rmpLbl = _rcLbl('RUMPUN', rmpRaw);
     var katNorm = (typeof _aggNormAknKategori === 'function') ? _aggNormAknKategori(a['KategoriKepegawaian']) : String(a['KategoriKepegawaian'] || '').toUpperCase();
     var katLbl = _rcLbl('KATEGORI_PEG', katNorm);
     var penLbl = _rcLbl('PENEMPATAN', a['StatusPenempatan']);
-    var stRaw  = String(a['StatusAktif'] || 'AKTIF').trim().toUpperCase();
-    var stLbl  = _rcLbl('STATUS_AKTIF', stRaw);
-    var kId    = String(a['KapalID'] || '').trim();
+    var stRaw = String(a['StatusAktif'] || 'AKTIF').trim().toUpperCase();
+    var stLbl = _rcLbl('STATUS_AKTIF', stRaw);
+    var kId = String(a['KapalID'] || '').trim();
     var kapalCell = kId ? _rcKapalCell(kapalMap, kId) : null;
     var pangkalanLbl = resolvePangkalan(a['PangkalanID']);
     var mulaiYmd = _rcYmd(a['TanggalMulaiKerja']);
     var akhirYmd = _rcYmd(a['TanggalSelesaiKontrak']);
-    var skNomor  = String(a['NomorSKPenempatan'] || '').trim() || '\u2014';
+    var skNomor = String(a['NomorSKPenempatan'] || '').trim() || '\u2014';
 
     if (pegId) {
       awakMap[pegId] = { nama: nama, jabatan: jab, kapal: kapalCell, kategori: katLbl };
@@ -1631,11 +1953,11 @@ function _rcAwak(ctx) {
   if (kontrakOut.length > 0) findings.push({ tone: 'warn', text: kontrakOut.length + ' kontrak awak berakhir dalam 90 hari' });
   if (dispOut.length > 0) findings.push({ tone: 'warn', text: dispOut.length + ' data personel berbeda antara Nakhoda dan TU' });
 
-  var dirLim  = _rcLimitRows(dirOut, function (a, b) { return a.nama.localeCompare(b.nama); });
-  var srtLim  = _rcLimitRows(srtOut, function (a, b) { return a.sisa - b.sisa; });
-  var krgLim  = _rcLimitRows(kurangOut, function (a, b) { return (a.aktif - a.minimum) - (b.aktif - b.minimum); });
-  var ktrLim  = _rcLimitRows(kontrakOut, function (a, b) { return a.sisa - b.sisa; });
-  var kegLim  = _rcLimitRows(kegOut, function (a, b) { return b.mulai.localeCompare(a.mulai); });
+  var dirLim = _rcLimitRows(dirOut, function (a, b) { return a.nama.localeCompare(b.nama); });
+  var srtLim = _rcLimitRows(srtOut, function (a, b) { return a.sisa - b.sisa; });
+  var krgLim = _rcLimitRows(kurangOut, function (a, b) { return (a.aktif - a.minimum) - (b.aktif - b.minimum); });
+  var ktrLim = _rcLimitRows(kontrakOut, function (a, b) { return a.sisa - b.sisa; });
+  var kegLim = _rcLimitRows(kegOut, function (a, b) { return b.mulai.localeCompare(a.mulai); });
 
   var sections = [
     {
@@ -1643,22 +1965,22 @@ function _rcAwak(ctx) {
       title: 'Direktori Awak Kapal',
       desc: 'Daftar personel awak kapal aktif maupun nonaktif di lingkungan armada PSDKP',
       columns: [
-        { key: 'nama',       label: 'Nama',       type: 'text',  align: 'left' },
-        { key: 'jabatan',    label: 'Jabatan',    type: 'text',  align: 'left' },
-        { key: 'kelas',      label: 'Kelas',      type: 'text',  align: 'left' },
-        { key: 'rumpun',     label: 'Rumpun',     type: 'text',  align: 'left' },
-        { key: 'kategori',   label: 'Kategori',   type: 'text',  align: 'left' },
-        { key: 'penempatan', label: 'Penempatan', type: 'text',  align: 'left' },
-        { key: 'kapal',      label: 'Kapal',      type: 'kapal', align: 'left' },
-        { key: 'status',     label: 'Status',     type: 'text',  align: 'left' }
+        { key: 'nama', label: 'Nama', type: 'text', align: 'left' },
+        { key: 'jabatan', label: 'Jabatan', type: 'text', align: 'left' },
+        { key: 'kelas', label: 'Kelas', type: 'text', align: 'left' },
+        { key: 'rumpun', label: 'Rumpun', type: 'text', align: 'left' },
+        { key: 'kategori', label: 'Kategori', type: 'text', align: 'left' },
+        { key: 'penempatan', label: 'Penempatan', type: 'text', align: 'left' },
+        { key: 'kapal', label: 'Kapal', type: 'kapal', align: 'left' },
+        { key: 'status', label: 'Status', type: 'text', align: 'left' }
       ],
       rows: dirLim.rows,
       filters: [
-        { key: 'kategori',   label: 'Kategori',         options: _rcFilterOpts(dirLim.rows.map(function (r) { return r.kategori; })) },
-        { key: 'rumpun',     label: 'Rumpun',           options: _rcFilterOpts(dirLim.rows.map(function (r) { return r.rumpun; })) },
-        { key: 'penempatan', label: 'Penempatan',       options: _rcFilterOpts(dirLim.rows.map(function (r) { return r.penempatan; })) },
-        { key: 'status',     label: 'Status',           options: _rcFilterOpts(dirLim.rows.map(function (r) { return r.status; })) },
-        { key: 'jabatan',    label: 'Kelompok Jabatan', options: _rcFilterOpts(dirLim.rows.map(function (r) { return r.jabatan; })) }
+        { key: 'kategori', label: 'Kategori', options: _rcFilterOpts(dirLim.rows.map(function (r) { return r.kategori; })) },
+        { key: 'rumpun', label: 'Rumpun', options: _rcFilterOpts(dirLim.rows.map(function (r) { return r.rumpun; })) },
+        { key: 'penempatan', label: 'Penempatan', options: _rcFilterOpts(dirLim.rows.map(function (r) { return r.penempatan; })) },
+        { key: 'status', label: 'Status', options: _rcFilterOpts(dirLim.rows.map(function (r) { return r.status; })) },
+        { key: 'jabatan', label: 'Kelompok Jabatan', options: _rcFilterOpts(dirLim.rows.map(function (r) { return r.jabatan; })) }
       ],
       defaultSort: { key: 'nama', dir: 'asc' },
       searchKeys: ['nama', 'jabatan'],
@@ -1671,18 +1993,18 @@ function _rcAwak(ctx) {
       title: 'Sertifikat Perlu Tindakan',
       desc: 'Sertifikat awak yang telah kedaluwarsa atau habis masa berlakunya dalam 90 hari ke depan',
       columns: [
-        { key: 'nama',       label: 'Nama',           type: 'text',  align: 'left' },
-        { key: 'jabatan',    label: 'Jabatan',        type: 'text',  align: 'left' },
-        { key: 'kapal',      label: 'Kapal',          type: 'kapal', align: 'left' },
-        { key: 'sertifikat', label: 'Sertifikat',     type: 'text',  align: 'left' },
-        { key: 'berlaku',    label: 'Berlaku Sampai', type: 'date',  align: 'left' },
-        { key: 'sisa',       label: 'Sisa Hari',      type: 'days',  align: 'right' },
-        { key: 'status',     label: 'Status',         type: 'badge', align: 'center' }
+        { key: 'nama', label: 'Nama', type: 'text', align: 'left' },
+        { key: 'jabatan', label: 'Jabatan', type: 'text', align: 'left' },
+        { key: 'kapal', label: 'Kapal', type: 'kapal', align: 'left' },
+        { key: 'sertifikat', label: 'Sertifikat', type: 'text', align: 'left' },
+        { key: 'berlaku', label: 'Berlaku Sampai', type: 'date', align: 'left' },
+        { key: 'sisa', label: 'Sisa Hari', type: 'days', align: 'right' },
+        { key: 'status', label: 'Status', type: 'badge', align: 'center' }
       ],
       rows: srtLim.rows,
       filters: [
         { key: 'status', label: 'Status', options: _rcFilterOpts(srtLim.rows.map(function (r) { return r.status.text; })) },
-        { key: 'kapal',  label: 'Kapal',  options: _rcFilterOpts(srtLim.rows.map(function (r) { return r.kapal ? r.kapal.nama : ''; })) }
+        { key: 'kapal', label: 'Kapal', options: _rcFilterOpts(srtLim.rows.map(function (r) { return r.kapal ? r.kapal.nama : ''; })) }
       ],
       defaultSort: { key: 'sisa', dir: 'asc' },
       searchKeys: ['nama', 'sertifikat', 'jabatan'],
@@ -1695,12 +2017,12 @@ function _rcAwak(ctx) {
       title: 'Kekurangan Awak per Kapal',
       desc: 'Perbandingan formasi awak aktif terhadap standar minimum pengawakan tiap kapal',
       columns: [
-        { key: 'kapal',   label: 'Kapal',          type: 'kapal', align: 'left' },
-        { key: 'kelas',   label: 'Kelas',          type: 'text',  align: 'left' },
-        { key: 'kurang',  label: 'Posisi Kurang',  type: 'text',  align: 'left' },
-        { key: 'aktif',   label: 'Aktif',          type: 'num',   align: 'right' },
-        { key: 'minimum', label: 'Minimum',        type: 'num',   align: 'right' },
-        { key: 'status',  label: 'Status',         type: 'badge', align: 'center' }
+        { key: 'kapal', label: 'Kapal', type: 'kapal', align: 'left' },
+        { key: 'kelas', label: 'Kelas', type: 'text', align: 'left' },
+        { key: 'kurang', label: 'Posisi Kurang', type: 'text', align: 'left' },
+        { key: 'aktif', label: 'Aktif', type: 'num', align: 'right' },
+        { key: 'minimum', label: 'Minimum', type: 'num', align: 'right' },
+        { key: 'status', label: 'Status', type: 'badge', align: 'center' }
       ],
       rows: krgLim.rows,
       filters: [],
@@ -1715,13 +2037,13 @@ function _rcAwak(ctx) {
       title: 'Kontrak Berakhir dalam 90 Hari',
       desc: 'Masa kontrak PPPK Paruh Waktu dan PJLP yang memerlukan perpanjangan',
       columns: [
-        { key: 'nama',     label: 'Nama',     type: 'text',  align: 'left' },
-        { key: 'kategori', label: 'Kategori', type: 'text',  align: 'left' },
-        { key: 'jabatan',  label: 'Jabatan',  type: 'text',  align: 'left' },
-        { key: 'kapal',    label: 'Kapal',    type: 'kapal', align: 'left' },
-        { key: 'berakhir', label: 'Berakhir', type: 'date',  align: 'left' },
-        { key: 'sisa',     label: 'Sisa Hari',type: 'days',  align: 'right' },
-        { key: 'status',   label: 'Status',   type: 'badge', align: 'center' }
+        { key: 'nama', label: 'Nama', type: 'text', align: 'left' },
+        { key: 'kategori', label: 'Kategori', type: 'text', align: 'left' },
+        { key: 'jabatan', label: 'Jabatan', type: 'text', align: 'left' },
+        { key: 'kapal', label: 'Kapal', type: 'kapal', align: 'left' },
+        { key: 'berakhir', label: 'Berakhir', type: 'date', align: 'left' },
+        { key: 'sisa', label: 'Sisa Hari', type: 'days', align: 'right' },
+        { key: 'status', label: 'Status', type: 'badge', align: 'center' }
       ],
       rows: ktrLim.rows,
       filters: [],
@@ -1739,8 +2061,8 @@ function _rcAwak(ctx) {
       title: 'Disparitas Data dengan Tata Usaha',
       desc: 'Personel kiriman Nakhoda yang memerlukan penyesuaian atribut oleh Tata Usaha',
       columns: [
-        { key: 'nama',    label: 'Nama',               type: 'text', align: 'left' },
-        { key: 'jabatan', label: 'Kelompok Jabatan',   type: 'text', align: 'left' },
+        { key: 'nama', label: 'Nama', type: 'text', align: 'left' },
+        { key: 'jabatan', label: 'Kelompok Jabatan', type: 'text', align: 'left' },
         { key: 'catatan', label: 'Catatan Disparitas', type: 'text', align: 'left' }
       ],
       rows: dispOut,
@@ -1758,12 +2080,12 @@ function _rcAwak(ctx) {
     title: 'Kegiatan Pembinaan Awak',
     desc: 'Agenda pelatihan, penyegaran taktis, dan pembinaan pada periode terpilih',
     columns: [
-      { key: 'judul',   label: 'Judul Kegiatan', type: 'text', align: 'left' },
-      { key: 'jenis',   label: 'Jenis',          type: 'text', align: 'left' },
-      { key: 'mulai',   label: 'Mulai',          type: 'date', align: 'left' },
-      { key: 'selesai', label: 'Selesai',        type: 'date', align: 'left' },
-      { key: 'wilayah', label: 'Wilayah',        type: 'text', align: 'left' },
-      { key: 'peserta', label: 'Peserta',        type: 'num',  align: 'right' }
+      { key: 'judul', label: 'Judul Kegiatan', type: 'text', align: 'left' },
+      { key: 'jenis', label: 'Jenis', type: 'text', align: 'left' },
+      { key: 'mulai', label: 'Mulai', type: 'date', align: 'left' },
+      { key: 'selesai', label: 'Selesai', type: 'date', align: 'left' },
+      { key: 'wilayah', label: 'Wilayah', type: 'text', align: 'left' },
+      { key: 'peserta', label: 'Peserta', type: 'num', align: 'right' }
     ],
     rows: kegLim.rows,
     filters: [],
@@ -1804,8 +2126,8 @@ function _rcAwak(ctx) {
         fmt: 'num',
         labels: AKN_KATEGORI_LIST.map(function (k) { return _rcLbl('KATEGORI_PEG', k); }),
         datasets: [
-          { label: 'Dek',       data: AKN_KATEGORI_LIST.map(function (k) { return rumpunStack[k].dek; }),       tone: 'primary' },
-          { label: 'Mesin',     data: AKN_KATEGORI_LIST.map(function (k) { return rumpunStack[k].mesin; }),     tone: 'nakhoda' },
+          { label: 'Dek', data: AKN_KATEGORI_LIST.map(function (k) { return rumpunStack[k].dek; }), tone: 'primary' },
+          { label: 'Mesin', data: AKN_KATEGORI_LIST.map(function (k) { return rumpunStack[k].mesin; }), tone: 'nakhoda' },
           { label: 'Penunjang', data: AKN_KATEGORI_LIST.map(function (k) { return rumpunStack[k].penunjang; }), tone: 'brass' }
         ]
       }
@@ -1825,7 +2147,7 @@ function _rcArmada(ctx) {
   var manning = _rcSafeManningMetrics(kapalMap, ctx.todayStr);
 
   var sikapKeys = [PROP_KEY.SIKAP_SS_ID, PROP_KEY.TU_SS_ID];
-  var bmnRes = readSatelliteRows(sikapKeys, SHEET_SIKAP.BMN_ASET, true);
+  var bmnRes = _rcReadSatCached(sikapKeys, SHEET_SIKAP.BMN_ASET, true);
   var sikapConnected = !!(bmnRes.connected || bmnRes.ssId);
   var bmnByKapal = {};
   (bmnRes.rows || []).forEach(function (b) {
@@ -1877,7 +2199,7 @@ function _rcArmada(ctx) {
       kelas: kls,
       status: _rcBadge(k.statusLabel, stTone),
       wpp: wppTxt,
-      pangkalan: k.pangkalan || '\u2014',
+      pangkalan: (typeof utils_normPangkalanLabel === 'function') ? (utils_normPangkalanLabel(k.pangkalan) || '\u2014') : (k.pangkalan || '\u2014'),
       hari: k.hariOperasi || 0,
       awak: awakTxt,
       sijil: sijilBadge,
@@ -1919,9 +2241,9 @@ function _rcArmada(ctx) {
         fmt: 'num',
         labels: classOrder,
         datasets: [
-          { label: 'Operasional di Laut', data: classOrder.map(function (c) { return byClass[c].op; }),   tone: 'primary' },
-          { label: 'Siap di Pangkalan',   data: classOrder.map(function (c) { return byClass[c].siap; }), tone: 'ok' },
-          { label: 'Galangan',            data: classOrder.map(function (c) { return byClass[c].gal; }),  tone: 'warn' }
+          { label: 'Operasional di Laut', data: classOrder.map(function (c) { return byClass[c].op; }), tone: 'primary' },
+          { label: 'Siap di Pangkalan', data: classOrder.map(function (c) { return byClass[c].siap; }), tone: 'ok' },
+          { label: 'Galangan', data: classOrder.map(function (c) { return byClass[c].gal; }), tone: 'warn' }
         ]
       },
       {
@@ -1938,22 +2260,22 @@ function _rcArmada(ctx) {
       title: 'Daftar 34 Kapal Pengawas',
       desc: 'Klik baris kapal untuk membuka profil terpadu armada',
       columns: [
-        { key: 'kapal',     label: 'Kapal',        type: 'kapal', align: 'left' },
-        { key: 'kelas',     label: 'Kelas',        type: 'text',  align: 'left' },
-        { key: 'status',    label: 'Status',       type: 'badge', align: 'center' },
-        { key: 'wpp',       label: 'Wilayah',      type: 'text',  align: 'left' },
-        { key: 'pangkalan', label: 'Pangkalan',    type: 'text',  align: 'left' },
-        { key: 'hari',      label: 'Hari Layar',   type: 'num',   align: 'right' },
-        { key: 'awak',      label: 'Awak / Min',   type: 'text',  align: 'right' },
-        { key: 'sijil',     label: 'Laik Sijil',   type: 'badge', align: 'center' },
-        { key: 'aset',      label: 'Aset BMN',     type: 'num',   align: 'right' },
-        { key: 'rusak',     label: 'Rusak Berat',  type: 'num',   align: 'right' }
+        { key: 'kapal', label: 'Kapal', type: 'kapal', align: 'left' },
+        { key: 'kelas', label: 'Kelas', type: 'text', align: 'left' },
+        { key: 'status', label: 'Status', type: 'badge', align: 'center' },
+        { key: 'wpp', label: 'Wilayah', type: 'text', align: 'left' },
+        { key: 'pangkalan', label: 'Pangkalan', type: 'text', align: 'left' },
+        { key: 'hari', label: 'Hari Layar', type: 'num', align: 'right' },
+        { key: 'awak', label: 'Awak / Min', type: 'text', align: 'right' },
+        { key: 'sijil', label: 'Laik Sijil', type: 'badge', align: 'center' },
+        { key: 'aset', label: 'Aset BMN', type: 'num', align: 'right' },
+        { key: 'rusak', label: 'Rusak Berat', type: 'num', align: 'right' }
       ],
       rows: rowsOut,
       filters: [
         { key: 'statusText', label: 'Status', options: _rcFilterOpts(rowsOut.map(function (r) { return r.statusText; })) },
-        { key: 'kelas',      label: 'Kelas',  options: classOrder.map(function (c) { return { value: c, label: c }; }) },
-        { key: 'wpp',        label: 'WPP',    options: _rcFilterOpts(rowsOut.map(function (r) { return r.wpp; })) }
+        { key: 'kelas', label: 'Kelas', options: classOrder.map(function (c) { return { value: c, label: c }; }) },
+        { key: 'wpp', label: 'WPP', options: _rcFilterOpts(rowsOut.map(function (r) { return r.wpp; })) }
       ],
       defaultSort: { key: 'hari', dir: 'desc' },
       searchKeys: ['kapal', 'pangkalan', 'wpp', 'kelas'],
@@ -1961,6 +2283,461 @@ function _rcArmada(ctx) {
       truncated: false,
       totalRows: rowsOut.length
     }],
+    matrix: null
+  };
+}
+
+// ===========================================================================
+// 5b. DOMAIN OPERASI & PENINDAKAN (DATA_KAPAL, DATA_RUMPON, JADWAL_OPERASI)
+// ===========================================================================
+
+function _rcOpDate(v) {
+  if (typeof _aggParseOpDate === 'function') {
+    var pd = _aggParseOpDate(v);
+    if (pd) return pd;
+  }
+  return _rcDate(v);
+}
+
+function _rcOpWppLabel(raw) {
+  if (typeof _aggNormWpp === 'function') return _aggNormWpp(raw).label;
+  var m = String(raw || '').match(/(\d{3})/);
+  return m ? ('WPP ' + m[1]) : String(raw || '').trim();
+}
+
+function _rcOpCleanVal(v) {
+  if (v === null || v === undefined || v === '') return '\u2014';
+  return _rcCleanInlineTokens(String(v).replace(/\s+/g, ' ').trim());
+}
+
+function _rcOperasi(ctx) {
+  var opKeys = [PROP_KEY.OPERASI_SS_ID];
+  var kapalRes = _rcReadSatCached(opKeys, SHEET_OPERASI.DATA_KAPAL, false);
+  if (!kapalRes.connected && !kapalRes.ssId) {
+    return {
+      title: 'Rincian Operasi & Penindakan',
+      source: { label: 'Operasi & Pantau', tone: 'radar', connected: false, note: '' },
+      summary: [], findings: [], charts: [], sections: [], matrix: null
+    };
+  }
+
+  var rumponRes = _rcReadSatCached(opKeys, SHEET_OPERASI.DATA_RUMPON, false);
+  var jadwalRes = _rcReadSatCached(opKeys, SHEET_OPERASI.JADWAL_OPERASI, false);
+  var qKapalRes = _rcReadSatCached(opKeys, SHEET_OPERASI.QUALITY_KAPAL, false);
+  var qRumponRes = _rcReadSatCached(opKeys, SHEET_OPERASI.QUALITY_RUMPON, false);
+
+  var kapalRowsRaw = kapalRes.rows || [];
+  var rumponRowsRaw = rumponRes.rows || [];
+  var jadwalRowsRaw = jadwalRes.rows || [];
+
+  var kiiCount = 0, kiaCount = 0, gtKosong = 0;
+  var wppCounts = {};
+  var katCounts = {};
+  var minYmd = '', maxYmd = '';
+  var kapalMapPoints = [];
+
+  var kapalRowsOut = kapalRowsRaw.map(function (r, idx) {
+    var idData = _rcCleanInlineTokens(String(r['ID_DATA'] || ('KPL-' + (idx + 1))).trim());
+    var nama = _rcCleanInlineTokens(String(r['NAMA_KAPAL'] || '\u2014').trim());
+    var gtNum = (r['GT'] !== '' && r['GT'] !== null && r['GT'] !== undefined && !isNaN(Number(r['GT'])))
+      ? Math.round(Number(r['GT']) * 10) / 10
+      : null;
+    if (gtNum === null) gtKosong++;
+
+    var keb = String(r['KEBANGSAAN_KAPAL'] || r['BENDERA'] || 'Indonesia').trim();
+    var bendera = String(r['BENDERA'] || keb || '\u2014').trim();
+    var isKii = /^indonesia$/i.test(keb) || !keb;
+    if (isKii) kiiCount++;
+    else kiaCount++;
+    var klasTxt = isKii ? 'KII' : 'KIA';
+
+    var dObj = _rcOpDate(r['TANGGAL_PEMERIKSAAN']);
+    var tglYmd = dObj ? _rcYmd(dObj) : '';
+    if (tglYmd) {
+      if (!minYmd || tglYmd < minYmd) minYmd = tglYmd;
+      if (!maxYmd || tglYmd > maxYmd) maxYmd = tglYmd;
+    }
+    var bulanLbl = tglYmd ? _rcMonthLabel(tglYmd.substring(0, 7)) : '\u2014';
+
+    var wppLbl = _rcOpWppLabel(r['WPP']) || 'Belum tercantum';
+    if (wppLbl !== 'Belum tercantum') {
+      if (!wppCounts[wppLbl]) wppCounts[wppLbl] = { kii: 0, kia: 0, total: 0 };
+      wppCounts[wppLbl].total++;
+      if (isKii) wppCounts[wppLbl].kii++;
+      else wppCounts[wppLbl].kia++;
+    }
+
+    var alkap = _rcCleanInlineTokens(String(r['ALKAP'] || '\u2014').trim());
+    var kat = (typeof _aggNormPelanggaran === 'function')
+      ? _aggNormPelanggaran(r['KATEGORI_PELANGGARAN'])
+      : String(r['KATEGORI_PELANGGARAN'] || 'Lainnya').trim();
+    kat = _rcCleanInlineTokens(kat);
+    katCounts[kat] = (katCounts[kat] || 0) + 1;
+
+    var dugaan = _rcOpCleanVal(r['DUGAAN_PELANGGARAN']);
+    var tindak = _rcOpCleanVal(r['TINDAK_LANJUT']);
+    if (typeof utils_normPangkalanLabel === 'function' && tindak !== '\u2014') {
+      tindak = utils_normPangkalanLabel(tindak);
+    }
+    var tindakRingkas = tindak.length > 85 ? (tindak.substring(0, 84) + '\u2026') : tindak;
+
+    var lat = Number(r['LATITUDE']);
+    var lng = Number(r['LONGITUDE']);
+    var hasCoord = !isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0;
+    var coordStr = hasCoord ? (lat.toFixed(4) + ', ' + lng.toFixed(4)) : '\u2014';
+    if (hasCoord) {
+      kapalMapPoints.push({
+        id: idData,
+        nama: nama,
+        klas: klasTxt,
+        kebangsaan: keb,
+        wpp: wppLbl,
+        kat: kat,
+        tgl: tglYmd ? _rcFmtDateLabel(tglYmd) : '\u2014',
+        lat: Math.round(lat * 10000) / 10000,
+        lng: Math.round(lng * 10000) / 10000
+      });
+    }
+
+    return {
+      _id: idData,
+      idData: idData,
+      nama: nama,
+      klasifikasi: _rcBadge(klasTxt, isKii ? 'info' : 'crit'),
+      klasifikasiText: klasTxt,
+      kebangsaan: keb,
+      gt: gtNum,
+      tanggal: tglYmd,
+      bulan: bulanLbl,
+      wpp: wppLbl,
+      alkap: alkap,
+      kategori: kat,
+      tindakRingkas: tindakRingkas,
+      _detail: [
+        ['ID Data', idData],
+        ['Nama Kapal', nama],
+        ['Klasifikasi & Kebangsaan', klasTxt + ' \u2014 ' + keb + (bendera !== keb ? (' (' + bendera + ')') : '')],
+        ['Tonase Kotor (GT)', gtNum !== null ? (_dashIntId(gtNum) + ' GT') : 'Belum tercatat'],
+        ['Tanggal Pemeriksaan', tglYmd ? _rcFmtDateLabel(tglYmd) : '\u2014'],
+        ['Wilayah Pengelolaan (WPP)', wppLbl],
+        ['Koordinat Pemeriksaan', coordStr],
+        ['Alat Penangkapan Ikan', alkap],
+        ['Kategori Pelanggaran', kat],
+        ['Dugaan Pelanggaran', dugaan],
+        ['Tindak Lanjut', tindak]
+      ]
+    };
+  });
+
+  var totalRumponObj = 0, rumponWppKosong = 0, rumponAsumsi = 0;
+  var rumponMapPoints = [];
+  var rumponRowsOut = rumponRowsRaw.map(function (r, idx) {
+    var idData = _rcCleanInlineTokens(String(r['ID_DATA'] || ('RMP-' + (idx + 1))).trim());
+    var dObj = _rcOpDate(r['TANGGAL_PEMERIKSAAN']);
+    var tglYmd = dObj ? _rcYmd(dObj) : '';
+    var jml = _rcNum(r['JUMLAH_OBJEK']) || 1;
+    totalRumponObj += jml;
+
+    var jenis = (typeof _aggNormJenisObjek === 'function')
+      ? _aggNormJenisObjek(r['JENIS_OBJEK'])
+      : _rcHuman(r['JENIS_OBJEK'] || 'RUMPON');
+    var wppLbl = _rcOpWppLabel(r['WPPNRI'] || r['WPP']) || 'Belum tercantum';
+    if (wppLbl === 'Belum tercantum') rumponWppKosong++;
+
+    var periodeRaw = _rcOpCleanVal(r['PERIODE']);
+    var periode = /^PERIODE\b/i.test(periodeRaw) ? periodeRaw.replace(/^PERIODE\b/i, 'Periode').replace(/\bLANJUTAN\b/g, 'Lanjutan') : periodeRaw;
+    var asumsiFlag = String(r['FLAG_ASUMSI_JUMLAH'] || '').trim().toUpperCase() === 'YA';
+    if (asumsiFlag) rumponAsumsi++;
+
+    var lat = Number(r['LATITUDE']);
+    var lng = Number(r['LONGITUDE']);
+    var hasCoord = !isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0;
+    var coordDms = String(r['LATITUDE_DMS'] || '').trim() && String(r['LONGITUDE_DMS'] || '').trim()
+      ? (String(r['LATITUDE_DMS']).trim() + ' / ' + String(r['LONGITUDE_DMS']).trim())
+      : (hasCoord ? (lat.toFixed(4) + ', ' + lng.toFixed(4)) : '\u2014');
+
+    var catatanSrc = String(r['CATATAN_KUALITAS_DATA'] || '').trim();
+    var catatan = catatanSrc
+      ? _rcCleanInlineTokens(catatanSrc)
+      : (asumsiFlag ? 'Jumlah objek diasumsikan 1 unit' : (wppLbl === 'Belum tercantum' ? 'Perlu verifikasi WPP-NRI' : 'Terverifikasi'));
+
+    if (hasCoord) {
+      rumponMapPoints.push({
+        id: idData,
+        jenis: jenis,
+        jumlah: jml,
+        wpp: wppLbl,
+        tgl: tglYmd ? _rcFmtDateLabel(tglYmd) : '\u2014',
+        lat: Math.round(lat * 10000) / 10000,
+        lng: Math.round(lng * 10000) / 10000
+      });
+    }
+
+    return {
+      _id: idData,
+      idData: idData,
+      tanggal: tglYmd,
+      jenis: jenis,
+      jumlah: jml,
+      wpp: wppLbl,
+      periode: periode,
+      koordinat: coordDms,
+      catatan: catatan,
+      _detail: [
+        ['ID Data', idData],
+        ['Jenis Objek', jenis],
+        ['Jumlah Objek', _dashIntId(jml) + ' unit'],
+        ['Tanggal Pemantauan', tglYmd ? _rcFmtDateLabel(tglYmd) : '\u2014'],
+        ['Wilayah Pengelolaan (WPP-NRI)', wppLbl],
+        ['Periode Pemantauan', periode],
+        ['Koordinat DMS', coordDms],
+        ['Koordinat Desimal', hasCoord ? (lat.toFixed(5) + ', ' + lng.toFixed(5)) : '\u2014'],
+        ['Asumsi Jumlah', asumsiFlag ? 'Ya (sumber tanpa angka)' : 'Tidak'],
+        ['Catatan Kualitas', catatan]
+      ]
+    };
+  });
+
+  var jadwalRowsOut = jadwalRowsRaw.map(function (r, idx) {
+    var dOp = _rcOpDate(r['TANGGAL_OPERASI'] || r['CREATED_AT']);
+    var stRaw = String(r['STATUS'] || 'Terjadwal').trim();
+    var stUp = stRaw.toUpperCase();
+    var stTone = (stUp === 'AKTIF' || stUp === 'OPERASIONAL' || stUp === 'BERLAYAR' || stUp === 'ACTIVE') ? 'ok'
+      : ((stUp === 'SELESAI' || stUp === 'TERJADWAL') ? 'info' : 'neut');
+    var stDisp = _rcHuman(stRaw);
+    var namaKp = _rcOpCleanVal(r['NAMA_KAPAL']);
+    var wppLbl = _rcOpWppLabel(r['WPP']) || '\u2014';
+    var area = _rcOpCleanVal(r['AREA_OPERASI']);
+    var keg = _rcOpCleanVal(r['KEGIATAN']);
+    var ket = _rcOpCleanVal(r['KETERANGAN']);
+    return {
+      _id: String(r['ID'] || ('JDW-' + (idx + 1))),
+      tanggal: dOp ? _rcYmd(dOp) : '',
+      namaKapal: namaKp,
+      wpp: wppLbl,
+      berangkat: String(r['WAKTU_BERANGKAT'] || '\u2014').trim(),
+      kembali: String(r['WAKTU_KEMBALI'] || '\u2014').trim(),
+      area: area,
+      kegiatan: keg,
+      status: _rcBadge(stDisp, stTone),
+      statusText: stDisp,
+      keterangan: ket,
+      _detail: [
+        ['Tanggal Operasi', dOp ? _rcFmtDateLabel(dOp) : '\u2014'],
+        ['Nama Kapal', namaKp],
+        ['Wilayah (WPP)', wppLbl],
+        ['Waktu Berangkat', String(r['WAKTU_BERANGKAT'] || '\u2014')],
+        ['Waktu Kembali', String(r['WAKTU_KEMBALI'] || '\u2014')],
+        ['Area Operasi', area],
+        ['Kegiatan', keg],
+        ['Status', stDisp],
+        ['Keterangan', ket]
+      ]
+    };
+  });
+
+  var qualityRowsOut = [];
+  (qKapalRes.rows || []).forEach(function (q, idx) {
+    var ind = _rcOpCleanVal(q['INDIKATOR']);
+    if (ind === '\u2014') return;
+    qualityRowsOut.push({
+      _id: 'QK-' + (idx + 1),
+      sumber: 'Data Pemeriksaan Kapal',
+      indikator: ind,
+      nilai: _dashIntId(_rcNum(q['NILAI'])),
+      keterangan: _rcOpCleanVal(q['KETERANGAN'])
+    });
+  });
+  (qRumponRes.rows || []).forEach(function (q, idx) {
+    var ind = _rcOpCleanVal(q['INDIKATOR']);
+    if (ind === '\u2014') return;
+    qualityRowsOut.push({
+      _id: 'QR-' + (idx + 1),
+      sumber: 'Data Pemantauan Rumpon',
+      indikator: ind,
+      nilai: _dashIntId(_rcNum(q['NILAI'])),
+      keterangan: _rcOpCleanVal(q['KETERANGAN'])
+    });
+  });
+  if (!qualityRowsOut.length) {
+    qualityRowsOut = [
+      { _id: 'Q-1', sumber: 'Data Pemeriksaan Kapal', indikator: 'Jumlah data kapal', nilai: _dashIntId(kapalRowsOut.length), keterangan: 'Total kapal terdata pada lembar sumber' },
+      { _id: 'Q-2', sumber: 'Data Pemeriksaan Kapal', indikator: 'GT belum terisi', nilai: _dashIntId(gtKosong), keterangan: 'Baris yang memerlukan kelengkapan ukuran GT' },
+      { _id: 'Q-3', sumber: 'Data Pemantauan Rumpon', indikator: 'Jumlah objek rumpon', nilai: _dashIntId(totalRumponObj), keterangan: 'Dari ' + rumponRowsOut.length + ' titik pemantauan' },
+      { _id: 'Q-4', sumber: 'Data Pemantauan Rumpon', indikator: 'WPP belum tercantum', nilai: _dashIntId(rumponWppKosong), keterangan: 'Perlu verifikasi koordinat terhadap batas WPP-NRI' }
+    ];
+  }
+
+  var wppList = Object.keys(wppCounts).sort(function (a, b) {
+    return (wppCounts[b].total - wppCounts[a].total) || a.localeCompare(b);
+  });
+  var katList = Object.keys(katCounts).sort(function (a, b) {
+    return (katCounts[b] - katCounts[a]) || a.localeCompare(b);
+  });
+
+  var findings = [];
+  if (kiaCount > 0) {
+    findings.push({ tone: 'crit', text: kiaCount + ' kapal berbendera asing (KIA) ditindak dari total ' + kapalRowsOut.length + ' kapal yang diperiksa' });
+  }
+  if (katList.length > 0) {
+    findings.push({ tone: 'warn', text: 'Pelanggaran terbanyak: ' + katList[0] + ' sebanyak ' + katCounts[katList[0]] + ' kasus (' + _dashFmtDecId(_rcPct(katCounts[katList[0]], kapalRowsOut.length, 1), 1) + '%)' });
+  }
+  if (wppList.length > 0) {
+    findings.push({ tone: 'info', text: wppList[0] + ' mencatat penindakan tertinggi (' + wppCounts[wppList[0]].total + ' kapal) di antara ' + wppList.length + ' WPP aktif' });
+  }
+  if (rumponWppKosong > 0) {
+    findings.push({ tone: 'warn', text: rumponWppKosong + ' dari ' + rumponRowsOut.length + ' titik pemantauan rumpon belum mencantumkan WPP-NRI' });
+  }
+  if (jadwalRowsOut.length === 0) {
+    findings.push({ tone: 'info', text: 'Lembar jadwal operasi kapal pengawas belum memiliki isian periode berjalan' });
+  }
+
+  var rangeLbl = (minYmd && maxYmd)
+    ? (_rcFmtDateLabel(minYmd) + ' \u2013 ' + _rcFmtDateLabel(maxYmd))
+    : ctx.periodeLabel;
+  var srcNote = 'Menampilkan seluruh ' + _dashIntId(kapalRowsOut.length) + ' data pemeriksaan kapal (' + rangeLbl + '), ' +
+    _dashIntId(totalRumponObj) + ' objek pemantauan rumpon/ponton (' + rumponRowsOut.length + ' titik), serta jadwal & kualitas data operasi.';
+
+  var kapalLim = _rcLimitRows(kapalRowsOut, function (a, b) { return (b.tanggal || '').localeCompare(a.tanggal || ''); });
+  var rumponLim = _rcLimitRows(rumponRowsOut, function (a, b) { return (b.tanggal || '').localeCompare(a.tanggal || ''); });
+
+  var pangkalanMapList = (typeof _dashBuildPangkalanMapList === 'function')
+    ? _dashBuildPangkalanMapList(typeof _dashGetTacticalFleet === 'function' ? _dashGetTacticalFleet([]) : [])
+    : [];
+
+  return {
+    title: 'Rincian Operasi & Penindakan',
+    source: { label: 'Operasi & Pantau', tone: 'radar', connected: true, note: srcNote },
+    summary: [
+      { label: 'Kapal Ditindak', value: kapalRowsOut.length, fmt: 'num', sub: kiiCount + ' KII \u00B7 ' + kiaCount + ' KIA', tone: 'primary' },
+      { label: 'Kapal Ikan Asing', value: kiaCount, fmt: 'num', sub: _dashFmtDecId(_rcPct(kiaCount, kapalRowsOut.length, 1), 1) + '% dari total penindakan', tone: kiaCount > 0 ? 'crit' : 'ok' },
+      { label: 'Objek Rumpon & Ponton', value: totalRumponObj, fmt: 'num', sub: rumponRowsOut.length + ' titik pemantauan', tone: 'info' },
+      { label: 'Sebaran WPP', value: wppList.length, fmt: 'num', sub: wppList[0] ? ('Tertinggi ' + wppList[0]) : 'Wilayah perairan', tone: 'primary' },
+      { label: 'Jadwal Operasi KP', value: jadwalRowsOut.length, fmt: 'num', sub: jadwalRowsOut.length > 0 ? 'Rencana operasi tercatat' : 'Lembar jadwal masih kosong', tone: jadwalRowsOut.length > 0 ? 'ok' : 'neut' }
+    ],
+    findings: _rcSortFindings(findings),
+    mapData: { kapal: kapalMapPoints, rumpon: rumponMapPoints, pangkalan: pangkalanMapList },
+    charts: [
+      {
+        id: 'ops-wpp',
+        title: 'Penindakan Kapal per WPP',
+        type: 'stack',
+        fmt: 'num',
+        labels: wppList,
+        datasets: [
+          { label: 'Kapal Indonesia (KII)', data: wppList.map(function (w) { return wppCounts[w].kii; }), tone: 'primary' },
+          { label: 'Kapal Asing (KIA)', data: wppList.map(function (w) { return wppCounts[w].kia; }), tone: 'crit' }
+        ]
+      },
+      {
+        id: 'ops-kat',
+        title: 'Kategori Pelanggaran Kapal Ikan',
+        type: 'hbar',
+        fmt: 'num',
+        labels: katList,
+        datasets: [
+          { label: 'Jumlah Kasus', data: katList.map(function (k) { return katCounts[k]; }), tone: 'warn' }
+        ]
+      }
+    ],
+    sections: [
+      {
+        id: 'kapal',
+        title: 'Pemeriksaan & Penindakan Kapal Ikan',
+        desc: 'Seluruh data penangkapan dan pemeriksaan kapal pada sumber Operasi (klik baris untuk detail dugaan pelanggaran)',
+        columns: [
+          { key: 'idData', label: 'ID', type: 'text', align: 'left' },
+          { key: 'nama', label: 'Nama Kapal', type: 'text', align: 'left' },
+          { key: 'klasifikasi', label: 'Jenis', type: 'badge', align: 'center' },
+          { key: 'kebangsaan', label: 'Kebangsaan', type: 'text', align: 'left' },
+          { key: 'gt', label: 'GT', type: 'num', align: 'right' },
+          { key: 'tanggal', label: 'Tanggal', type: 'date', align: 'left' },
+          { key: 'wpp', label: 'WPP', type: 'text', align: 'left' },
+          { key: 'alkap', label: 'Alat Tangkap', type: 'text', align: 'left' },
+          { key: 'kategori', label: 'Pelanggaran', type: 'text', align: 'left' },
+          { key: 'tindakRingkas', label: 'Tindak Lanjut', type: 'text', align: 'left' }
+        ],
+        rows: kapalLim.rows,
+        filters: [
+          { key: 'klasifikasiText', label: 'Klasifikasi', options: _rcFilterOpts(kapalRowsOut.map(function (r) { return r.klasifikasiText; })) },
+          { key: 'wpp', label: 'WPP', options: _rcFilterOpts(kapalRowsOut.map(function (r) { return r.wpp; })) },
+          { key: 'kategori', label: 'Pelanggaran', options: _rcFilterOpts(kapalRowsOut.map(function (r) { return r.kategori; })) },
+          { key: 'bulan', label: 'Bulan', options: _rcFilterOpts(kapalRowsOut.map(function (r) { return r.bulan; })) }
+        ],
+        defaultSort: { key: 'tanggal', dir: 'desc' },
+        searchKeys: ['idData', 'nama', 'kebangsaan', 'wpp', 'alkap', 'kategori', 'tindakRingkas'],
+        exportName: 'rincian-operasi-kapal',
+        truncated: kapalLim.truncated,
+        totalRows: kapalLim.totalRows
+      },
+      {
+        id: 'rumpon',
+        title: 'Pemantauan Rumpon & Objek Pengawasan',
+        desc: 'Seluruh titik pemantauan rumpon, rumpon rakit, dan ponton timah lengkap dengan koordinat GIS',
+        columns: [
+          { key: 'idData', label: 'ID', type: 'text', align: 'left' },
+          { key: 'tanggal', label: 'Tanggal', type: 'date', align: 'left' },
+          { key: 'jenis', label: 'Jenis Objek', type: 'text', align: 'left' },
+          { key: 'jumlah', label: 'Jumlah', type: 'num', align: 'right' },
+          { key: 'wpp', label: 'WPP-NRI', type: 'text', align: 'left' },
+          { key: 'periode', label: 'Periode', type: 'text', align: 'left' },
+          { key: 'koordinat', label: 'Koordinat', type: 'text', align: 'left' },
+          { key: 'catatan', label: 'Catatan', type: 'text', align: 'left' }
+        ],
+        rows: rumponLim.rows,
+        filters: [
+          { key: 'jenis', label: 'Jenis Objek', options: _rcFilterOpts(rumponRowsOut.map(function (r) { return r.jenis; })) },
+          { key: 'wpp', label: 'WPP-NRI', options: _rcFilterOpts(rumponRowsOut.map(function (r) { return r.wpp; })) }
+        ],
+        defaultSort: { key: 'tanggal', dir: 'desc' },
+        searchKeys: ['idData', 'jenis', 'wpp', 'periode', 'catatan'],
+        exportName: 'rincian-operasi-rumpon',
+        truncated: rumponLim.truncated,
+        totalRows: rumponLim.totalRows
+      },
+      {
+        id: 'jadwal',
+        title: 'Jadwal Operasi Kapal Pengawas',
+        desc: 'Rencana penugasan dan pergerakan kapal pengawas dari lembar jadwal operasi',
+        columns: [
+          { key: 'tanggal', label: 'Tanggal', type: 'date', align: 'left' },
+          { key: 'namaKapal', label: 'Kapal', type: 'text', align: 'left' },
+          { key: 'wpp', label: 'WPP', type: 'text', align: 'left' },
+          { key: 'berangkat', label: 'Berangkat', type: 'text', align: 'left' },
+          { key: 'kembali', label: 'Kembali', type: 'text', align: 'left' },
+          { key: 'area', label: 'Area Operasi', type: 'text', align: 'left' },
+          { key: 'kegiatan', label: 'Kegiatan', type: 'text', align: 'left' },
+          { key: 'status', label: 'Status', type: 'badge', align: 'center' }
+        ],
+        rows: jadwalRowsOut,
+        filters: jadwalRowsOut.length ? [{ key: 'wpp', label: 'WPP', options: _rcFilterOpts(jadwalRowsOut.map(function (r) { return r.wpp; })) }] : [],
+        defaultSort: { key: 'tanggal', dir: 'desc' },
+        searchKeys: ['namaKapal', 'wpp', 'area', 'kegiatan'],
+        exportName: 'rincian-operasi-jadwal',
+        truncated: false,
+        totalRows: jadwalRowsOut.length
+      },
+      {
+        id: 'kualitas',
+        title: 'Rekap Kualitas Data Operasi',
+        desc: 'Ringkasan kelengkapan koordinat, WPP, dan atribut pemeriksaan pada sumber data Operasi',
+        columns: [
+          { key: 'sumber', label: 'Kelompok Data', type: 'text', align: 'left' },
+          { key: 'indikator', label: 'Indikator', type: 'text', align: 'left' },
+          { key: 'nilai', label: 'Nilai', type: 'text', align: 'right' },
+          { key: 'keterangan', label: 'Keterangan', type: 'text', align: 'left' }
+        ],
+        rows: qualityRowsOut,
+        filters: [
+          { key: 'sumber', label: 'Kelompok Data', options: _rcFilterOpts(qualityRowsOut.map(function (r) { return r.sumber; })) }
+        ],
+        defaultSort: { key: 'sumber', dir: 'asc' },
+        searchKeys: ['sumber', 'indikator', 'keterangan'],
+        exportName: 'rincian-operasi-kualitas',
+        truncated: false,
+        totalRows: qualityRowsOut.length
+      }
+    ],
     matrix: null
   };
 }
@@ -1980,7 +2757,7 @@ function _rcEvidenceCounts(refSheet) {
       var rid = String(r['RefRowID'] || '').trim();
       if (rid) counts[rid] = (counts[rid] || 0) + 1;
     });
-  } catch (e) {}
+  } catch (e) { }
   return counts;
 }
 
@@ -2087,11 +2864,11 @@ function _rcKegiatan(ctx) {
       title: 'Agenda & Notula Direktorat',
       desc: 'Klik baris untuk membaca notula lengkap dan melihat lampiran berkas',
       columns: [
-        { key: 'tanggal',  label: 'Tanggal',          type: 'date', align: 'left' },
-        { key: 'judul',    label: 'Judul Kegiatan',   type: 'text', align: 'left' },
-        { key: 'hadir',    label: 'Pihak Hadir',      type: 'text', align: 'left' },
-        { key: 'ringkas',  label: 'Ringkasan Notula', type: 'text', align: 'left' },
-        { key: 'lampiran', label: 'Lampiran',         type: 'num',  align: 'right' }
+        { key: 'tanggal', label: 'Tanggal', type: 'date', align: 'left' },
+        { key: 'judul', label: 'Judul Kegiatan', type: 'text', align: 'left' },
+        { key: 'hadir', label: 'Pihak Hadir', type: 'text', align: 'left' },
+        { key: 'ringkas', label: 'Ringkasan Notula', type: 'text', align: 'left' },
+        { key: 'lampiran', label: 'Lampiran', type: 'num', align: 'right' }
       ],
       rows: lim.rows,
       filters: [],
@@ -2129,24 +2906,34 @@ function _rcKepatuhan(ctx) {
   });
 
   // Tarik baris SIKAP & Nakhoda
-  var tuRes = readSatelliteRows([PROP_KEY.SIKAP_SS_ID, PROP_KEY.TU_SS_ID], SHEET_SIKAP.TATA_USAHA, true);
+  var tuRes = _rcReadSatCached([PROP_KEY.SIKAP_SS_ID, PROP_KEY.TU_SS_ID], SHEET_SIKAP.TATA_USAHA, true);
   var sikapConn = !!(tuRes.connected || tuRes.ssId);
 
   var nakKeys = [PROP_KEY.NAKHODA_SS_ID, PROP_KEY.AWAK_SS_ID];
-  var aknRes = readSatelliteRows(nakKeys, SHEET_NAKHODA.PENGAWAKAN_AKN, true);
-  var kegRes = readSatelliteRows(nakKeys, SHEET_NAKHODA.PENGAWAKAN_KEGIATAN, true);
-  var kfmRes = readSatelliteRows(nakKeys, SHEET_NAKHODA.KONFIRMASI_MINGGUAN, true);
+  var aknRes = _rcReadSatCached(nakKeys, SHEET_NAKHODA.PENGAWAKAN_AKN, true);
+  var kegRes = _rcReadSatCached(nakKeys, SHEET_NAKHODA.PENGAWAKAN_KEGIATAN, true);
+  var kfmRes = _rcReadSatCached(nakKeys, SHEET_NAKHODA.KONFIRMASI_MINGGUAN, true);
   var nakhodaConn = !!(aknRes.connected || aknRes.ssId);
   var nakhodaRows = [].concat(aknRes.rows || [], kegRes.rows || [], kfmRes.rows || []);
 
+  var opKeys = [PROP_KEY.OPERASI_SS_ID];
+  var opKapalRes = _rcReadSatCached(opKeys, SHEET_OPERASI.DATA_KAPAL, false);
+  var opRumponRes = _rcReadSatCached(opKeys, SHEET_OPERASI.DATA_RUMPON, false);
+  var opJadwalRes = _rcReadSatCached(opKeys, SHEET_OPERASI.JADWAL_OPERASI, false);
+  var opConn = !!(opKapalRes.connected || opKapalRes.ssId);
+  var opRows = [].concat(opKapalRes.rows || [], opRumponRes.rows || [], opJadwalRes.rows || []).map(function (r) {
+    var dtOp = _rcOpDate(r['TANGGAL_PEMERIKSAAN'] || r['TANGGAL_OPERASI'] || r['CREATED_AT']);
+    return { Timestamp: dtOp || r['Timestamp'] || '' };
+  });
+
   var defs = [
-    { label: 'Tata Usaha', satelit: 'SIKAP',     connected: sikapConn,   rows: tuRes.rows || [] },
-    { label: 'Operasi',    satelit: 'Operasi',   connected: false,       rows: [] },
-    { label: 'Intelijen',  satelit: 'Intelijen', connected: false,       rows: [] },
-    { label: 'Pemantauan', satelit: 'Pemantauan',connected: false,       rows: [] },
-    { label: 'Perawatan',  satelit: 'Siaga',     connected: false,       rows: [] },
-    { label: 'Logistik',   satelit: 'Sistik',    connected: false,       rows: [] },
-    { label: 'Pengawakan', satelit: 'Nakhoda',   connected: nakhodaConn, rows: nakhodaRows }
+    { label: 'Tata Usaha', satelit: 'SIKAP', connected: sikapConn, rows: tuRes.rows || [] },
+    { label: 'Operasi', satelit: 'Operasi', connected: opConn, rows: opRows },
+    { label: 'Intelijen', satelit: 'Intelijen', connected: false, rows: [] },
+    { label: 'Pemantauan', satelit: 'Pemantauan', connected: false, rows: [] },
+    { label: 'Perawatan', satelit: 'Siaga', connected: false, rows: [] },
+    { label: 'Logistik', satelit: 'Sistik', connected: false, rows: [] },
+    { label: 'Pengawakan', satelit: 'Nakhoda', connected: nakhodaConn, rows: nakhodaRows }
   ];
 
   var divTerhubung = 0;
@@ -2234,12 +3021,12 @@ function _rcKepatuhan(ctx) {
       title: 'Rekap Kepatuhan per Divisi',
       desc: 'Tingkat ketepatan laporan mingguan setiap unit kerja dalam 8 minggu terakhir',
       columns: [
-        { key: 'divisi',   label: 'Divisi',          type: 'text',  align: 'left' },
-        { key: 'satelit',  label: 'Aplikasi Unit',   type: 'text',  align: 'left' },
-        { key: 'minggu',   label: 'Minggu Melapor',  type: 'num',   align: 'right' },
-        { key: 'pct',      label: 'Kepatuhan',       type: 'pct',   align: 'right' },
-        { key: 'terakhir', label: 'Laporan Terakhir',type: 'date',  align: 'left' },
-        { key: 'status',   label: 'Minggu Ini',      type: 'badge', align: 'center' }
+        { key: 'divisi', label: 'Divisi', type: 'text', align: 'left' },
+        { key: 'satelit', label: 'Aplikasi Unit', type: 'text', align: 'left' },
+        { key: 'minggu', label: 'Minggu Melapor', type: 'num', align: 'right' },
+        { key: 'pct', label: 'Kepatuhan', type: 'pct', align: 'right' },
+        { key: 'terakhir', label: 'Laporan Terakhir', type: 'date', align: 'left' },
+        { key: 'status', label: 'Minggu Ini', type: 'badge', align: 'center' }
       ],
       rows: tableRows,
       filters: [],

@@ -14,7 +14,22 @@ var SS_NAME = {
   SIKAP:       'RadarPOA_SIKAP_DB',
   NAKHODA:     'RadarPOA_Nakhoda_DB',
   SISTIK:      'RadarPOA_Sistik_DB',
-  SIAGA:       'RadarPOA_Siaga_DB'
+  SIAGA:       'RadarPOA_Siaga_DB',
+  OPERASI:     'RadarPOA_Operasi_DB'
+};
+
+var DEFAULT_OPERASI_SS_ID = '1CNpDiiOxG-56Tf6hzU3LiOI-oSoOoDvgV4UW06ilApM';
+var DEFAULT_IKU_SS_ID = '1eC4pYxFfACznqNEsyGT9Br63SnrGrrYp';
+var DEFAULT_IKU_SHEET_NAME = 'Level 2';
+var DEFAULT_IKU_GID = '1715168813';
+
+var SHEET_OPERASI = {
+  DATA_KAPAL:      'DATA_KAPAL',
+  DATA_RUMPON:     'DATA_RUMPON',
+  JADWAL_OPERASI:  'JADWAL_OPERASI',
+  REF_PELANGGARAN: 'REF_PELANGGARAN',
+  QUALITY_KAPAL:   'QUALITY_KAPAL',
+  QUALITY_RUMPON:  'QUALITY_RUMPON'
 };
 
 // ===========================================================================
@@ -22,7 +37,10 @@ var SS_NAME = {
 // ===========================================================================
 var SHEET_PUSAT = {
   KEGIATAN_DIREKTORAT: 'TX_KegiatanDirektorat',
-  EVIDENCE:            'TX_Evidence'
+  EVIDENCE:            'TX_Evidence',
+  CACHE_SNAPSHOT:      'Cache_Snapshot_Ikhtisar',
+  MASTER_IKU:          'Master_IKU',
+  IKU_CAPAIAN:         'TX_IKU_Capaian'
 };
 
 var SHEET_TX = SHEET_PUSAT;
@@ -32,6 +50,7 @@ var SHEET_TX = SHEET_PUSAT;
 // ===========================================================================
 var SHEET_SIKAP = {
   TATA_USAHA:        'TX_TataUsaha',
+  ANGGARAN_RO:       'TX_Anggaran_RO',
   PAKET_PROGRES:     'TX_Paket_Progres',
   PEGAWAI:           'TX_TU_Pegawai',
   PEGAWAI_MASTER:    'Master_Pegawai_POA',
@@ -59,6 +78,8 @@ var SHEET_NAKHODA = {
 // ===========================================================================
 var SHEET_MASTER = {
   KAPAL:              'Kapal',
+  KAPAL_MESIN:        'Master_Kapal_Mesin',
+  KAPAL_OVERHAUL:     'TX_Kapal_Overhaul',
   KAWASAN_KONSERVASI: 'Kawasan_Konservasi',
   WPP:                'WPP',
   DIVISI:             'Divisi',
@@ -172,6 +193,58 @@ var WPP_NRI = [
 ];
 
 // ===========================================================================
+// 20 UPT PANGKALAN PSDKP (Permen KP Nomor 19 Tahun 2026)
+// ===========================================================================
+var UPT_PANGKALAN_PSDKP = [
+  { id: 'UPT-JKT', nama: 'Pangkalan PSDKP Kelas I Jakarta', singkat: 'Jakarta', kelas: 'Kelas I', kelasNum: 1, lokasi: 'Kota Administrasi Jakarta Utara', wpp: ['711', '712', '713', '571', '572', '573'], satwas: ['Pandeglang', 'Indramayu', 'Serang', 'Cirebon', 'Tegal', 'Sukabumi', 'Pangandaran'], aliases: ['jakarta', 'muara baru', 'cirebon', 'tegal', 'indramayu', 'serang', 'pandeglang', 'sukabumi', 'pangandaran'], lat: -6.1000, lng: 106.8010 },
+  { id: 'UPT-BTG', nama: 'Pangkalan PSDKP Kelas I Bitung', singkat: 'Bitung', kelas: 'Kelas I', kelasNum: 1, lokasi: 'Kota Bitung', wpp: ['713', '714', '715', '716', '717', '718'], satwas: ['Manado', 'Gorontalo', 'Palu', 'Mamuju'], aliases: ['bitung', 'manado', 'gorontalo', 'palu', 'mamuju'], lat: 1.4450, lng: 125.1930 },
+  { id: 'UPT-ACH', nama: 'Pangkalan PSDKP Kelas II Aceh', singkat: 'Aceh', kelas: 'Kelas II', kelasNum: 2, lokasi: 'Kota Banda Aceh', wpp: ['571', '572'], satwas: ['Aceh Barat', 'Aceh Selatan', 'Langsa', 'Sibolga'], aliases: ['aceh', 'banda aceh', 'lampulo', 'sibolga', 'langsa'], lat: 5.5650, lng: 95.3200 },
+  { id: 'UPT-MDN', nama: 'Pangkalan PSDKP Kelas II Medan', singkat: 'Medan', kelas: 'Kelas II', kelasNum: 2, lokasi: 'Kota Medan', wpp: ['571'], satwas: ['Asahan', 'Dumai'], aliases: ['medan', 'belawan', 'asahan', 'dumai'], lat: 3.7880, lng: 98.6900 },
+  { id: 'UPT-BTM', nama: 'Pangkalan PSDKP Kelas II Batam', singkat: 'Batam', kelas: 'Kelas II', kelasNum: 2, lokasi: 'Kota Batam', wpp: ['711'], satwas: ['Karimun', 'Jambi', 'Tanjungpinang', 'Bangka', 'Belitung'], aliases: ['batam', 'karimun', 'jambi', 'tanjungpinang', 'bangka', 'belitung'], lat: 1.1190, lng: 104.0530 },
+  { id: 'UPT-CLP', nama: 'Pangkalan PSDKP Kelas II Cilacap', singkat: 'Cilacap', kelas: 'Kelas II', kelasNum: 2, lokasi: 'Kabupaten Cilacap', wpp: ['573', '712'], satwas: ['Yogyakarta', 'Trenggalek', 'Malang', 'Banyuwangi'], aliases: ['cilacap', 'yogyakarta', 'trenggalek', 'malang', 'banyuwangi'], lat: -7.7340, lng: 109.0200 },
+  { id: 'UPT-PTK', nama: 'Pangkalan PSDKP Kelas II Pontianak', singkat: 'Pontianak', kelas: 'Kelas II', kelasNum: 2, lokasi: 'Kota Pontianak', wpp: ['711', '712'], satwas: ['Sambas', 'Kapuas Hulu', 'Ketapang', 'Kotawaringin Barat'], aliases: ['pontianak', 'sambas', 'ketapang', 'kotawaringin'], lat: -0.0390, lng: 109.3220 },
+  { id: 'UPT-BLI', nama: 'Pangkalan PSDKP Kelas II Bali', singkat: 'Bali', kelas: 'Kelas II', kelasNum: 2, lokasi: 'Kota Denpasar', wpp: ['713', '573'], satwas: ['Jembrana', 'Lombok Timur', 'Sumbawa'], aliases: ['bali', 'benoa', 'denpasar', 'jembrana', 'lombok', 'sumbawa'], lat: -8.7440, lng: 115.2110 },
+  { id: 'UPT-TUL', nama: 'Pangkalan PSDKP Kelas II Tual', singkat: 'Tual', kelas: 'Kelas II', kelasNum: 2, lokasi: 'Kota Tual', wpp: ['714', '718'], satwas: ['Kepulauan Aru', 'Kepulauan Tanimbar', 'Kaimana'], aliases: ['tual', 'aru', 'tanimbar', 'kaimana'], lat: -5.6350, lng: 132.7490 },
+  { id: 'UPT-PDG', nama: 'Pangkalan PSDKP Kelas III Padang', singkat: 'Padang', kelas: 'Kelas III', kelasNum: 3, lokasi: 'Kota Padang', wpp: ['711', '712', '572'], satwas: ['Palembang', 'Bandar Lampung', 'Bengkulu'], aliases: ['padang', 'palembang', 'lampung', 'bengkulu'], lat: -0.9471, lng: 100.3630 },
+  { id: 'UPT-NTN', nama: 'Pangkalan PSDKP Kelas III Natuna', singkat: 'Natuna', kelas: 'Kelas III', kelasNum: 3, lokasi: 'Kabupaten Natuna', wpp: ['711'], satwas: ['Kepulauan Anambas'], aliases: ['natuna', 'ranai', 'anambas'], lat: 3.9450, lng: 108.3830 },
+  { id: 'UPT-PTI', nama: 'Pangkalan PSDKP Kelas III Pati', singkat: 'Pati', kelas: 'Kelas III', kelasNum: 3, lokasi: 'Kabupaten Pati', wpp: ['712'], satwas: ['Lamongan', 'Surabaya', 'Probolinggo'], aliases: ['pati', 'lamongan', 'surabaya', 'probolinggo'], lat: -6.7487, lng: 111.0380 },
+  { id: 'UPT-TRK', nama: 'Pangkalan PSDKP Kelas III Tarakan', singkat: 'Tarakan', kelas: 'Kelas III', kelasNum: 3, lokasi: 'Kota Tarakan', wpp: ['712', '713', '716'], satwas: ['Sebatik', 'Balikpapan', 'Berau', 'Kotabaru', 'Banjarmasin'], aliases: ['tarakan', 'sebatik', 'balikpapan', 'berau', 'kotabaru', 'banjarmasin'], lat: 3.2970, lng: 117.5910 },
+  { id: 'UPT-KPG', nama: 'Pangkalan PSDKP Kelas III Kupang', singkat: 'Kupang', kelas: 'Kelas III', kelasNum: 3, lokasi: 'Kota Kupang', wpp: ['713', '714', '573'], satwas: ['Flores Timur', 'Sumba Timur', 'Labuan Bajo'], aliases: ['kupang', 'flores', 'sumba', 'labuan bajo'], lat: -10.1770, lng: 123.5830 },
+  { id: 'UPT-MKS', nama: 'Pangkalan PSDKP Kelas III Makassar', singkat: 'Makassar', kelas: 'Kelas III', kelasNum: 3, lokasi: 'Kota Makassar', wpp: ['713', '714'], satwas: ['Kendari', 'Bulukumba'], aliases: ['makassar', 'kendari', 'bulukumba'], lat: -5.1350, lng: 119.4120 },
+  { id: 'UPT-THN', nama: 'Pangkalan PSDKP Kelas III Tahuna', singkat: 'Tahuna', kelas: 'Kelas III', kelasNum: 3, lokasi: 'Kabupaten Kepulauan Sangihe', wpp: ['716'], satwas: ['Kepulauan Talaud'], aliases: ['tahuna', 'sangihe', 'talaud'], lat: 3.6110, lng: 125.4940 },
+  { id: 'UPT-AMB', nama: 'Pangkalan PSDKP Kelas III Ambon', singkat: 'Ambon', kelas: 'Kelas III', kelasNum: 3, lokasi: 'Kota Ambon', wpp: ['714', '715'], satwas: ['Banda', 'Seram'], aliases: ['ambon', 'banda', 'seram'], lat: -3.6950, lng: 128.1810 },
+  { id: 'UPT-TTE', nama: 'Pangkalan PSDKP Kelas III Ternate', singkat: 'Ternate', kelas: 'Kelas III', kelasNum: 3, lokasi: 'Kota Ternate', wpp: ['714', '715', '716'], satwas: ['Halmahera Selatan', 'Halmahera Tengah', 'Halmahera Utara', 'Kepulauan Sula'], aliases: ['ternate', 'halmahera', 'sula'], lat: 0.7893, lng: 127.3870 },
+  { id: 'UPT-BIK', nama: 'Pangkalan PSDKP Kelas III Biak', singkat: 'Biak', kelas: 'Kelas III', kelasNum: 3, lokasi: 'Kabupaten Biak Numfor', wpp: ['715', '717'], satwas: ['Sorong', 'Jayapura', 'Manokwari', 'Nabire'], aliases: ['biak', 'sorong', 'jayapura', 'manokwari', 'nabire'], lat: -1.1860, lng: 136.0820 },
+  { id: 'UPT-MRK', nama: 'Pangkalan PSDKP Kelas III Merauke', singkat: 'Merauke', kelas: 'Kelas III', kelasNum: 3, lokasi: 'Kabupaten Merauke', wpp: ['718'], satwas: ['Mimika'], aliases: ['merauke', 'mimika'], lat: -8.4932, lng: 140.4018 }
+];
+
+function utils_normPangkalanLabel(raw) {
+  var s = String(raw === null || raw === undefined ? '' : raw).replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  return s.replace(/\bStasiun\s+PSDKP\b/gi, 'Pangkalan PSDKP')
+          .replace(/^Stasiun\s+/i, 'Pangkalan ')
+          .replace(/\bCIlacap\b/g, 'Cilacap');
+}
+
+function utils_findUptPangkalan(rawText) {
+  var q = String(rawText || '').trim().toLowerCase();
+  if (!q) return null;
+  var i, u, j;
+  for (i = 0; i < UPT_PANGKALAN_PSDKP.length; i++) {
+    u = UPT_PANGKALAN_PSDKP[i];
+    if (q.indexOf(u.singkat.toLowerCase()) !== -1) return u;
+  }
+  for (i = 0; i < UPT_PANGKALAN_PSDKP.length; i++) {
+    u = UPT_PANGKALAN_PSDKP[i];
+    var aliases = u.aliases || [];
+    for (j = 0; j < aliases.length; j++) {
+      if (q.indexOf(aliases[j]) !== -1) return u;
+    }
+  }
+  return null;
+}
+
+// ===========================================================================
 // PROPERTI KEY — PropertiesService
 // ===========================================================================
 var PROP_KEY = {
@@ -188,11 +261,14 @@ var PROP_KEY = {
   SISTIK_SS_ID:        'SISTIK_SS_ID',
   SIAGA_SS_ID:         'SIAGA_SS_ID',
   OPERASI_SS_ID:       'OPERASI_SS_ID',
+  IKU_SS_ID:           'IKU_SS_ID',
   INTEL_SS_ID:         'INTEL_SS_ID',
   PANTAU_SS_ID:        'PANTAU_SS_ID',
   SETUP_COMPLETED:     'SETUP_COMPLETED',
-  CARTO_API_KEY:       'CARTO_API_KEY',
-  REMINDER_TRIGGER_ID: 'REMINDER_TRIGGER_ID'
+  CARTO_API_KEY:         'CARTO_API_KEY',
+  REMINDER_TRIGGER_ID:   'REMINDER_TRIGGER_ID',
+  WARM_CACHE_TRIGGER_ID: 'WARM_CACHE_TRIGGER_ID',
+  WARM_CACHE_LAST_RUN:   'WARM_CACHE_LAST_RUN'
 };
 
 function getCartoApiKey() {
@@ -221,14 +297,15 @@ function getSpreadsheetIds() {
     nakhodaId:    props.getProperty(PROP_KEY.NAKHODA_SS_ID) || props.getProperty(PROP_KEY.AWAK_SS_ID) || null,
     sistikId:     props.getProperty(PROP_KEY.SISTIK_SS_ID) || null,
     siagaId:      props.getProperty(PROP_KEY.SIAGA_SS_ID) || null,
-    operasiId:    props.getProperty(PROP_KEY.OPERASI_SS_ID) || null
+    operasiId:    props.getProperty(PROP_KEY.OPERASI_SS_ID) || null,
+    ikuId:        props.getProperty(PROP_KEY.IKU_SS_ID) || null
   };
 }
 
 // ===========================================================================
 // RINCIAN DATA (DRILL-DOWN PIMPINAN — FASE 8)
 // ===========================================================================
-var RC_DOMAINS = ['anggaran', 'pengadaan', 'bmn', 'awak', 'armada', 'kegiatan', 'kepatuhan'];
+var RC_DOMAINS = ['anggaran', 'pengadaan', 'bmn', 'awak', 'armada', 'operasi', 'kegiatan', 'kepatuhan'];
 
 var RC_THRESHOLD = {
   DEVIASI_PAKET_POIN:  10,
@@ -241,6 +318,7 @@ var RC_THRESHOLD = {
   PAKET_TELAT_BULAN:   6,
   PAKET_KRITIS_BULAN:  10,
   PAKET_KRITIS_FISIK:  50,
+  PAKET_KRITIS_HARI:   14,
   MAX_ROWS:            2000,
   KEPATUHAN_MINGGU:    8
 };

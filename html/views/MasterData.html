@@ -19,6 +19,7 @@
         <div class="sec-sub">Referensi armada kapal pengawas lintas unit kerja. Kapal yang tidak beroperasi dinonaktifkan tanpa menghapus arsip.</div>
       </div>
       <div class="ctl-row ctl-md">
+        <button type="button" class="btn-outline" id="md-btn-import-kapal" onclick="_mdOpenImportArmadaModal()">Impor Profil Armada (.xlsx)</button>
         <button type="button" class="btn-primary" id="md-btn-add-kapal" onclick="_mdOpenKapalModal()">Tambah Kapal</button>
       </div>
     </div>
@@ -151,6 +152,28 @@
       <div class="ctl-row ctl-lg ctl-fill mt-lg">
         <button type="button" class="btn-primary" id="md-btn-kawasan-save" onclick="_mdSaveKawasan()">Simpan</button>
         <button type="button" class="btn-outline" onclick="closeModal('modal-md-kawasan')">Batal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── MODAL IMPOR PROFIL ARMADA (.XLSX) ────────── -->
+  <div class="n-overlay n-hidden" id="modal-md-import-armada">
+    <div class="n-modal modal-w-lg">
+      <h2>Impor Profil Armada Kapal Pengawas</h2>
+      <div class="modal-info-sub">Unggah workbook Excel (.xlsx/.xls) yang memuat sheet <code>master_kapal</code>, <code>spesifikasi_mesin</code>, dan/atau <code>data_overhaul</code>.</div>
+      <div id="md-import-armada-msg" class="n-msg"></div>
+
+      <div class="form-grp">
+        <label for="md-import-armada-file">Pilih File Excel (.xlsx / .xls)</label>
+        <input type="file" id="md-import-armada-file" accept=".xlsx,.xls" onchange="_mdHandleImportArmadaFile(event)">
+      </div>
+
+      <div id="md-import-armada-preview" class="n-hidden"></div>
+
+      <div class="ctl-row ctl-lg ctl-fill mt-lg">
+        <button type="button" class="btn-outline" onclick="_mdDownloadArmadaTemplate()">Unduh Template XLSX</button>
+        <button type="button" class="btn-primary" id="md-btn-import-armada-submit" disabled onclick="_mdSubmitImportArmada()">Simpan ke Master DB</button>
+        <button type="button" class="btn-outline" onclick="closeModal('modal-md-import-armada')">Batal</button>
       </div>
     </div>
   </div>

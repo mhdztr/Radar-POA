@@ -221,7 +221,29 @@ function _autoCreateMasterSheet(ss, sheetName) {
   } else if (sheetName === SHEET_MASTER.KAPAL) {
     headers = [
       'KapalID', 'Nama', 'Kelas', 'Homebase_UPT', 'StatusAktif',
-      'JenisKapal', 'KelasKapal', 'PanjangMeter', 'WPPDefault', 'PangkalanHomebase'
+      'JenisKapal', 'KelasKapal', 'PanjangMeter', 'WPPDefault', 'PangkalanHomebase',
+      'LebarMeter', 'TinggiMeter', 'SaratMeter', 'KecepatanKnot',
+      'Material', 'LokasiPembangunan', 'TahunPembuatan',
+      'KapasitasBBMLiter', 'KapasitasBBMTeks', 'KonsumsiBBMLiterJam',
+      'JumlahABK', 'Akomodasi', 'PeralatanNavigasi', 'PeralatanKomunikasi',
+      'KendaliOperasi', 'WilayahOperasiTeks', 'FotoDriveID', 'ProfilUpdatedAt'
+    ];
+  } else if (sheetName === SHEET_MASTER.KAPAL_MESIN) {
+    headers = [
+      'KapalID', 'NamaKapal', 'PenanggungJawab', 'JumlahMesin',
+      'MerkMesinUtama', 'MerkMesinBantu', 'MerkMesinHarbour', 'MerkMesinEmergency',
+      'UpdatedAt', 'UpdatedBy'
+    ];
+  } else if (sheetName === SHEET_MASTER.KAPAL_OVERHAUL) {
+    headers = [
+      'KapalID', 'NamaKapal', 'PenanggungJawab',
+      'MerkMesinUtama', 'DayaMesinUtama', 'SeriUtamaKiri', 'JamKerjaUtamaKiri', 'OverhaulUtamaKiri',
+      'SeriUtamaKanan', 'JamKerjaUtamaKanan', 'OverhaulUtamaKanan',
+      'MerkMesinBantu', 'DayaMesinBantu', 'SeriBantuKiri', 'JamKerjaBantuKiri', 'OverhaulBantuKiri',
+      'SeriBantuKanan', 'JamKerjaBantuKanan', 'OverhaulBantuKanan',
+      'MerkMesinHarbour', 'DayaMesinHarbour', 'SeriHarbourTengah', 'JamKerjaHarbourTengah', 'OverhaulHarbourTengah',
+      'MerkMesinEmergency', 'DayaMesinEmergency', 'SeriEmergencyTengah', 'JamKerjaEmergencyTengah', 'OverhaulEmergencyTengah',
+      'MerkShaftGenerator', 'AnomaliCatatan', 'UpdatedAt', 'UpdatedBy'
     ];
   } else if (sheetName === SHEET_MASTER.KAWASAN_KONSERVASI) {
     headers = ['KawasanID', 'Nama', 'Provinsi', 'Latitude', 'Longitude'];
@@ -394,6 +416,12 @@ function _autoCreatePusatSheet(ss, sheetName) {
     headers = STD_COLS.concat(['JudulKegiatan', 'Tanggal', 'Deskripsi', 'PihakHadir', 'EvidenceUrl']);
   } else if (sheetName === SHEET_PUSAT.EVIDENCE) {
     headers = ['EvidenceID', 'RefSheet', 'RefRowID', 'DriveFileID', 'FileName', 'FileType', 'SourceMode', 'UploadedBy', 'UploadedAt'];
+  } else if (sheetName === SHEET_PUSAT.CACHE_SNAPSHOT) {
+    headers = ['SnapshotKey', 'ChunkIndex', 'TotalChunks', 'PayloadChunk', 'AggVersion', 'UpdatedAt'];
+  } else if (sheetName === SHEET_PUSAT.MASTER_IKU) {
+    headers = ['IkuID', 'Tahun', 'KodeIKU', 'NamaIKU', 'Satuan', 'TargetTW1', 'TargetTW2', 'TargetTW3', 'TargetTW4', 'PIC_DivisiID', 'SumberManual', 'Urutan', 'IsActive'];
+  } else if (sheetName === SHEET_PUSAT.IKU_CAPAIAN) {
+    headers = STD_COLS.concat(['IkuID', 'Tahun', 'Triwulan', 'TanggalCutOff', 'Realisasi', 'PersenCapaian', 'StatusCutOff', 'CatatanAnalisis', 'LockedBy', 'LockedAt']);
   }
   if (!headers) return null;
   var created = ss.insertSheet(sheetName);
@@ -422,12 +450,13 @@ var _SATELLITE_FILE_NAMES = {
   SIKAP_SS_ID:   ['RadarPOA_SIKAP_DB', 'SIKAP_DB'],
   NAKHODA_SS_ID: ['RadarPOA_Nakhoda_DB', 'Nakhoda_DB'],
   SISTIK_SS_ID:  ['RadarPOA_Sistik_DB'],
-  SIAGA_SS_ID:   ['RadarPOA_Siaga_DB']
+  SIAGA_SS_ID:   ['RadarPOA_Siaga_DB'],
+  OPERASI_SS_ID: ['RadarPOA_Operasi_DB', 'Operasi_DB']
 };
 
 /**
- * Resolusi ID Spreadsheet Satelit dari Script Properties (dengan prioritas key)
- * dan fallback auto-discovery satu kali di Google Drive berdasarkan nama baku.
+ * Resolusi ID Spreadsheet Satelit dari Script Properties (dengan prioritas key),
+ * fallback auto-discovery satu kali di Google Drive, & ID bawaan Operasi bila aktif.
  * @param {string|string[]} propKeys
  * @returns {string|null}
  */
@@ -436,32 +465,46 @@ function resolveSatelliteSpreadsheetId(propKeys) {
   var props = PropertiesService.getScriptProperties();
   for (var i = 0; i < keys.length; i++) {
     var val = String(props.getProperty(keys[i]) || '').trim();
+    if (val === '__DISABLED__') return null;
     if (val) return val;
   }
 
   var primaryKey = String(keys[0] || '');
   var candidates = _SATELLITE_FILE_NAMES[primaryKey];
-  if (!candidates || typeof DriveApp === 'undefined' || typeof DriveApp.getFilesByName !== 'function') {
-    return null;
-  }
-
   var cache = (typeof CacheService !== 'undefined') ? CacheService.getScriptCache() : null;
   var missKey = 'SAT_AUTO_MISS_' + primaryKey;
-  if (cache && cache.get(missKey) === '1') return null;
 
-  for (var c = 0; c < candidates.length; c++) {
-    try {
-      var it = DriveApp.getFilesByName(candidates[c]);
-      if (it && it.hasNext()) {
-        var file = it.next();
-        var foundId = file && typeof file.getId === 'function' ? String(file.getId() || '').trim() : '';
-        if (foundId) {
-          props.setProperty(primaryKey, foundId);
-          return foundId;
+  if (candidates && typeof DriveApp !== 'undefined' && typeof DriveApp.getFilesByName === 'function') {
+    if (!cache || cache.get(missKey) !== '1') {
+      for (var c = 0; c < candidates.length; c++) {
+        try {
+          var it = DriveApp.getFilesByName(candidates[c]);
+          if (it && it.hasNext()) {
+            var file = it.next();
+            var foundId = file && typeof file.getId === 'function' ? String(file.getId() || '').trim() : '';
+            if (foundId) {
+              props.setProperty(primaryKey, foundId);
+              return foundId;
+            }
+          }
+        } catch (eDrv) {
+          Logger.log('[resolveSatelliteSpreadsheetId] Drive lookup "' + candidates[c] + '": ' + eDrv.message);
         }
       }
-    } catch (eDrv) {
-      Logger.log('[resolveSatelliteSpreadsheetId] Drive lookup "' + candidates[c] + '": ' + eDrv.message);
+    }
+  }
+
+  if (primaryKey === PROP_KEY.OPERASI_SS_ID &&
+      typeof DEFAULT_OPERASI_SS_ID === 'string' && DEFAULT_OPERASI_SS_ID &&
+      (!cache || cache.get(missKey) !== '1')) {
+    try {
+      var defSs = _openSsCached(DEFAULT_OPERASI_SS_ID);
+      if (defSs) {
+        props.setProperty(primaryKey, DEFAULT_OPERASI_SS_ID);
+        return DEFAULT_OPERASI_SS_ID;
+      }
+    } catch (eDef) {
+      Logger.log('[resolveSatelliteSpreadsheetId] Default OPERASI_SS_ID check: ' + eDef.message);
     }
   }
 
@@ -534,6 +577,31 @@ function ensureKapalKelasColumn() {
   ensureMasterColumn(SHEET_MASTER.KAPAL, 'PanjangMeter');
   ensureMasterColumn(SHEET_MASTER.KAPAL, 'WPPDefault');
   ensureMasterColumn(SHEET_MASTER.KAPAL, 'PangkalanHomebase');
+}
+
+function ensureKapalProfilColumns() {
+  ensureKapalKelasColumn();
+  var sheet = openMasterSheet(SHEET_MASTER.KAPAL);
+  if (!sheet) return;
+  var lastCol = sheet.getLastColumn();
+  if (lastCol < 1) return;
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var extraCols = [
+    'LebarMeter', 'TinggiMeter', 'SaratMeter', 'KecepatanKnot',
+    'Material', 'LokasiPembangunan', 'TahunPembuatan',
+    'KapasitasBBMLiter', 'KapasitasBBMTeks', 'KonsumsiBBMLiterJam',
+    'JumlahABK', 'Akomodasi', 'PeralatanNavigasi', 'PeralatanKomunikasi',
+    'KendaliOperasi', 'WilayahOperasiTeks', 'FotoDriveID', 'ProfilUpdatedAt'
+  ];
+  var missing = [];
+  for (var i = 0; i < extraCols.length; i++) {
+    if (headers.indexOf(extraCols[i]) === -1) missing.push(extraCols[i]);
+  }
+  if (!missing.length) return;
+  sheet.getRange(1, lastCol + 1, 1, missing.length)
+    .setValues([missing])
+    .setFontWeight('bold')
+    .setBackground('#E8EAF6');
 }
 
 function ensureOpsiSheet() {

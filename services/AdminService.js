@@ -324,6 +324,7 @@ function _adnSatelliteDefs() {
     { key: PROP_KEY.SISTIK_SS_ID, fallbackKey: null, label: 'Sistik — Logistik & BBM', category: 'SATELLITE' },
     { key: PROP_KEY.SIAGA_SS_ID, fallbackKey: null, label: 'Siaga — Pemeliharaan & Galangan', category: 'SATELLITE' },
     { key: PROP_KEY.OPERASI_SS_ID, fallbackKey: null, label: 'Operasi & Pemantauan Armada', category: 'SATELLITE' },
+    { key: PROP_KEY.IKU_SS_ID, fallbackKey: null, label: 'Capaian Kinerja (IKU) — Read-Only', category: 'SATELLITE' },
     { key: PROP_KEY.LOOKER_MART_SS_ID, fallbackKey: null, label: 'Looker Studio — Data Mart Nasional', category: 'MART' }
   ];
 }
@@ -340,8 +341,16 @@ function _adnExtractSpreadsheetId(raw) {
 function _adnBuildSatelliteStatus(props) {
   return _adnSatelliteDefs().map(function (def) {
     var primary = String(props.getProperty(def.key) || '').trim();
+    var disabled = primary === '__DISABLED__';
+    if (disabled) primary = '';
     var fallback = def.fallbackKey ? String(props.getProperty(def.fallbackKey) || '').trim() : '';
     var ssId = primary || fallback;
+    if (!ssId && def.key === PROP_KEY.OPERASI_SS_ID && !disabled && typeof resolveSatelliteSpreadsheetId === 'function') {
+      ssId = resolveSatelliteSpreadsheetId([def.key]) || '';
+    }
+    if (!ssId && def.key === PROP_KEY.IKU_SS_ID && !disabled && typeof DEFAULT_IKU_SS_ID !== 'undefined') {
+      ssId = DEFAULT_IKU_SS_ID || '';
+    }
     var connected = false;
     var spreadsheetName = '';
     var error = ssId ? null : 'Belum dikonfigurasi';
@@ -356,7 +365,22 @@ function _adnBuildSatelliteStatus(props) {
           error = 'Spreadsheet tidak dapat dibuka';
         }
       } catch (eOpen) {
-        error = eOpen.message;
+        if (def.key === PROP_KEY.IKU_SS_ID && typeof DriveApp !== 'undefined') {
+          try {
+            var driveFile = DriveApp.getFileById(ssId);
+            if (driveFile) {
+              connected = true;
+              spreadsheetName = String(driveFile.getName() || 'Capaian Kinerja IKU') + ' (Excel Read-Only)';
+              error = null;
+            } else {
+              error = eOpen.message;
+            }
+          } catch (eDrive) {
+            error = eDrive.message;
+          }
+        } else {
+          error = eOpen.message;
+        }
       }
     }
 
@@ -384,6 +408,18 @@ function _adnGetLookerStateSnapshot(props) {
   };
 }
 
+function _adnGetWarmStateSnapshot() {
+  if (typeof _aggWarmTriggerState === 'function') {
+    return _aggWarmTriggerState();
+  }
+  var props = PropertiesService.getScriptProperties();
+  return {
+    aktif: !!props.getProperty(PROP_KEY.WARM_CACHE_TRIGGER_ID),
+    jadwal: 'Setiap 15 menit',
+    lastRunAt: props.getProperty(PROP_KEY.WARM_CACHE_LAST_RUN) || null
+  };
+}
+
 /**
  * Ambil konfigurasi & status konektivitas 5 satelit + Data Mart Looker Studio.
  * Hanya SUPERADMIN.
@@ -402,7 +438,8 @@ function admin_getSatelliteConfig(token) {
       data: {
         pusatId: ids.pusatId || '',
         items: _adnBuildSatelliteStatus(props),
-        lookerTrigger: _adnGetLookerStateSnapshot(props)
+        lookerTrigger: _adnGetLookerStateSnapshot(props),
+        warmCacheTrigger: _adnGetWarmStateSnapshot()
       }
     };
   } catch (e) {
@@ -443,11 +480,26 @@ function admin_saveSatelliteConfig(token, params) {
             updatedKeys.push(def.key);
           }
         } else {
-          if (prev || prevFallback) {
+          if (def.key === PROP_KEY.OPERASI_SS_ID || def.key === PROP_KEY.IKU_SS_ID) {
+            if (prev !== '__DISABLED__') {
+              props.setProperty(def.key, '__DISABLED__');
+              updatedKeys.push(def.key);
+            }
+          } else if (prev || prevFallback) {
             props.deleteProperty(def.key);
             if (def.fallbackKey && prevFallback) props.deleteProperty(def.fallbackKey);
             updatedKeys.push(def.key);
           }
+        }
+        if (def.key === PROP_KEY.IKU_SS_ID && updatedKeys.indexOf(def.key) !== -1) {
+          try {
+            var sc = CacheService.getScriptCache();
+            if (sc && typeof sc.remove === 'function') {
+              if (prev && prev !== '__DISABLED__') sc.remove('IKU_EXT_V1_' + prev);
+              if (typeof DEFAULT_IKU_SS_ID !== 'undefined' && DEFAULT_IKU_SS_ID) sc.remove('IKU_EXT_V1_' + DEFAULT_IKU_SS_ID);
+              if (normalized) sc.remove('IKU_EXT_V1_' + normalized);
+            }
+          } catch (eCache) {}
         }
       }
 
@@ -469,7 +521,8 @@ function admin_saveSatelliteConfig(token, params) {
           changed: updatedKeys.length > 0,
           updatedKeys: updatedKeys,
           items: _adnBuildSatelliteStatus(props),
-          lookerTrigger: _adnGetLookerStateSnapshot(props)
+          lookerTrigger: _adnGetLookerStateSnapshot(props),
+          warmCacheTrigger: _adnGetWarmStateSnapshot()
         }
       };
     });

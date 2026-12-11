@@ -8,7 +8,7 @@
  */
 
 function _riwSources() {
-  return [
+  var list = [
     { kind: 'PUSAT',   sheet: SHEET_PUSAT.KEGIATAN_DIREKTORAT,  label: 'Kegiatan Direktorat',               ringkas: _riwRingkasKgd,    detail: _riwDetailKgd },
     { kind: 'SIKAP',   sheet: SHEET_SIKAP.TATA_USAHA,           label: 'SIKAP \u2014 Tata Usaha',           ringkas: _riwRingkasTU,     detail: _riwDetailTU },
     { kind: 'SIKAP',   sheet: SHEET_SIKAP.PAKET_PROGRES,        label: 'SIKAP \u2014 Paket Pengadaan',      ringkas: _riwRingkasPaket,  detail: _riwDetailPaket },
@@ -16,6 +16,12 @@ function _riwSources() {
     { kind: 'NAKHODA', sheet: SHEET_NAKHODA.PENGAWAKAN_AKN,     label: 'Nakhoda \u2014 Komposisi AKN',      ringkas: _riwRingkasAwkAkn, detail: _riwDetailAwkAkn },
     { kind: 'NAKHODA', sheet: SHEET_NAKHODA.PENGAWAKAN_KEGIATAN,label: 'Nakhoda \u2014 Kegiatan Personel',  ringkas: _riwRingkasAwkKeg, detail: _riwDetailAwkKeg }
   ];
+  if (typeof SHEET_OPERASI !== 'undefined') {
+    list.push({ kind: 'OPERASI', sheet: SHEET_OPERASI.DATA_KAPAL, label: 'Operasi \u2014 Pemeriksaan Kapal', ringkas: _riwRingkasOpKapal, detail: _riwDetailOpKapal });
+    list.push({ kind: 'OPERASI', sheet: SHEET_OPERASI.DATA_RUMPON, label: 'Operasi \u2014 Pemantauan Rumpon', ringkas: _riwRingkasOpRumpon, detail: _riwDetailOpRumpon });
+    list.push({ kind: 'OPERASI', sheet: SHEET_OPERASI.JADWAL_OPERASI, label: 'Operasi \u2014 Jadwal Armada', ringkas: _riwRingkasOpJadwal, detail: _riwDetailOpJadwal });
+  }
+  return list;
 }
 
 function _riwLookups() {
@@ -124,6 +130,57 @@ function _riwDetailAwkKeg(r) {
   ];
 }
 
+function _riwRingkasOpKapal(r) {
+  return (r['NAMA_KAPAL'] || '\u2014') + ' \u00B7 ' + (r['WPP'] || '\u2014') + ' (' + (r['KATEGORI_PELANGGARAN'] || '\u2014') + ')';
+}
+function _riwDetailOpKapal(r) {
+  return [
+    ['ID Data', r['ID_DATA'] || '\u2014'],
+    ['Nama Kapal', r['NAMA_KAPAL'] || '\u2014'],
+    ['GT', r['GT'] || '\u2014'],
+    ['Kebangsaan', r['KEBANGSAAN_KAPAL'] || '\u2014'],
+    ['Tanggal Pemeriksaan', _riwTgl(_riwOpDate(r['TANGGAL_PEMERIKSAAN']))],
+    ['WPP', r['WPP'] || '\u2014'],
+    ['Alat Tangkap', r['ALKAP'] || '\u2014'],
+    ['Kategori Pelanggaran', r['KATEGORI_PELANGGARAN'] || '\u2014'],
+    ['Tindak Lanjut', r['TINDAK_LANJUT'] || '\u2014']
+  ];
+}
+
+function _riwRingkasOpRumpon(r) {
+  return (r['JENIS_OBJEK'] || 'Rumpon') + ' (' + (_riwNum(r['JUMLAH_OBJEK']) || 1) + ' objek) \u00B7 ' + (r['WPPNRI'] || 'Tanpa WPP');
+}
+function _riwDetailOpRumpon(r) {
+  return [
+    ['ID Data', r['ID_DATA'] || '\u2014'],
+    ['Jenis Objek', r['JENIS_OBJEK'] || '\u2014'],
+    ['Jumlah Objek', _riwNum(r['JUMLAH_OBJEK']) || 1],
+    ['Tanggal Pemantauan', _riwTgl(_riwOpDate(r['TANGGAL_PEMERIKSAAN']))],
+    ['WPP-NRI', r['WPPNRI'] || 'Belum tercantum'],
+    ['Periode', r['PERIODE'] || '\u2014']
+  ];
+}
+
+function _riwRingkasOpJadwal(r) {
+  return (r['NAMA_KAPAL'] || '\u2014') + ' \u00B7 ' + (r['WPP'] || '\u2014') + ' (' + (r['STATUS'] || '\u2014') + ')';
+}
+function _riwDetailOpJadwal(r) {
+  return [
+    ['Nama Kapal', r['NAMA_KAPAL'] || '\u2014'],
+    ['WPP', r['WPP'] || '\u2014'],
+    ['Area Operasi', r['AREA_OPERASI'] || '\u2014'],
+    ['Kegiatan', r['KEGIATAN'] || '\u2014'],
+    ['Status', r['STATUS'] || '\u2014']
+  ];
+}
+
+function _riwOpDate(v) {
+  if (!v) return null;
+  if (typeof _aggParseOpDate === 'function') return _aggParseOpDate(v);
+  var d = new Date(v);
+  return isNaN(d.getTime()) ? null : d;
+}
+
 function riwayat_getAll(token, filter) {
   try {
     var session = _requireSession(token);
@@ -146,31 +203,40 @@ function riwayat_getAll(token, filter) {
         rows = readSatelliteRows([PROP_KEY.SIKAP_SS_ID, PROP_KEY.TU_SS_ID], src.sheet, false).rows || [];
       } else if (src.kind === 'NAKHODA') {
         rows = readSatelliteRows([PROP_KEY.NAKHODA_SS_ID, PROP_KEY.AWAK_SS_ID], src.sheet, false).rows || [];
+      } else if (src.kind === 'OPERASI') {
+        rows = readSatelliteRows([PROP_KEY.OPERASI_SS_ID], src.sheet, false).rows || [];
       }
 
       rows.forEach(function (r) {
+        var isOp = src.kind === 'OPERASI';
+        var divId = isOp ? DIVISI_ID.OPS : String(r['DivisiID'] || '');
         if (!allowAll) {
           if (src.sheet === SHEET_PUSAT.KEGIATAN_DIREKTORAT) {
             if (isStaf) return;
-          } else if (String(r['DivisiID'] || '') !== String(session.divisiId || '')) {
+          } else if (divId !== String(session.divisiId || '')) {
             return;
           }
         }
 
-        var t = new Date(r['Timestamp']);
-        if (isNaN(t.getTime()) || t < range.startDate || t > range.endDate) return;
+        var t = isOp ? _riwOpDate(r['TANGGAL_PEMERIKSAAN'] || r['TANGGAL_OPERASI'] || r['CREATED_AT']) : new Date(r['Timestamp']);
+        if (!t || isNaN(t.getTime()) || t < range.startDate || t > range.endDate) return;
+
+        var rowId = isOp ? String(r['ID_DATA'] || r['ID'] || '') : String(r['RowID'] || '');
+        var perStr = isOp ? String(r['PERIODE'] || (typeof dateToPeriode === 'function' ? dateToPeriode(t) : '')) : String(r['Periode'] || '');
+        var subBy = isOp ? String(r['NAMA_PENGINPUT'] || 'Operasi') : String(r['SubmittedBy'] || '');
+        var status = isOp ? 'ACTIVE' : String(r['Status'] || '');
 
         out.push({
-          rowId: String(r['RowID'] || ''),
+          rowId: rowId,
           sheet: src.sheet,
           sheetLabel: src.label,
-          periode: String(r['Periode'] || ''),
-          divisiId: String(r['DivisiID'] || ''),
-          divisiNama: L.divisi[String(r['DivisiID'] || '')] || String(r['DivisiID'] || ''),
-          submittedBy: String(r['SubmittedBy'] || ''),
-          submittedByName: L.user[String(r['SubmittedBy'] || '')] || String(r['SubmittedBy'] || ''),
+          periode: perStr,
+          divisiId: divId,
+          divisiNama: L.divisi[divId] || divId,
+          submittedBy: subBy,
+          submittedByName: isOp ? subBy : (L.user[subBy] || subBy),
           timestamp: t.toISOString(),
-          status: String(r['Status'] || ''),
+          status: status,
           supersedesRowID: String(r['SupersedesRowID'] || ''),
           voidReason: String(r['VoidReason'] || ''),
           voidedBy: String(r['VoidedBy'] || ''),

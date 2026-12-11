@@ -416,6 +416,80 @@ function buildRincianSheets(todayInput) {
     { KapalID: 'KP-HIU-03',  Nama: 'KP. HIU 03',  Kelas: 'HIU (32m)',  KelasKapal: 'KELAS_III', Homebase_UPT: 'Pangkalan Batam', StatusAktif: true }
   ];
 
+  const dataKapalOperasi = [
+    {
+      ID_DATA: 'KPL-001', ID: 1, NAMA_KAPAL: 'KM. KAPAL NAGA MAS 07', GT: 22,
+      KEBANGSAAN_KAPAL: 'Indonesia', BENDERA: 'Indonesia', TANGGAL_PEMERIKSAAN: 46066,
+      LATITUDE: -1.6782, LONGITUDE: 130.8191, WPP: 'WPP 715', ALKAP: 'Gill Net (Jaring Insang)',
+      KATEGORI_PELANGGARAN: 'Pelanggaran DPI',
+      DUGAAN_PELANGGARAN: 'Melakukan penangkapan ikan di luar DPI pada SIPI.',
+      TINDAK_LANJUT: 'Ad hoc ke Satwas SDKP Sorong'
+    },
+    {
+      ID_DATA: 'KPL-002', ID: 2, NAMA_KAPAL: 'KM. HARTATI 02', GT: 17,
+      KEBANGSAAN_KAPAL: 'Indonesia', BENDERA: 'Indonesia', TANGGAL_PEMERIKSAAN: '2026-03-14',
+      LATITUDE: 2.9089, LONGITUDE: 116.7633, WPP: 'WPP 713', ALKAP: 'Purse Seine (Pukat Cincin)',
+      KATEGORI_PELANGGARAN: 'Tanpa Dokumen',
+      DUGAAN_PELANGGARAN: 'Tidak memiliki dokumen perizinan berusaha penangkapan ikan yang berlaku.',
+      TINDAK_LANJUT: 'Dikawal ke Satwas SDKP Kotabaru untuk BAP'
+    },
+    {
+      ID_DATA: 'KPL-003', ID: 3, NAMA_KAPAL: 'KF. SLFA 4922', GT: 68,
+      KEBANGSAAN_KAPAL: 'Malaysia', BENDERA: 'Malaysia', TANGGAL_PEMERIKSAAN: '2026-04-21',
+      LATITUDE: 3.8124, LONGITUDE: 99.6421, WPP: 'WPP 571', ALKAP: 'Trawl (Pukat Harimau)',
+      KATEGORI_PELANGGARAN: 'Tanpa Dokumen',
+      DUGAAN_PELANGGARAN: 'Penangkapan ikan ilegal di wilayah pengelolaan perikanan RI tanpa izin.',
+      TINDAK_LANJUT: 'Ad hoc ke Pangkalan PSDKP Belawan untuk proses penyidikan PPNS'
+    },
+    {
+      ID_DATA: 'KPL-004', ID: 4, NAMA_KAPAL: 'MV. RUN ZENG 03', GT: '',
+      KEBANGSAAN_KAPAL: 'São Tomé and Príncipe', BENDERA: 'São Tomé and Príncipe', TANGGAL_PEMERIKSAAN: '2026-05-19',
+      LATITUDE: -6.2415, LONGITUDE: 135.4211, WPP: 'WPP 718', ALKAP: 'Pukat Hela',
+      KATEGORI_PELANGGARAN: 'Lain - Lain (People Smuggling',
+      DUGAAN_PELANGGARAN: 'Pelanggaran wilayah dan dugaan tindak pidana penyelundupan manusia.',
+      TINDAK_LANJUT: 'Dikawal ke Pangkalan PSDKP Tual berkoordinasi dengan Aparat Penegak Hukum'
+    },
+    {
+      ID_DATA: 'KPL-005', ID: 5, NAMA_KAPAL: 'KM. BERKAH MULYA', GT: 119,
+      KEBANGSAAN_KAPAL: 'Indonesia', BENDERA: 'Indonesia', TANGGAL_PEMERIKSAAN: '2026-06-11',
+      LATITUDE: -3.7061, LONGITUDE: 106.4259, WPP: 'WPP 712', ALKAP: 'Gill Net (Jaring Insang)',
+      KATEGORI_PELANGGARAN: 'Transhipment',
+      DUGAAN_PELANGGARAN: 'Melakukan alih muatan hasil tangkapan di laut tanpa persetujuan.',
+      TINDAK_LANJUT: 'Proses sanksi administratif di Satwas SDKP Tegalsari'
+    }
+  ];
+
+  const dataRumponOperasi = [
+    {
+      ID_DATA: 'RMP-001', TANGGAL_PEMERIKSAAN: 46112, JUMLAH_OBJEK: 1, JENIS_OBJEK: 'RUMPON',
+      LATITUDE: -1.9956, LONGITUDE: 116.6733, WPPNRI: 'WPPNRI 713', PERIODE: 'PERIODE III-A',
+      LATITUDE_DMS: "1°59.741' S", LONGITUDE_DMS: "116°40.403' E", FLAG_ASUMSI_JUMLAH: 'TIDAK', CATATAN_KUALITAS_DATA: ''
+    },
+    {
+      ID_DATA: 'RMP-002', TANGGAL_PEMERIKSAAN: '2026-05-24', JUMLAH_OBJEK: 3, JENIS_OBJEK: 'PONTON TIMAH',
+      LATITUDE: -2.0748, LONGITUDE: 105.0813, WPPNRI: 'WPPNRI 711', PERIODE: 'PERIODE VI-B',
+      LATITUDE_DMS: "02°04.491' S", LONGITUDE_DMS: "105°04.883' E", FLAG_ASUMSI_JUMLAH: 'TIDAK', CATATAN_KUALITAS_DATA: ''
+    },
+    {
+      ID_DATA: 'RMP-003', TANGGAL_PEMERIKSAAN: '2026-06-12', JUMLAH_OBJEK: 1, JENIS_OBJEK: 'RUMPON RAKIT',
+      LATITUDE: -0.9541, LONGITUDE: 126.7735, WPPNRI: '', PERIODE: 'PERIODE VII-LANJUTAN',
+      LATITUDE_DMS: "00°57.247' S", LONGITUDE_DMS: "126°46.415' E", FLAG_ASUMSI_JUMLAH: 'YA',
+      CATATAN_KUALITAS_DATA: 'WPP-NRI belum tercantum pada sumber'
+    }
+  ];
+
+  const jadwalOperasi = [];
+  const qualityKapal = [
+    { INDIKATOR: 'Jumlah record', NILAI: 5, KETERANGAN: 'Jumlah data kapal yang diterima.' },
+    { INDIKATOR: 'Koordinat valid', NILAI: 5, KETERANGAN: 'Latitude/longitude berada pada range geografis.' },
+    { INDIKATOR: 'GT kosong', NILAI: 1, KETERANGAN: 'Pemeriksaan kelengkapan GT.' }
+  ];
+  const qualityRumpon = [
+    { INDIKATOR: 'Jumlah record', NILAI: 3, KETERANGAN: 'Record pemantauan rumpon.' },
+    { INDIKATOR: 'Jumlah objek', NILAI: 5, KETERANGAN: 'Jumlah objek hasil standardisasi.' },
+    { INDIKATOR: 'WPP kosong', NILAI: 1, KETERANGAN: 'Perlu verifikasi; tidak diisi berdasarkan perkiraan.' }
+  ];
+
   return {
     TX_TataUsaha: txTataUsaha,
     Master_Paket: masterPaket,
@@ -434,7 +508,12 @@ function buildRincianSheets(todayInput) {
     Master_Pegawai_POA: masterPegawaiPoa,
     TX_KegiatanDirektorat: txKegiatan,
     TX_Evidence: txEvidence,
-    Kapal: masterKapal
+    Kapal: masterKapal,
+    DATA_KAPAL: dataKapalOperasi,
+    DATA_RUMPON: dataRumponOperasi,
+    JADWAL_OPERASI: jadwalOperasi,
+    QUALITY_KAPAL: qualityKapal,
+    QUALITY_RUMPON: qualityRumpon
   };
 }
 

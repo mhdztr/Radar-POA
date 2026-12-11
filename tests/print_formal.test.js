@@ -51,25 +51,29 @@ test('1. Kop resmi memuat identitas lengkap KKP, Ditjen PSDKP, Dit. POA, dan ala
   assert.ok(!noLogoHtml.includes('class="nd-kop-logo"'));
 });
 
-test('2. Nomor naskah default memakai kode unit DJPSDKP.3 & bulan Romawi akurat tanpa mengarang nomor urut', () => {
-  assert.equal(NDPrint._helpers.defaultNumber('2026-06-14', ''), '....../DJPSDKP.3/....../VI/2026');
-  assert.equal(NDPrint._helpers.defaultNumber('2026-11-30', ''), '....../DJPSDKP.3/....../XI/2026');
-  assert.equal(NDPrint._helpers.defaultNumber('2026-01-05', ''), '....../DJPSDKP.3/....../I/2026');
-  assert.equal(NDPrint._helpers.defaultNumber('2026-11-30', 'ND-42/DJPSDKP.3/XI/2026'), 'ND-42/DJPSDKP.3/XI/2026');
+test('2. Nomor laporan bersifat opsional: kosong bila tak diisi, & tampil di kepala/lampiran jika diisi', () => {
+  assert.equal(NDPrint._helpers.defaultNumber('2026-06-14', ''), '');
+  assert.equal(NDPrint._helpers.defaultNumber('2026-11-30', ''), '');
+  assert.equal(NDPrint._helpers.defaultNumber('2026-11-30', 'LP-42/DJPSDKP.3/XI/2026'), 'LP-42/DJPSDKP.3/XI/2026');
 
-  const html = NDPrint.buildHtml({}, { tanggal: '2026-06-14', docType: 'nota_dinas' });
-  assert.ok(html.includes('NOMOR : ....../DJPSDKP.3/....../VI/2026'));
-  assert.ok(html.includes('14 Juni 2026'));
+  const noNumHtml = NDPrint.buildHtml({}, { tanggal: '2026-06-14', docType: 'laporan_ringkas' });
+  assert.ok(!noNumHtml.includes('NOMOR :'), 'Baris NOMOR tidak boleh muncul bila nomor dikosongkan');
+  assert.ok(noNumHtml.includes('>LAPORAN<'));
+  assert.ok(!noNumHtml.includes('NOTA DINAS'));
+  assert.ok(noNumHtml.includes('14 Juni 2026'));
+
+  const withNumHtml = NDPrint.buildHtml({}, { tanggal: '2026-06-14', docType: 'laporan_ringkas', nomor: 'LP-42/DJPSDKP.3/VI/2026' });
+  assert.ok(withNumHtml.includes('NOMOR : LP-42/DJPSDKP.3/VI/2026'));
 });
 
-test('3. Struktur NOTA DINAS vs LAPORAN (Permen KP 13/2025) tanpa Dari, bahasa formal alami, & lokasi tanggal TTD', () => {
+test('3. Struktur LAPORAN ringkas vs lengkap (Permen KP 13/2025) tanpa Dari, bahasa formal alami, & lokasi tanggal TTD', () => {
   const ndHtml = NDPrint.buildHtml({
     periodeLabel: '2026-W24',
     sumberLabel: 'SIKAP',
     summaryRows: [{ indikator: 'Pagu', capaian: 'Rp 24.000.000.000', keterangan: 'TA 2026' }],
     findings: [{ tone: 'warn', text: 'serapan anggaran masih di bawah target triwulanan' }]
   }, {
-    docType: 'nota_dinas',
+    docType: 'laporan_ringkas',
     tanggal: '2026-11-30',
     yth: 'Direktur Jenderal Pengawasan Sumber Daya Kelautan dan Perikanan',
     sifat: 'Segera',
@@ -78,9 +82,10 @@ test('3. Struktur NOTA DINAS vs LAPORAN (Permen KP 13/2025) tanpa Dari, bahasa f
     ttdNama: 'Haryo Prakoso'
   });
 
-  assert.ok(ndHtml.includes('>NOTA DINAS<'));
+  assert.ok(ndHtml.includes('>LAPORAN<'));
+  assert.ok(!ndHtml.includes('NOTA DINAS'), 'Judul NOTA DINAS harus diganti menjadi LAPORAN');
   assert.ok(ndHtml.includes('>Yth.<'));
-  assert.ok(!ndHtml.includes('>Dari<'), 'Baris Dari harus dihilangkan dari Nota Dinas');
+  assert.ok(!ndHtml.includes('>Dari<'), 'Baris Dari harus dihilangkan dari laporan ringkas');
   assert.ok(!ndHtml.includes('Memerlukan Perhatian Pimpinan'), 'Judul bernada AI harus diganti');
   assert.ok(!/\[(Prioritas Tinggi|Perhatian|Terkendali|Informasi)\]/.test(ndHtml), 'Tag kurung siku bernada AI tidak boleh muncul');
   assert.ok(ndHtml.includes('Catatan Pelaksanaan'));
@@ -91,15 +96,15 @@ test('3. Struktur NOTA DINAS vs LAPORAN (Permen KP 13/2025) tanpa Dari, bahasa f
   assert.ok(ndHtml.includes('>Hal<'));
   assert.ok(ndHtml.includes('>Tanggal<'));
   assert.ok(ndHtml.includes('30 November 2026'));
-  // Pada NOTA DINAS tanggal hanya di kepala, tidak diduplikasi "Jakarta, ..." di kaki TTD
+  // Pada laporan ringkas tanggal hanya di kepala, tidak diduplikasi "Jakarta, ..." di kaki TTD
   assert.ok(!ndHtml.includes('Jakarta, 30 November 2026'));
 
-  // Jika findings kosong, Nota Dinas tidak menampilkan bagian kosong pengisi
+  // Jika findings kosong, laporan tidak menampilkan bagian kosong pengisi
   const ndNoFindings = NDPrint.buildHtml({
     periodeLabel: 'November 2026',
     summaryRows: [{ indikator: 'Pagu', capaian: 'Rp 24.000.000.000', keterangan: 'TA 2026' }],
     findings: []
-  }, { docType: 'nota_dinas', tanggal: '2026-11-30' });
+  }, { docType: 'laporan_ringkas', tanggal: '2026-11-30' });
   assert.ok(!ndNoFindings.includes('Catatan Pelaksanaan'));
 
   const lapHtml = NDPrint.buildHtml({
@@ -182,10 +187,17 @@ test('5. Tabel lebar >= 7 kolom otomatis dipisah menjadi LAMPIRAN I lanskap deng
   }, { tanggal: '2026-06-14', orientation: 'auto' });
 
   assert.ok(html.includes('class="nd-appendix is-land"'));
-  assert.ok(html.includes('LAMPIRAN I NOTA DINAS'));
+  assert.ok(html.includes('LAMPIRAN I LAPORAN'));
+  assert.ok(!html.includes('NOTA DINAS'));
+  assert.ok(!html.includes('NOMOR'));
   assert.ok(html.includes('>1 (satu) berkas<'));
   assert.ok(html.includes('<th class="nd-col-no">No.</th>'));
   assert.ok(html.includes('45,2%'));
+
+  const withNumApp = NDPrint.buildHtml({
+    appendices: [{ title: 'Uji Nomor', columns: wideCols, rows: [{ bulan: 'Mei' }], landscape: true }]
+  }, { tanggal: '2026-06-14', nomor: 'LP-07/DJPSDKP.3/VI/2026' });
+  assert.ok(withNumApp.includes('LP-07/DJPSDKP.3/VI/2026'));
 
   const portOverride = NDPrint.buildHtml({
     appendices: [{ title: 'Uji Potret', columns: wideCols, rows: [{ bulan: 'Mei' }], landscape: true }]
@@ -256,4 +268,77 @@ test('7. Opsi stripTitle menghapus gelar & opsi TTE SRIKANDI merender ${ttd_peng
   assert.ok(tteHtml.includes('Direktur Pengendalian Operasi Armada,'));
   assert.ok(tteHtml.includes('Tembusan:'));
   assert.ok(tteHtml.includes('Sekretaris Ditjen PSDKP'));
+});
+
+test('8. Cakupan kustom & per divisi hanya menyertakan data yang dipilih (mis. Armada 34 kapal + 20 Pangkalan)', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'html/Script_Print.html'), 'utf8');
+  const m = html.match(/<script\b[^>]*>([\s\S]*?)<\/script>/i);
+  const sb = {
+    console,
+    APP_OV: {
+      lastData: {
+        periode: 'Juni 2026',
+        satellites: {},
+        headline: [{ label: 'Serapan SP2D', value: 64.8, unit: '%', sub: 'SIKAP' }],
+        executiveGrid: [{ unit: 'Tata Usaha', satelit: 'SIKAP', indikatorKunci: 'SP2D', capaian: '64,8%', pembanding: '-', statusTeks: 'Data Terbaru' }],
+        wppMap: {
+          topWpp: [{ wpp: 'WPP 715', count: 6 }],
+          fleetSummary: { total: 34, operasional: 26, siapPangkalan: 6, galangan: 2 },
+          fleet: [
+            { id: 'KP-ORCA-01', nama: 'KP. ORCA 01', kelasLabel: 'Kelas I', statusLabel: 'Operasional di Laut', wpp: '715', pangkalan: 'Pangkalan Tual', komandan: 'Kapten M. Ridwan', hariOperasi: 36 }
+          ],
+          pangkalan: [
+            { id: 'UPT-JKT', nama: 'Pangkalan PSDKP Kelas I Jakarta', kelas: 'Kelas I', lokasi: 'Kota Administrasi Jakarta Utara', wpp: ['711', '712'], satwas: ['Cirebon'], jumlahKapal: 6 }
+          ]
+        }
+      }
+    }
+  };
+  sb.globalThis = sb;
+  vm.createContext(sb);
+  vm.runInContext(m[1], sb, { filename: 'html/Script_Print.html' });
+
+  const armSpec = sb.NDPrint._helpers.buildOverviewSpec(['armada_kapal', 'armada_pangkalan'], {});
+  const armHtml = sb.NDPrint.buildHtml(armSpec, { docType: 'laporan_ringkas', tanggal: '2026-06-14' });
+  assert.ok(armHtml.includes('KP. ORCA 01'));
+  assert.ok(armHtml.includes('Pangkalan PSDKP Kelas I Jakarta'));
+  assert.ok(!armHtml.includes('Ringkasan Kinerja Sumber Data Unit Kerja'), 'Tabel unit kerja tidak boleh ikut tercetak bila tidak dicentang');
+  assert.ok(!armHtml.includes('Serapan SP2D'), 'Ringkasan anggaran tidak boleh ikut bila hanya Armada yang dipilih');
+});
+
+test('9. Kepatuhan Tata Naskah Dinas (Permen KP 13/2025 & ANRI 5/2021): A4/F4, margin 2/2/2.5/3 cm, & Arial 12pt', () => {
+  const styleCss = fs.readFileSync(path.join(ROOT, 'html/Style.html'), 'utf8');
+  const printBlockIdx = styleCss.indexOf('@media print');
+  assert.ok(printBlockIdx !== -1, 'Style.html harus memiliki blok @media print');
+  const printCss = styleCss.slice(printBlockIdx);
+
+  assert.ok(/size:\s*210mm\s+297mm/i.test(printCss), 'Ukuran standar halaman harus A4 portrait (210mm 297mm)');
+  assert.ok(/margin:\s*20mm\s+20mm\s+25mm\s+30mm/i.test(printCss), 'Margin A4 harus 2cm atas/kanan, 2,5cm bawah, 3cm kiri');
+  assert.ok(/@page\s+nd-land\s*\{[\s\S]*?size:\s*297mm\s+210mm[\s\S]*?margin:\s*20mm\s+20mm\s+25mm\s+25mm/i.test(printCss));
+  assert.ok(/@page\s+nd-f4\s*\{[\s\S]*?size:\s*215mm\s+330mm/i.test(printCss), 'Opsi F4/Folio 215x330mm harus tersedia');
+  assert.ok(/body\s*>\s*:not\(#nd-print-root\)/.test(printCss), 'Elemen luar #nd-print-root (termasuk SVG) harus tersembunyi saat cetak');
+  assert.ok(/table-layout:\s*fixed/i.test(printCss), 'Tabel cetak harus memakai table-layout: fixed agar Chrome tidak menyusutkan skala');
+  assert.ok(/font-family:\s*Arial,\s*Helvetica,\s*sans-serif\s*!important;[\s\S]*?font-size:\s*12pt\s*!important/i.test(printCss), 'Teks isi cetak harus Arial 12pt');
+
+  const f4Html = NDPrint.buildHtml({}, { paperSize: 'f4', tanggal: '2026-06-14' });
+  assert.ok(f4Html.includes('class="nd-doc is-f4"'));
+
+  assert.equal(NDPrint._helpers.humanPeriode('Periode 2026-12-W01'), 'Periode Minggu 1 Desember 2026');
+
+  const appCols = [
+    { key: 'periode', label: 'Periode' },
+    { key: 'a', label: 'A', fmt: 'rp' },
+    { key: 'b', label: 'B', fmt: 'rp' },
+    { key: 'c', label: 'C', fmt: 'rp' },
+    { key: 'd', label: 'D', fmt: 'rp' },
+    { key: 'e', label: 'E', fmt: 'rp' },
+    { key: 'catatan', label: 'Catatan' },
+    { key: 'dikirim', label: 'Dikirim' }
+  ];
+  const lamHtml = NDPrint.buildHtml({
+    appendices: [{ title: 'Laporan Mingguan', landscape: true, columns: appCols, rows: [{ periode: '2026-12-W01', a: 1000, b: 0, c: 1000, d: 0, e: 5000, catatan: '-', dikirim: '3 Des 2026' }] }]
+  }, { docType: 'laporan_ringkas', lampiran: '-', tanggal: '2026-12-03', includeAppendices: true });
+  assert.ok(lamHtml.includes('1 (satu) berkas'), 'Lampiran tidak boleh tertulis "-" ketika terdapat lampiran');
+  assert.ok(lamHtml.includes('<colgroup>'), 'Tabel cetak harus memiliki <colgroup> eksplisit');
+  assert.ok(lamHtml.includes('class="nd-tbl is-dense"'), 'Lampiran lanskap >= 8 kolom harus memakai class is-dense');
 });

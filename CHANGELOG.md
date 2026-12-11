@@ -1,5 +1,16 @@
 # CHANGELOG.md
 
+## [Integrasi Sumber Data Operasi & Penindakan] — 03 Des 2026
+**Status:** Selesai
+
+**Pencapaian:**
+- Menghubungkan spreadsheet sumber Operasi (`OPERASI_SS_ID` dengan ID bawaan `1CNpDiiOxG-56Tf6hzU3LiOI-oSoOoDvgV4UW06ilApM`, fallback Drive auto-discovery, & kontrol tautan/putus di `AdminService`) pada `utils/Constants.js` (`SHEET_OPERASI`) dan `data/SheetAccess.js`.
+- Menambahkan ingestor `_aggIngestOperasi()` di `services/AggregatorService.js`, metrik WPP & baris `executiveGrid` (`Operasi` -> drill `#rincian` `operasi`) di `services/DashboardService.js`, serta log entri `DATA_KAPAL`, `DATA_RUMPON`, dan `JADWAL_OPERASI` di `services/RiwayatService.js`.
+- Membangun domain penuh ke-8 di `services/RincianService.js` (`_rcOperasi`) & `html/Script_Rincian.html` (`Rincian -> Operasi`) lengkap dengan peta GIS sebaran koordinat (`#rc-ops-map`), grafik penindakan per WPP & kategori pelanggaran, 4 tabel lengkap (`Pemeriksaan & Penindakan Kapal Ikan`, `Pemantauan Rumpon & Objek Pengawasan`, `Jadwal Operasi Kapal Pengawas`, `Rekap Kualitas Data Operasi`), integrasi matriks kepatuhan `Operasi`, serta dukungan cetak Nota Dinas resmi + Lampiran (`Script_Print.html`).
+- Menambahkan fixture, 2 unit/integration test baru di `tests/rincian.test.js` & `tests/radar_poa.test.js` (total 31 test), serta skenario & gerbang audit Playwright untuk `Rincian -> Operasi` di `tests/visual_audit.js`.
+
+---
+
 ## [Fase 10 — Pembenahan Bahasa Non-Teknis, Tab Rincian Pimpinan, Drawer Persetujuan, & Penyederhanaan Form] — 30 Nov 2026
 **Status:** Selesai
 

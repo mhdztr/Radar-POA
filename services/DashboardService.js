@@ -28,6 +28,8 @@ function dashboard_getOverview(token, filter) {
     var s = agg.sikap;
     var n = agg.nakhoda;
     var p = agg.pusat;
+    var op = agg.operasi || null;
+    var opConn = !!(op && op.connected);
     var ang = s.anggaran;
     var months = utils_getTrendMonths(f);
 
@@ -44,7 +46,14 @@ function dashboard_getOverview(token, filter) {
     var melaporDetail = _dashMelaporDetailFromAgg(agg);
     var nMelapor = melaporDetail.filter(function (d) { return d.melapor; }).length;
 
-    // 4 Top KPI SiMata (ringkas & terstruktur)
+    // 5 Top KPI Broadsheet (termasuk Penindakan Operasi)
+    var totalLaikSert = n.sijil.laikAwak || 0;
+    var totalEvalKapal = n.sijil.totalKapalEvaluasi || totalArmada;
+    var opTotalKapal = opConn && op.kapal ? (Number(op.kapal.total) || 0) : 0;
+    var opKii = opConn && op.kapal ? (Number(op.kapal.kii) || 0) : 0;
+    var opKia = opConn && op.kapal ? (Number(op.kapal.kia) || 0) : 0;
+    var opRumponObj = opConn && op.rumpon ? (Number(op.rumpon.totalObjek) || 0) : 0;
+
     var headline = [
       {
         label: 'Serapan SP2D',
@@ -67,10 +76,10 @@ function dashboard_getOverview(token, filter) {
         drill: 'awak',
         value: n.akn.keseluruhan,
         unit: '',
-        sub: _dashIntId(n.akn.poa) + ' POA \u00B7 ' + _dashIntId(n.kompetensi.kedaluwarsa) + ' sert. habis',
+        sub: _dashIntId(n.akn.poa) + ' awak POA \u00B7 ' + totalLaikSert + '/' + totalEvalKapal + ' laik sijil',
         foot: {
-          left:  { lbl: 'POA',   val: _dashIntId(n.akn.poa) },
-          right: { lbl: 'Habis', val: _dashIntId(n.kompetensi.kedaluwarsa) + ' sert.' }
+          left:  { lbl: 'Laik Sijil', val: totalLaikSert + '/' + totalEvalKapal },
+          right: { lbl: 'Habis',      val: _dashIntId(n.kompetensi.kedaluwarsa) + ' sert.' }
         },
         pct: n.akn.keseluruhan > 0 ? Math.round(n.akn.poa / n.akn.keseluruhan * 100) : 0
       },
@@ -87,6 +96,22 @@ function dashboard_getOverview(token, filter) {
           right: { lbl: 'Galangan', val: String(galanganCount) }
         },
         pct: siapPct
+      },
+      {
+        label: 'Penindakan Operasi',
+        source: 'Operasi',
+        sourceTone: 'radar',
+        drill: 'operasi',
+        value: opTotalKapal,
+        unit: 'kapal',
+        sub: opConn
+          ? (_dashIntId(opKii) + ' KII \u00B7 ' + _dashIntId(opKia) + ' KIA \u00B7 ' + _dashIntId(opRumponObj) + ' rumpon')
+          : 'Menunggu Integrasi',
+        foot: {
+          left:  { lbl: 'KII / KIA', val: opConn ? (_dashIntId(opKii) + ' / ' + _dashIntId(opKia)) : '\u2014' },
+          right: { lbl: 'Rumpon',    val: opConn ? (_dashIntId(opRumponObj) + ' objek') : '\u2014' }
+        },
+        pct: opTotalKapal > 0 ? Math.round(opKii / opTotalKapal * 100) : 0
       },
       {
         label: 'Kegiatan Direktorat',
@@ -258,9 +283,14 @@ function dashboard_getOverview(token, filter) {
         connected: !!s.connected,
         indikatorKunci: 'Aset & Paket',
         capaian: _dashIntId(s.bmn.totalUnit) + ' unit \u00B7 ' + _dashIntId(s.paket.totalPaket) + ' paket',
-        pembanding: 'Rusak berat ' + s.bmn.kondisi.RUSAK_BERAT + ' \u00B7 Fisik ' + _dashFmtDecId(s.paket.avgProgresFisik, 1) + '%',
-        statusTeks: !s.connected ? 'Terputus' : (s.bmn.dalamPenghapusan > 0 ? (s.bmn.dalamPenghapusan + ' Penghapusan') : 'Terkendali'),
-        statusTone: !s.connected ? 'warn' : (s.bmn.kondisi.RUSAK_BERAT > 0 ? 'warn' : 'ok')
+        pembanding: 'Rusak berat ' + s.bmn.kondisi.RUSAK_BERAT + ' \u00B7 BAST ' + _dashIntId(s.paket.selesaiBastCount || 0) + '/' + _dashIntId(s.paket.totalPaket) + ' (' + _dashFmtDecId(s.paket.avgProgresFisik, 1) + '%)',
+        statusTeks: !s.connected ? 'Terputus'
+          : ((s.paket.terlambatCount || 0) > 0 ? (s.paket.terlambatCount + ' Kontrak Terlambat')
+            : ((s.paket.kritisCount || 0) > 0 ? (s.paket.kritisCount + ' Kontrak Kritis')
+              : (s.bmn.dalamPenghapusan > 0 ? (s.bmn.dalamPenghapusan + ' Penghapusan') : 'Terkendali'))),
+        statusTone: !s.connected ? 'warn'
+          : ((s.paket.terlambatCount || 0) > 0 ? 'crit'
+            : ((s.bmn.kondisi.RUSAK_BERAT > 0 || (s.paket.kritisCount || 0) > 0) ? 'warn' : 'ok'))
       },
       {
         unit: 'Pengawakan',
@@ -313,29 +343,97 @@ function dashboard_getOverview(token, filter) {
       {
         unit: 'Operasi',
         satelit: 'Operasi',
-        satTone: 'neut',
-        drill: 'armada',
-        connected: !!(agg.satellites.OPERASI && agg.satellites.OPERASI.connected),
-        indikatorKunci: 'Hari Layar & WPP',
-        capaian: opCount + ' operasi \u00B7 ' + pangkalanCount + ' pangkalan',
-        pembanding: 'WPP 571\u2013718',
-        statusTeks: (agg.satellites.OPERASI && agg.satellites.OPERASI.connected) ? 'Data Terbaru' : 'Menunggu Integrasi',
-        statusTone: (agg.satellites.OPERASI && agg.satellites.OPERASI.connected) ? 'ok' : 'neut'
+        satTone: (agg.operasi && agg.operasi.connected) ? 'radar' : 'neut',
+        drill: 'operasi',
+        connected: !!(agg.operasi && agg.operasi.connected),
+        indikatorKunci: (agg.operasi && agg.operasi.connected) ? 'Penindakan & Rumpon' : 'Hari Layar & WPP',
+        capaian: (agg.operasi && agg.operasi.connected)
+          ? (_dashIntId(agg.operasi.kapal.total) + ' kapal \u00B7 ' + _dashIntId(agg.operasi.rumpon.totalObjek) + ' rumpon')
+          : (opCount + ' operasi \u00B7 ' + pangkalanCount + ' pangkalan'),
+        pembanding: (agg.operasi && agg.operasi.connected)
+          ? (_dashIntId(agg.operasi.kapal.kii) + ' KII \u00B7 ' + _dashIntId(agg.operasi.kapal.kia) + ' KIA \u00B7 ' + agg.operasi.kapal.wppAktif + ' WPP')
+          : 'WPP 571\u2013718',
+        statusTeks: (agg.operasi && agg.operasi.connected) ? 'Data Terbaru' : 'Menunggu Integrasi',
+        statusTone: (agg.operasi && agg.operasi.connected) ? 'ok' : 'neut'
       }
     ];
+
+    var opTopNegara = opConn ? (op.kapal.topNegaraKia || _dashTopNegaraFromMap(op.kapal.byKebangsaan, opKia)) : [];
+    var opTopKat = opConn ? (op.kapal.topKategori || _dashTopKatFromMap(op.kapal.byKategori, opTotalKapal)) : [];
+    var opTopWpp = opConn ? (op.kapal.topWpp || _dashTopWppFromMap(op.kapal.byWpp)) : [];
+    var opTopAlkap = opConn ? (op.kapal.topAlkap || _dashTopAlkapFromMap(op.kapal.byAlkap)) : [];
+    var opRumponJenis = opConn ? Object.keys((op.rumpon && op.rumpon.byJenis) || {}).map(function (k) {
+      return { label: k, count: Number(op.rumpon.byJenis[k]) || 0 };
+    }).sort(function (a, b) { return b.count - a.count; }) : [];
+    var wppMapObj = _dashBuildWppMap(fleet, op);
+    var kapalTeraktifList = fleet.slice().sort(function (a, b) { return b.hariOperasi - a.hariOperasi; }).slice(0, 5);
+
+    var overviewHighlights = {
+      operasi: {
+        connected: opConn,
+        totalKapal: opTotalKapal,
+        kii: opKii,
+        kia: opKia,
+        kiiPct: opTotalKapal > 0 ? Math.round(opKii / opTotalKapal * 1000) / 10 : 0,
+        kiaPct: opTotalKapal > 0 ? Math.round(opKia / opTotalKapal * 1000) / 10 : 0,
+        wppAktif: opConn && op.kapal ? (Number(op.kapal.wppAktif) || opTopWpp.length) : 0,
+        latestDate: opConn && op.kapal ? (op.kapal.latestDate || '') : '',
+        topNegaraKia: opTopNegara.slice(0, 5),
+        topKategori: opTopKat.slice(0, 5),
+        topWpp: opTopWpp.slice(0, 5),
+        topAlkap: opTopAlkap.slice(0, 5),
+        rumpon: {
+          totalObjek: opRumponObj,
+          totalRecord: opConn && op.rumpon ? (Number(op.rumpon.totalRecord) || 0) : 0,
+          byJenis: opRumponJenis
+        }
+      },
+      armada: {
+        total: totalArmada,
+        operasional: opCount,
+        siapPangkalan: pangkalanCount,
+        galangan: galanganCount,
+        byClass: wppMapObj.fleetSummary.byClass,
+        kapalTeraktif: kapalTeraktifList.map(function (k) {
+          return {
+            id: k.id,
+            nama: k.nama,
+            kelasRomawi: k.kelasRomawi,
+            kelasLabel: k.kelasLabel,
+            wpp: k.wpp,
+            pangkalan: (typeof utils_normPangkalanLabel === 'function') ? utils_normPangkalanLabel(k.pangkalan) : k.pangkalan,
+            hariOperasi: k.hariOperasi,
+            status: k.status,
+            statusLabel: k.statusLabel
+          };
+        })
+      }
+    };
+
+    var ikuSummary = null;
+    if (typeof _ikuComputeSummary === 'function') {
+      try {
+        ikuSummary = _ikuComputeSummary((agg.meta && agg.meta.year) || new Date().getFullYear(), null);
+      } catch (eIku) {
+        Logger.log('[dashboard_getOverview] ikuSummary skipped: ' + eIku.message);
+      }
+    }
 
     var data = {
       periode: agg.meta.periodeAktif,
       meta: agg.meta,
       satellites: agg.satellites,
+      ikuSummary: ikuSummary,
       headline: headline,
       divisi: divisi,
       executiveGrid: executiveGrid,
+      overviewHighlights: overviewHighlights,
       paguTotal: ang.paguTotal,
       sikap: s,
       nakhoda: n,
       pusat: p,
-      wppMap: _dashBuildWppMap(fleet),
+      operasi: op,
+      wppMap: wppMapObj,
       charts: {
         trendMonths: months,
         realisasi: { sp2d: ang.sp2dMonthly, akrual: ang.akrualMonthly },
@@ -348,8 +446,7 @@ function dashboard_getOverview(token, filter) {
         hariOperasi: { kapal: months.map(function () { return 0; }), pesawat: months.map(function () { return 0; }) },
         kesiapan: { siap: siapCount, tidakSiap: galanganCount, totalArmada: totalArmada },
         penindakan: [],
-        kapalTeraktif: fleet.slice().sort(function (a, b) { return b.hariOperasi - a.hariOperasi; }).slice(0, 5)
-          .map(function (k) { return { label: k.nama, val: k.hariOperasi }; }),
+        kapalTeraktif: kapalTeraktifList.map(function (k) { return { label: k.nama, val: k.hariOperasi }; }),
         hariTanpaKapal: 0
       }
     };
@@ -404,14 +501,23 @@ function dashboard_profilKapal(token, params) {
     kapalInfo.kelasRentang = clsInfo.kelasRentang;
     kapalInfo.panjangMeter = clsInfo.panjangMeter;
     if (fleetSeed) {
-      kapalInfo.wpp = fleetSeed.wpp;
+      kapalInfo.wpp = kapalInfo.wppDefault || fleetSeed.wpp;
       kapalInfo.statusTaktis = fleetSeed.status;
       kapalInfo.komandan = fleetSeed.komandan;
-      kapalInfo.pangkalan = fleetSeed.pangkalan;
+      kapalInfo.pangkalan = kapalInfo.pangkalanHomebase || fleetSeed.pangkalan;
       kapalInfo.hariOperasi = fleetSeed.hari;
       kapalInfo.lat = fleetSeed.lat;
       kapalInfo.lng = fleetSeed.lng;
+    } else {
+      kapalInfo.wpp = kapalInfo.wppDefault || '';
+      kapalInfo.pangkalan = kapalInfo.pangkalanHomebase || kapalInfo.homebaseUpt || '';
     }
+
+    var spesifikasiMesin = _dashGetKapalMesin(kapalId);
+    var dataOverhaul = _dashGetKapalOverhaul(kapalId);
+    var totalAnomaliOverhaul = (dataOverhaul && dataOverhaul.unitMesin)
+      ? dataOverhaul.unitMesin.filter(function (u) { return u.statusOverhaul === 'PERLU_VERIFIKASI'; }).length
+      : 0;
 
     // Tarik penugasan awak aktif kapal dari satelit Nakhoda
     var nakhodaKeys = [PROP_KEY.NAKHODA_SS_ID, PROP_KEY.AWAK_SS_ID];
@@ -478,10 +584,16 @@ function dashboard_profilKapal(token, params) {
           lokasiDocking: dockingAktif && fleetSeed ? fleetSeed.pangkalan : '',
           totalHariOperasiLaut: fleetSeed ? fleetSeed.hari : 0,
           totalKruAktif: kruAktif.length,
+          kapasitasAbk: kapalInfo.jumlahAbk || null,
+          estimasiEnduranceJam: kapalInfo.estimasiEnduranceJam || null,
+          estimasiEnduranceHari: kapalInfo.estimasiEnduranceHari || null,
+          totalAnomaliOverhaul: totalAnomaliOverhaul,
           totalBmnKapal: asetKapal.length,
           totalNilaiBmn: totalNilaiBmn,
           totalNilaiBmnLabel: totalNilaiBmn > 0 ? ('Rp ' + _dashCompact(totalNilaiBmn)) : '\u2014'
         },
+        spesifikasiMesin: spesifikasiMesin,
+        dataOverhaul: dataOverhaul,
         kruAktif: kruAktif,
         asetKapal: asetList,
         riwayat: {
@@ -845,7 +957,7 @@ function _dashMelaporDetail() {
 function _dashMelaporDetailFromAgg(agg) {
   return [
     { label: 'Tata Usaha', divisiId: DIVISI_ID.TU,     melapor: !!(agg && agg.sikap && agg.sikap.melaporMingguIni) },
-    { label: 'Operasi',    divisiId: DIVISI_ID.OPS,    melapor: false },
+    { label: 'Operasi',    divisiId: DIVISI_ID.OPS,    melapor: !!(agg && agg.operasi && agg.operasi.melaporMingguIni) },
     { label: 'Intelijen',  divisiId: DIVISI_ID.INTEL,  melapor: false },
     { label: 'Pemantauan', divisiId: DIVISI_ID.PANTAU, melapor: false },
     { label: 'Perawatan',  divisiId: DIVISI_ID.RAWAT,  melapor: false },
@@ -858,10 +970,10 @@ function _dashConnectedCount(satellites) {
   return Object.keys(satellites || {}).filter(function (k) { return satellites[k] && satellites[k].connected; }).length;
 }
 
-function _dashBuildWppMap(fleet) {
+function _dashBuildWppMap(fleet, operasi) {
   var rows = {};
   (WPP_NRI || []).forEach(function (w) {
-    rows[w.WPPCode] = { kode: w.WPPCode, nama: w.NamaWilayah, kii: 0, kia: 0, rump: 0, cakupan: 0, laporan: 0, aktivitas: 0 };
+    rows[w.WPPCode] = { kode: w.WPPCode, nama: w.NamaWilayah, kii: 0, kia: 0, penindakan: 0, rump: 0, rumpon: 0, cakupan: 0, laporan: 0, aktivitas: 0 };
   });
   var byClass = { KELAS_I: 0, KELAS_II: 0, KELAS_III: 0, KELAS_IV: 0, KELAS_V: 0 };
   var op = 0, siap = 0, gal = 0;
@@ -873,13 +985,44 @@ function _dashBuildWppMap(fleet) {
     else if (k.status === 'SIAP_PANGKALAN') siap++;
     else if (k.status === 'GALANGAN') gal++;
   });
+
+  var opConnected = !!(operasi && operasi.connected);
+  if (opConnected) {
+    var kWpp = (operasi.kapal && operasi.kapal.byWpp) || {};
+    Object.keys(kWpp).forEach(function (code) {
+      if (!rows[code]) return;
+      rows[code].kii = kWpp[code].kii || 0;
+      rows[code].kia = kWpp[code].kia || 0;
+      rows[code].penindakan = kWpp[code].total || 0;
+    });
+    var rWpp = (operasi.rumpon && operasi.rumpon.byWpp) || {};
+    Object.keys(rWpp).forEach(function (code) {
+      if (!rows[code]) return;
+      rows[code].rump = rWpp[code] || 0;
+      rows[code].rumpon = rWpp[code] || 0;
+    });
+  }
+
+  var metrics = [{ key: 'aktivitas', label: 'Armada WPP', unit: 'kapal' }];
+  if (opConnected) {
+    metrics.push({ key: 'penindakan', label: 'Penindakan Kapal', unit: 'kasus' });
+    metrics.push({ key: 'rumpon', label: 'Objek Rumpon', unit: 'objek' });
+  }
+
+  var topWppList = Object.keys(rows).map(function (c) {
+    return { wpp: rows[c].nama, code: c, count: rows[c].aktivitas || 0 };
+  }).filter(function (x) { return x.count > 0; }).sort(function (a, b) { return b.count - a.count; }).slice(0, 5);
+
+  var pangkalanList = _dashBuildPangkalanMapList(fleet);
+
   return {
-    metrics: [
-      { key: 'aktivitas', label: 'Armada WPP', unit: 'kapal' }
-    ],
+    metrics: metrics,
     rows: rows,
     tanpaWpp: 0,
     fleet: fleet,
+    pangkalan: pangkalanList,
+    topWpp: topWppList,
+    operasiPoints: opConnected ? (operasi.points || null) : null,
     fleetSummary: {
       total: (fleet || []).length,
       operasional: op,
@@ -890,17 +1033,246 @@ function _dashBuildWppMap(fleet) {
   };
 }
 
+function _dashBuildPangkalanMapList(fleet) {
+  var list = (typeof UPT_PANGKALAN_PSDKP !== 'undefined' && UPT_PANGKALAN_PSDKP) ? UPT_PANGKALAN_PSDKP : [];
+  var byUpt = {};
+  if (typeof utils_findUptPangkalan === 'function') {
+    (fleet || []).forEach(function (k) {
+      var u = utils_findUptPangkalan(k.pangkalan || k.homebaseUpt || '');
+      if (!u) return;
+      if (!byUpt[u.id]) byUpt[u.id] = [];
+      byUpt[u.id].push({
+        id: k.id,
+        nama: k.nama,
+        kelasRomawi: k.kelasRomawi || '',
+        statusLabel: k.statusLabel || ''
+      });
+    });
+  }
+  return list.map(function (u) {
+    var ships = byUpt[u.id] || [];
+    return {
+      id: u.id,
+      nama: u.nama,
+      singkat: u.singkat,
+      kelas: u.kelas,
+      kelasNum: u.kelasNum,
+      lokasi: u.lokasi,
+      wpp: (u.wpp || []).slice(),
+      satwas: (u.satwas || []).slice(),
+      lat: u.lat,
+      lng: u.lng,
+      jumlahKapal: ships.length,
+      kapal: ships
+    };
+  });
+}
+
+function _dashTopNegaraFromMap(byKebangsaan, totalKia) {
+  var map = byKebangsaan || {};
+  return Object.keys(map).filter(function (k) {
+    return k && !/^indonesia$/i.test(k);
+  }).sort(function (a, b) {
+    return (map[b] - map[a]) || a.localeCompare(b);
+  }).map(function (negara) {
+    var cnt = Number(map[negara]) || 0;
+    return { negara: negara, count: cnt, pct: totalKia > 0 ? Math.round(cnt / totalKia * 1000) / 10 : 0 };
+  });
+}
+
+function _dashTopKatFromMap(byKategori, totalKapal) {
+  var map = byKategori || {};
+  return Object.keys(map).sort(function (a, b) {
+    return (map[b] - map[a]) || a.localeCompare(b);
+  }).map(function (kat) {
+    var cnt = Number(map[kat]) || 0;
+    return { label: kat, count: cnt, pct: totalKapal > 0 ? Math.round(cnt / totalKapal * 1000) / 10 : 0 };
+  });
+}
+
+function _dashTopWppFromMap(byWpp) {
+  var map = byWpp || {};
+  return Object.keys(map).sort(function (a, b) {
+    return ((map[b].total || 0) - (map[a].total || 0)) || a.localeCompare(b);
+  }).map(function (code) {
+    var w = map[code] || {};
+    return { code: code, label: 'WPP ' + code, total: Number(w.total) || 0, kii: Number(w.kii) || 0, kia: Number(w.kia) || 0 };
+  });
+}
+
+function _dashTopAlkapFromMap(byAlkap) {
+  var map = byAlkap || {};
+  return Object.keys(map).sort(function (a, b) {
+    return (map[b] - map[a]) || a.localeCompare(b);
+  }).slice(0, 5).map(function (label) {
+    return { label: label, count: Number(map[label]) || 0 };
+  });
+}
+
+function _dashSafeText(v) {
+  if (v === null || v === undefined) return '';
+  if (Object.prototype.toString.call(v) === '[object Date]') {
+    return isNaN(v.getTime()) ? '' : Utilities.formatDate(v, 'GMT+7', 'yyyy-MM-dd HH:mm:ss');
+  }
+  return String(v).trim();
+}
+
+function _dashSafeNum(v) {
+  if (v === null || v === undefined || v === '') return null;
+  var n = Number(v);
+  return isNaN(n) ? null : n;
+}
+
 function _dashKapalInfo(kapalId) {
   try {
     var rows = sheetToObjects(openMasterSheet(SHEET_MASTER.KAPAL));
     for (var i = 0; i < rows.length; i++) {
-      if (String(rows[i]['KapalID'] || '').trim() === kapalId) {
+      var r = rows[i];
+      if (String(r['KapalID'] || '').trim() === kapalId) {
+        var tahun = _dashSafeNum(r['TahunPembuatan']);
+        var bbmLiter = _dashSafeNum(r['KapasitasBBMLiter']);
+        var bbmKons = _dashSafeNum(r['KonsumsiBBMLiterJam']);
+        var endJam = (bbmLiter > 0 && bbmKons > 0) ? Math.round((bbmLiter / bbmKons) * 10) / 10 : null;
+        var endHari = endJam ? Math.round((endJam / 24) * 10) / 10 : null;
+        var curYear = new Date().getFullYear();
         return {
-          kapalId: String(rows[i]['KapalID']),
-          nama: String(rows[i]['Nama'] || ''),
-          kelas: String(rows[i]['Kelas'] || ''),
-          homebaseUpt: String(rows[i]['Homebase_UPT'] || ''),
-          statusAktif: rows[i]['StatusAktif'] === true || String(rows[i]['StatusAktif']).toUpperCase() === 'TRUE'
+          kapalId: String(r['KapalID']),
+          nama: _dashSafeText(r['Nama']),
+          kelas: _dashSafeText(r['Kelas']),
+          kelasKapal: _dashSafeText(r['KelasKapal']),
+          panjangMeter: _dashSafeNum(r['PanjangMeter']),
+          lebarMeter: _dashSafeNum(r['LebarMeter']),
+          tinggiMeter: _dashSafeNum(r['TinggiMeter']),
+          saratMeter: _dashSafeNum(r['SaratMeter']),
+          kecepatanKnot: _dashSafeNum(r['KecepatanKnot']),
+          material: _dashSafeText(r['Material']),
+          lokasiPembangunan: _dashSafeText(r['LokasiPembangunan']),
+          tahunPembuatan: tahun,
+          usiaKapalTahun: tahun ? (curYear - tahun) : null,
+          kapasitasBbmLiter: bbmLiter,
+          kapasitasBbmTeks: _dashSafeText(r['KapasitasBBMTeks']),
+          konsumsiBbmLiterJam: bbmKons,
+          estimasiEnduranceJam: endJam,
+          estimasiEnduranceHari: endHari,
+          jumlahAbk: _dashSafeNum(r['JumlahABK']),
+          akomodasi: _dashSafeText(r['Akomodasi']),
+          peralatanNavigasi: _dashSafeText(r['PeralatanNavigasi']),
+          peralatanKomunikasi: _dashSafeText(r['PeralatanKomunikasi']),
+          kendaliOperasi: _dashSafeText(r['KendaliOperasi']),
+          wppDefault: _dashSafeText(r['WPPDefault']),
+          pangkalanHomebase: _dashSafeText(r['PangkalanHomebase']),
+          wilayahOperasiTeks: _dashSafeText(r['WilayahOperasiTeks']),
+          fotoDriveId: _dashSafeText(r['FotoDriveID']),
+          profilUpdatedAt: _dashSafeText(r['ProfilUpdatedAt']),
+          homebaseUpt: _dashSafeText(r['Homebase_UPT']),
+          statusAktif: r['StatusAktif'] === true || String(r['StatusAktif']).toUpperCase() === 'TRUE'
+        };
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
+function _dashGetKapalMesin(kapalId) {
+  try {
+    var sheet = openMasterSheet(SHEET_MASTER.KAPAL_MESIN);
+    if (!sheet) return null;
+    var rows = sheetToObjects(sheet);
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (_dashSafeText(r['KapalID']) === kapalId) {
+        return {
+          kapalId: kapalId,
+          namaKapal: _dashSafeText(r['NamaKapal']),
+          penanggungJawab: _dashSafeText(r['PenanggungJawab']),
+          jumlahMesin: _dashSafeNum(r['JumlahMesin']),
+          merkMesinUtama: _dashSafeText(r['MerkMesinUtama']),
+          merkMesinBantu: _dashSafeText(r['MerkMesinBantu']),
+          merkMesinHarbour: _dashSafeText(r['MerkMesinHarbour']),
+          merkMesinEmergency: _dashSafeText(r['MerkMesinEmergency']),
+          updatedAt: _dashSafeText(r['UpdatedAt']),
+          updatedBy: _dashSafeText(r['UpdatedBy'])
+        };
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
+function _dashBuildOverhaulSlot(unitName, kategori, merk, daya, seri, jamKerjaRaw, overhaulRaw) {
+  var m = _dashSafeText(merk);
+  var sr = _dashSafeText(seri);
+  var jk = _dashSafeNum(jamKerjaRaw);
+  var oh = _dashSafeNum(overhaulRaw);
+  if (!m && !sr && (!jk || jk <= 0) && (!oh || oh <= 0)) return null;
+
+  var jkNum = jk !== null ? jk : 0;
+  var ohNum = oh !== null ? oh : 0;
+  var selisih = null;
+  var status = 'NORMAL';
+  var catatan = '';
+
+  if ((ohNum > 0 && jkNum > 0 && ohNum > jkNum) || jkNum >= 100000) {
+    status = 'PERLU_VERIFIKASI';
+    if (ohNum > jkNum && jkNum > 0) {
+      catatan = 'Overhaul terakhir (' + ohNum + ' jam) melebihi jam kerja (' + jkNum + ' jam)';
+    } else {
+      catatan = 'Jam kerja outlier (' + jkNum + ' jam) perlu verifikasi pencatatan';
+    }
+  } else {
+    selisih = (ohNum > 0 && jkNum >= ohNum) ? (jkNum - ohNum) : jkNum;
+    if (kategori === 'UTAMA') {
+      if (selisih >= 6000) status = 'JADWAL_OVERHAUL';
+      else if (selisih >= 4000) status = 'MENDEKATI_OVERHAUL';
+    } else {
+      if (selisih >= 10000) status = 'JADWAL_OVERHAUL';
+      else if (selisih >= 7500) status = 'MENDEKATI_OVERHAUL';
+    }
+  }
+
+  return {
+    unit: unitName,
+    kategori: kategori,
+    merk: m,
+    daya: _dashSafeText(daya),
+    seri: sr,
+    jamKerja: jkNum,
+    overhaulTerakhir: ohNum,
+    selisihJam: selisih,
+    statusOverhaul: status,
+    catatan: catatan
+  };
+}
+
+function _dashGetKapalOverhaul(kapalId) {
+  try {
+    var sheet = openMasterSheet(SHEET_MASTER.KAPAL_OVERHAUL);
+    if (!sheet) return null;
+    var rows = sheetToObjects(sheet);
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (_dashSafeText(r['KapalID']) === kapalId) {
+        var unitDefs = [
+          ['Mesin Utama Kiri',    'UTAMA',     r['MerkMesinUtama'],     r['DayaMesinUtama'],     r['SeriUtamaKiri'],      r['JamKerjaUtamaKiri'],      r['OverhaulUtamaKiri']],
+          ['Mesin Utama Kanan',   'UTAMA',     r['MerkMesinUtama'],     r['DayaMesinUtama'],     r['SeriUtamaKanan'],     r['JamKerjaUtamaKanan'],     r['OverhaulUtamaKanan']],
+          ['Mesin Bantu Kiri',    'BANTU',     r['MerkMesinBantu'],     r['DayaMesinBantu'],     r['SeriBantuKiri'],      r['JamKerjaBantuKiri'],      r['OverhaulBantuKiri']],
+          ['Mesin Bantu Kanan',   'BANTU',     r['MerkMesinBantu'],     r['DayaMesinBantu'],     r['SeriBantuKanan'],     r['JamKerjaBantuKanan'],     r['OverhaulBantuKanan']],
+          ['Harbour Generator',   'HARBOUR',   r['MerkMesinHarbour'],   r['DayaMesinHarbour'],   r['SeriHarbourTengah'],  r['JamKerjaHarbourTengah'],  r['OverhaulHarbourTengah']],
+          ['Emergency Generator', 'EMERGENCY', r['MerkMesinEmergency'], r['DayaMesinEmergency'], r['SeriEmergencyTengah'],r['JamKerjaEmergencyTengah'],r['OverhaulEmergencyTengah']]
+        ];
+        var units = [];
+        for (var u = 0; u < unitDefs.length; u++) {
+          var d = unitDefs[u];
+          var slot = _dashBuildOverhaulSlot(d[0], d[1], d[2], d[3], d[4], d[5], d[6]);
+          if (slot) units.push(slot);
+        }
+        return {
+          kapalId: kapalId,
+          penanggungJawab: _dashSafeText(r['PenanggungJawab']),
+          merkShaftGenerator: _dashSafeText(r['MerkShaftGenerator']),
+          anomaliCatatan: _dashSafeText(r['AnomaliCatatan']),
+          updatedAt: _dashSafeText(r['UpdatedAt']),
+          unitMesin: units
         };
       }
     }

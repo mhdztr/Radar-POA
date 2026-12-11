@@ -1455,6 +1455,8 @@
 
   // ── ROUTING ───────────────────────────────────────────────
   function _routeTo(viewId) {
+    if (viewId === 'tv') { _routeTvMode(); return; }
+    _tvTeardown();
     // Rute khusus — bukan tab dock utama (dibuka dari Master Data / kartu Ikhtisar)
     if (viewId === 'profil-kapal') { _routeProfil(); return; }
     if (viewId === 'kapal-terbaik') { _routeKapalTerbaik(); return; }
@@ -1484,6 +1486,7 @@
   }
 
   function _routeProfil() {
+    _tvTeardown();
     var prevView = APP.currentView;
     APP.currentView = 'profil-kapal';
     if (window.location.hash !== '#profil-kapal') {
@@ -1509,6 +1512,7 @@
   }
 
   function _routeKapalTerbaik() {
+    _tvTeardown();
     var prevView = APP.currentView;
     APP.currentView = 'kapal-terbaik';
     if (window.location.hash !== '#kapal-terbaik') {
@@ -1546,7 +1550,7 @@
         '<span class="pk-class-badge n-hidden" id="pk-h1-class"></span>' +
         '<span id="filter-busy" class="filter-busy" title="Memuat data&hellip;"></span>' +
         '</div>' +
-        '<div class="ctl-row ctl-md"><button type="button" class="btn-outline nd-print-btn" data-no-ico onclick="NDPrint.open(\'profil-kapal\')">Cetak Nota Dinas</button></div>' +
+        '<div class="ctl-row ctl-md"><button type="button" class="btn-outline nd-print-btn" data-no-ico onclick="NDPrint.open(\'profil-kapal\')">Cetak Laporan</button></div>' +
         '</div>' +
         '<div class="pk-hero-meta" id="pk-sub">Memuat profil kapal&hellip;</div>' +
         '</div>';
@@ -1562,7 +1566,10 @@
       viewId === 'notifikasi' || viewId === 'kapal-terbaik');
     var filterHtml = noFilter ? '' : _buildFilterHtml();
     var ovPrintHtml = (viewId === 'overview' && typeof _rcCanAccess === 'function' && _rcCanAccess())
-      ? '<button type="button" class="btn-outline nd-print-btn" data-no-ico onclick="NDPrint.open(\'overview\')">Cetak Nota Dinas</button>'
+      ? '<button type="button" class="btn-outline nd-print-btn" data-no-ico onclick="NDPrint.open(\'overview\')">Cetak Laporan</button>'
+      : '';
+    var tvBtnHtml = (viewId === 'overview')
+      ? '<button type="button" class="btn-outline" id="btn-enter-tv-mode" data-no-ico onclick="_routeTo(\'tv\')">Mode TV</button>'
       : '';
 
     document.getElementById('page-header').innerHTML =
@@ -1573,6 +1580,7 @@
       (filterHtml
         ? '<div class="filter-periode">' +
         '<div class="filter-box">' + filterHtml + '</div>' +
+        tvBtnHtml +
         ovPrintHtml +
         '<span id="filter-busy" class="filter-busy" title="Memuat data&hellip;"></span>' +
         '</div>'
@@ -1700,14 +1708,47 @@
         '</div>';
     }
 
-    // ── 2. Strip 4 KPI Broadsheet Tenang ──
+    // ── 2. Strip 5 KPI Broadsheet Tenang ──
     html +=
       '<div class="content-section">' +
       '<div class="ov-kpi-row" id="ov-kpi-row">' +
       _kpiHeadline('Serapan SP2D', '\u2014', '%', '', { source: 'SIKAP', sourceTone: 'sikap' }) +
       _kpiHeadline('Awak Kapal', '\u2014', '', '', { source: 'Nakhoda', sourceTone: 'nakhoda' }) +
       _kpiHeadline('Kesiapan Armada', '\u2014', '/ 34', '', { source: 'Armada', sourceTone: 'radar' }) +
+      _kpiHeadline('Penindakan Operasi', '\u2014', 'kapal', '', { source: 'Operasi', sourceTone: 'radar' }) +
       _kpiHeadline('Kegiatan Direktorat', '\u2014', '', '', { source: 'Pusat', sourceTone: 'pusat' }) +
+      '</div>' +
+      '</div>';
+
+    // ── 2b. Panel Indikator Kinerja Utama (IKU) Cut-Off Triwulan (Fase 2 R-1) ──
+    var canManageIku = (APP.user && ['SUPERADMIN', 'DIREKTUR', 'KADIV', 'STAF'].indexOf(APP.user.role) !== -1);
+    html +=
+      '<div class="content-section" id="ov-iku-section">' +
+      '<div class="n-card iku-panel-card">' +
+      '<div class="iku-panel-hd">' +
+      '<div class="iku-panel-title-wrap">' +
+      '<div class="chart-cell-title">Capaian Indikator Kinerja Utama (IKU)</div>' +
+      '<span id="ov-iku-status-badge" class="iku-badge-lock">Cut-off Triwulan</span>' +
+      '</div>' +
+      '<div class="iku-panel-actions">' +
+      '<div class="iku-tw-tabs" id="ov-iku-tw-tabs" role="group" aria-label="Pilih Triwulan Cut-Off IKU">' +
+      '<button type="button" class="iku-tw-btn" data-tw="TW1" onclick="_ovSwitchIkuTw(\'TW1\')">TW I</button>' +
+      '<button type="button" class="iku-tw-btn" data-tw="TW2" onclick="_ovSwitchIkuTw(\'TW2\')">TW II</button>' +
+      '<button type="button" class="iku-tw-btn" data-tw="TW3" onclick="_ovSwitchIkuTw(\'TW3\')">TW III</button>' +
+      '<button type="button" class="iku-tw-btn" data-tw="TW4" onclick="_ovSwitchIkuTw(\'TW4\')">TW IV</button>' +
+      '</div>' +
+      '<span id="ov-iku-ro-actions" class="iku-ro-actions n-hidden">' +
+      '<button type="button" class="btn-outline" id="btn-ov-iku-refresh" data-no-ico onclick="_ovRefreshIku()">Segarkan</button>' +
+      '<a class="btn-outline iku-src-link" id="lnk-ov-iku-source" href="#" target="_blank" rel="noopener">Buka Sumber IKU</a>' +
+      '</span>' +
+      (canManageIku
+        ? '<button type="button" class="btn-outline" id="btn-ov-iku-manage" data-no-ico onclick="_ikuOpenModal()">Kelola / Input IKU</button>'
+        : '') +
+      '</div>' +
+      '</div>' +
+      '<div id="ov-iku-summary" class="iku-summary-bar">Memuat capaian IKU Direktorat POA&hellip;</div>' +
+      '<div id="ov-iku-filter-row" class="iku-filter-row n-hidden"></div>' +
+      '<div id="ov-iku-grid" class="iku-grid"></div>' +
       '</div>' +
       '</div>';
 
@@ -1720,7 +1761,8 @@
       '<div class="ov-fleet-filter-bar" id="ov-fleet-filter-bar" role="group" aria-label="Filter status armada kapal"></div>' +
       '</div>' +
       '<div class="ov-map-class-row">' +
-      '<div class="ov-fleet-class-bar" id="ov-fleet-class-bar" role="group" aria-label="Filter kelas kapal"></div>' +
+      '<div class="ov-fleet-class-bar" id="ov-fleet-class-bar" role="group" aria-label="Filter kelas kapal dan layer pangkalan"></div>' +
+      '<div class="ov-map-chips" id="ov-map-metrics" role="group" aria-label="Metrik peta WPP"></div>' +
       '</div>' +
       '<div class="ov-map-split">' +
       '<div class="ov-map-wrap">' +
@@ -1743,12 +1785,39 @@
       '</div>';
 
     var canDrill = (typeof _rcCanAccess === 'function' && _rcCanAccess());
+    var opsDrillBtn = canDrill
+      ? '<button type="button" class="btn-row-subtle rc-drill-btn" data-no-ico onclick="_openRincian(\'operasi\')">Rincian &rsaquo;</button>'
+      : '';
+    var armDrillBtn = canDrill
+      ? '<button type="button" class="btn-row-subtle rc-drill-btn" data-no-ico onclick="_openRincian(\'armada\')">Rincian &rsaquo;</button>'
+      : '';
     var realDrillBtn = canDrill
       ? '<button type="button" class="btn-row-subtle rc-drill-btn" data-no-ico onclick="_openRincian(\'anggaran\')">Rincian &rsaquo;</button>'
       : '';
     var aknDrillBtn = canDrill
       ? '<button type="button" class="btn-row-subtle rc-drill-btn" data-no-ico onclick="_openRincian(\'awak\')">Rincian &rsaquo;</button>'
       : '';
+
+    // ── 3b. Seksi Analitik Operasi, Negara KIA & Armada Aktif ──
+    html +=
+      '<div class="content-section" id="ov-intel-section">' +
+      '<div class="chart-grid-50-50">' +
+      '<div class="chart-cell">' +
+      '<div class="chart-cell-hd">' +
+      '<div class="chart-cell-title">Penindakan Operasi</div>' +
+      opsDrillBtn +
+      '</div>' +
+      '<div class="ov-intel-panel" id="ov-ops-panel"><div class="chart-empty">Memuat ringkasan operasi &amp; penindakan&hellip;</div></div>' +
+      '</div>' +
+      '<div class="chart-cell">' +
+      '<div class="chart-cell-hd">' +
+      '<div class="chart-cell-title">WPPNRI Kasus Terbanyak &amp; Armada Aktif</div>' +
+      armDrillBtn +
+      '</div>' +
+      '<div class="ov-intel-panel" id="ov-wpp-fleet-panel"><div class="chart-empty">Memuat sebaran WPPNRI &amp; kapal aktif&hellip;</div></div>' +
+      '</div>' +
+      '</div>' +
+      '</div>';
 
     // ── 4. Momen 2: Analitik Asimetris 65/35 (SIKAP & Nakhoda) ──
     html +=
@@ -1915,6 +1984,8 @@
               var mRatio = h.unit.match(/\/\s*(\d+)/);
               if (mRatio && Number(mRatio[1]) > 0) {
                 opt.progress = { pct: Math.min(100, Math.max(0, (rawNum / Number(mRatio[1])) * 100)), tone: h.sourceTone || 'radar' };
+              } else if (h.label === 'Penindakan Operasi' && h.pct > 0) {
+                opt.progress = { pct: Math.min(100, Math.max(0, Number(h.pct) || 0)), tone: 'radar' };
               }
             }
           }
@@ -1925,7 +1996,9 @@
       }
     }
 
+    _ovRenderIku(d.ikuSummary);
     _ovMapLoad(d.wppMap);
+    _ovRenderIntelPanels(d);
 
     var sikapConnected = !!(d.sikap && d.sikap.connected);
     var nakhodaConnected = !!(d.nakhoda && d.nakhoda.connected);
@@ -2019,7 +2092,9 @@
           '<div class="ov-akn-list">' + rowsHtml + '</div>' +
           '<div class="ov-akn-foot">' +
           '<span>Laik sijil <strong>' + _idNum(sijil.laikAwak || 0) + '/' + _idNum(sijil.totalKapalEvaluasi || 34) + '</strong></span>' +
-          '<span>Kedaluwarsa <strong>' + _idNum(komp.kedaluwarsa || 0) + '</strong></span>' +
+          (canDrillAkn
+            ? '<button type="button" class="ov-akn-foot-link" data-no-ico onclick="_openRincian(\'awak\', { section: \'sertifikat\' })">Sert. habis <strong>' + _idNum(komp.kedaluwarsa || 0) + '</strong> &middot; Segera <strong>' + _idNum(komp.segeraHabis || 0) + '</strong> &rsaquo;</button>'
+            : '<span>Kedaluwarsa <strong>' + _idNum(komp.kedaluwarsa || 0) + '</strong> &middot; Segera <strong>' + _idNum(komp.segeraHabis || 0) + '</strong></span>') +
           '</div>';
       }
     }
@@ -2036,7 +2111,7 @@
       } else {
         execBody.innerHTML = gridRows.map(function (r) {
           var badgeCls = r.statusTone === 'ok' ? 'badge-ok' : (r.statusTone === 'warn' ? 'badge-warn' : 'badge-neutral');
-          var dotCls = r.satTone === 'sikap' ? 'dot-sikap' : (r.satTone === 'nakhoda' ? 'dot-nakhoda' : (r.satTone === 'pusat' ? 'dot-pusat' : 'dot-neut'));
+          var dotCls = r.satTone === 'sikap' ? 'dot-sikap' : (r.satTone === 'nakhoda' ? 'dot-nakhoda' : ((r.satTone === 'pusat' || r.satTone === 'radar') ? 'dot-radar' : 'dot-neut'));
           var canClick = !!(r.drill && canDrillExec);
           var trCls = (r.connected ? '' : 'ov-exec-row-muted') + (canClick ? ' is-drill' : '');
           var trAttr = canClick
@@ -2056,6 +2131,155 @@
             '</tr>';
         }).join('');
       }
+    }
+  }
+
+  function _ovRenderIntelPanels(d) {
+    var opsHost = document.getElementById('ov-ops-panel');
+    var fleetHost = document.getElementById('ov-wpp-fleet-panel');
+    if (!opsHost && !fleetHost) return;
+
+    var canDrill = (typeof _rcCanAccess === 'function' && _rcCanAccess());
+    var hi = (d && d.overviewHighlights) || {};
+    var opHi = hi.operasi || {};
+    var armHi = hi.armada || {};
+    var opRaw = d && d.operasi;
+    var opConn = !!(opHi.connected || (opRaw && opRaw.connected));
+
+    var totalKapal = opHi.totalKapal != null ? Number(opHi.totalKapal) : ((opRaw && opRaw.kapal && opRaw.kapal.total) || 0);
+    var kii = opHi.kii != null ? Number(opHi.kii) : ((opRaw && opRaw.kapal && opRaw.kapal.kii) || 0);
+    var kia = opHi.kia != null ? Number(opHi.kia) : ((opRaw && opRaw.kapal && opRaw.kapal.kia) || 0);
+    var kiiPct = totalKapal > 0 ? Math.round((kii / totalKapal) * 1000) / 10 : 0;
+    var kiaPct = totalKapal > 0 ? Math.round((kia / totalKapal) * 1000) / 10 : 0;
+    var rumponObj = (opHi.rumpon && opHi.rumpon.totalObjek) != null
+      ? Number(opHi.rumpon.totalObjek)
+      : ((opRaw && opRaw.rumpon && opRaw.rumpon.totalObjek) || 0);
+    var rumponRec = (opHi.rumpon && opHi.rumpon.totalRecord) != null
+      ? Number(opHi.rumpon.totalRecord)
+      : ((opRaw && opRaw.rumpon && opRaw.rumpon.totalRecord) || 0);
+    var topNegaraKia = opHi.topNegaraKia || [];
+    var topKategori = opHi.topKategori || [];
+    var topWpp = opHi.topWpp || [];
+
+    if (opsHost) {
+      if (!opConn) {
+        opsHost.innerHTML = '<div class="chart-empty">' +
+          _ovEmptyCardHtml(
+            'Sumber data Operasi belum terhubung',
+            'Tempel tautan Google Sheets Operasi agar rekapitulasi KII/KIA, negara pelaku, jenis pelanggaran, dan rumpon tampil.',
+            false
+          ) + '</div>';
+      } else {
+        var negHtml = '';
+        if (topNegaraKia.length) {
+          negHtml = '<div class="ov-mini-list">' + topNegaraKia.slice(0, 4).map(function (n) {
+            var lbl = _esc(n.negara);
+            var inner = '<span class="ov-mini-nm">' + lbl + '</span>' +
+              '<span class="ov-mini-val table-num"><strong>' + _idNum(n.count) + '</strong> kapal' +
+              (canDrill ? ' <span class="drill-chev" aria-hidden="true">&rsaquo;</span>' : '') + '</span>';
+            return canDrill
+              ? '<button type="button" class="ov-mini-row is-drill" data-no-ico onclick="_openRincian(\'operasi\', { section: \'kapal\', filters: { q: \'' + lbl + '\' } })">' + inner + '</button>'
+              : '<div class="ov-mini-row">' + inner + '</div>';
+          }).join('') + '</div>';
+        } else {
+          negHtml = '<div class="ov-intel-note">Tidak ada penangkapan kapal asing (KIA) pada periode ini.</div>';
+        }
+
+        var maxKat = topKategori.length ? (Number(topKategori[0].count) || 1) : 1;
+        var katHtml = topKategori.length
+          ? '<div class="ov-mini-list">' + topKategori.slice(0, 4).map(function (kt) {
+            var w = Math.max(6, Math.round((Number(kt.count) || 0) / maxKat * 100));
+            var lbl = _esc(kt.label);
+            var inner = '<div class="ov-mini-top"><span class="ov-mini-nm">' + lbl + '</span>' +
+              '<span class="ov-mini-val table-num"><strong>' + _idNum(kt.count) + '</strong>' +
+              (canDrill ? ' <span class="drill-chev" aria-hidden="true">&rsaquo;</span>' : '') + '</span></div>' +
+              '<div class="ov-mini-track"><i style="width:' + w + '%;"></i></div>';
+            return canDrill
+              ? '<button type="button" class="ov-mini-row is-bar is-drill" data-no-ico onclick="_openRincian(\'operasi\', { section: \'kapal\', filters: { kategori: \'' + lbl + '\' } })">' + inner + '</button>'
+              : '<div class="ov-mini-row is-bar">' + inner + '</div>';
+          }).join('') + '</div>'
+          : '<div class="ov-intel-note">Belum ada catatan pelanggaran pada periode ini.</div>';
+
+        opsHost.innerHTML =
+          '<div class="ov-ops-head">' +
+          '<div class="ov-ops-big"><strong class="table-num">' + _idNum(totalKapal) + '</strong> <span>kapal ditindak</span></div>' +
+          '<div class="ov-ops-pills">' +
+          '<span class="ov-ops-pill is-kii"><strong>' + _idNum(kii) + ' KII</strong> (' + _fmtDecId(kiiPct, 1) + '%)</span>' +
+          '<span class="ov-ops-pill is-kia"><strong>' + _idNum(kia) + ' KIA</strong> (' + _fmtDecId(kiaPct, 1) + '%)</span>' +
+          '<span class="ov-ops-pill is-rump"><strong>' + _idNum(rumponObj) + ' Rumpon</strong> (' + _idNum(rumponRec) + ' titik)</span>' +
+          '</div>' +
+          '</div>' +
+          '<div class="ov-ops-ratio-bar" aria-hidden="true">' +
+          '<div class="ov-ops-ratio-kii" style="width:' + (totalKapal > 0 ? (kii / totalKapal * 100).toFixed(1) : 100) + '%;"></div>' +
+          '<div class="ov-ops-ratio-kia" style="width:' + (totalKapal > 0 ? (kia / totalKapal * 100).toFixed(1) : 0) + '%;"></div>' +
+          '</div>' +
+          '<div class="ov-ops-split">' +
+          '<div class="ov-ops-col">' +
+          '<div class="ov-sub-hd">Bendera KIA Terbanyak</div>' +
+          negHtml +
+          '</div>' +
+          '<div class="ov-ops-col">' +
+          '<div class="ov-sub-hd">Pelanggaran Terbanyak</div>' +
+          katHtml +
+          '</div>' +
+          '</div>';
+      }
+    }
+
+    if (fleetHost) {
+      var maxWpp = topWpp.length ? (Number(topWpp[0].total) || 1) : 1;
+      var wppBlock = '';
+      if (opConn && topWpp.length) {
+        wppBlock = '<div class="ov-sub-hd">5 WPPNRI Kasus Pelanggaran Terbanyak</div>' +
+          '<div class="ov-mini-list">' + topWpp.slice(0, 5).map(function (w) {
+            var bw = Math.max(6, Math.round((Number(w.total) || 0) / maxWpp * 100));
+            var lbl = _esc(w.label);
+            var kiaTag = w.kia > 0 ? (' <span class="ov-kia-tag">' + _idNum(w.kia) + ' KIA</span>') : '';
+            var inner = '<div class="ov-mini-top"><span class="ov-mini-nm">' + lbl + kiaTag + '</span>' +
+              '<span class="ov-mini-val table-num"><strong>' + _idNum(w.total) + '</strong> kasus' +
+              (canDrill ? ' <span class="drill-chev" aria-hidden="true">&rsaquo;</span>' : '') + '</span></div>' +
+              '<div class="ov-mini-track is-primary"><i style="width:' + bw + '%;"></i></div>';
+            return canDrill
+              ? '<button type="button" class="ov-mini-row is-bar is-drill" data-no-ico onclick="_openRincian(\'operasi\', { section: \'kapal\', filters: { wpp: \'' + lbl + '\' } })">' + inner + '</button>'
+              : '<div class="ov-mini-row is-bar">' + inner + '</div>';
+          }).join('') + '</div>';
+      } else {
+        wppBlock = '<div class="ov-sub-hd">Sebaran WPPNRI Penindakan</div>' +
+          '<div class="ov-intel-note">' + (opConn ? 'Belum ada catatan WPPNRI.' : 'Menunggu integrasi sumber data Operasi.') + '</div>';
+      }
+
+      var byCls = armHi.byClass || (d && d.wppMap && d.wppMap.fleetSummary && d.wppMap.fleetSummary.byClass) || {};
+      var clsOrder = [
+        { k: 'KELAS_I', l: 'Kelas I' },
+        { k: 'KELAS_II', l: 'Kelas II' },
+        { k: 'KELAS_III', l: 'Kelas III' },
+        { k: 'KELAS_IV', l: 'Kelas IV' }
+      ].filter(function (c) { return (byCls[c.k] || 0) > 0; });
+      var clsChips = clsOrder.map(function (c) {
+        return '<span class="ov-cls-chip">' + c.l + ': <strong>' + _idNum(byCls[c.k]) + '</strong></span>';
+      }).join('');
+
+      var topShips = armHi.kapalTeraktif || [];
+      if (!topShips.length && d && d.wppMap && d.wppMap.fleet) {
+        topShips = d.wppMap.fleet.slice().sort(function (a, b) { return b.hariOperasi - a.hariOperasi; }).slice(0, 5);
+      }
+      var shipsHtml = '<div class="ov-mini-list">' + topShips.slice(0, 5).map(function (k) {
+        var loc = (k.wpp && /^\d+$/.test(String(k.wpp))) ? ('WPP ' + k.wpp) : (k.pangkalan || k.wpp || '');
+        var inner = '<span class="ov-mini-nm">' + _esc(k.nama) +
+          '<span class="ov-mini-meta">' + _esc((k.kelasLabel || ('Kelas ' + (k.kelasRomawi || ''))) + (loc ? (' \u00B7 ' + loc) : '')) + '</span></span>' +
+          '<span class="ov-mini-val table-num"><strong>' + _idNum(k.hariOperasi) + '</strong> hr <span class="drill-chev" aria-hidden="true">&rsaquo;</span></span>';
+        return '<button type="button" class="ov-mini-row ov-ship-link" data-no-ico onclick="_openProfilKapal(\'' + _esc(k.id) + '\')">' + inner + '</button>';
+      }).join('') + '</div>';
+
+      fleetHost.innerHTML =
+        '<div class="ov-wpp-fleet-split">' +
+        '<div class="ov-ops-col">' + wppBlock + '</div>' +
+        '<div class="ov-ops-col">' +
+        '<div class="ov-sub-hd">5 Kapal Layar Teraktif</div>' +
+        (clsChips ? '<div class="ov-fleet-class-inline">' + clsChips + '</div>' : '') +
+        shipsHtml +
+        '</div>' +
+        '</div>';
     }
   }
 
@@ -2091,6 +2315,7 @@
       '<div class="content-section">' +
       '<div id="pk-kpi"></div>' +
       '</div>' +
+      '<div id="pk-spec-detail"></div>' +
       '<div class="content-section n-hidden" id="pk-charts-sec">' +
       '<div class="content-section-hd">Stok &amp; Konsumsi</div>' +
       '<div class="chart-grid-2">' +
@@ -2194,7 +2419,7 @@
         '<div class="pk-spec-cell">' +
         '<div class="pk-spec-lbl"><span class="kpi-src"><i class="kpi-src-dot dot-nakhoda"></i>Awak Aktif</span></div>' +
         '<div class="pk-spec-val table-num">' + _idNum(s.totalKruAktif || 0) + ' <span class="pk-spec-unit">personel</span></div>' +
-        '<div class="pk-spec-sub">' + _esc(k.komandan || 'Sertifikasi aktif') + '</div>' +
+        '<div class="pk-spec-sub">' + _esc((k.jumlahAbk ? ('Kapasitas ' + k.jumlahAbk + ' ABK \u00B7 ') : '') + (k.komandan || 'Sertifikasi aktif')) + '</div>' +
         '</div>' +
         '<div class="pk-spec-cell">' +
         '<div class="pk-spec-lbl"><span class="kpi-src"><i class="kpi-src-dot dot-sikap"></i>Aset BMN</span></div>' +
@@ -2234,11 +2459,50 @@
       chartsSec.classList.add('n-hidden');
     }
 
-    // Tabel terfederasi: Awak Aktif (Nakhoda), Aset BMN (SIKAP), & Riwayat
+    // Spesifikasi Fisik, Operasional, & Konfigurasi Permesinan
+    var specEl = document.getElementById('pk-spec-detail');
+    if (specEl) {
+      specEl.innerHTML = _pkRenderTechnicalCards(d);
+    }
+
+    // Tabel terfederasi: Monitoring Overhaul, Awak Aktif (Nakhoda), Aset BMN (SIKAP), & Riwayat
     var rw = d.riwayat || {};
     var tbl = document.getElementById('pk-tables');
     if (tbl) {
       var sections = '';
+
+      var oh = d.dataOverhaul;
+      if (oh && oh.unitMesin && oh.unitMesin.length) {
+        sections += _pkSection('Jam Kerja & Status Overhaul Permesinan', [
+          ['Unit Mesin', 'Merk & Daya', 'No. Seri', 'Jam Kerja', 'Overhaul Terakhir', 'Selisih Jam', 'Status']
+        ].concat(oh.unitMesin.map(function (u) {
+          var stTok = u.statusOverhaul || 'NORMAL';
+          var stLbl = stTok === 'PERLU_VERIFIKASI' ? 'Perlu Verifikasi Data'
+            : (stTok === 'JADWAL_OVERHAUL' ? 'Jadwal Overhaul'
+            : (stTok === 'MENDEKATI_OVERHAUL' ? 'Mendekati Overhaul' : 'Normal'));
+          var stCls = stTok === 'NORMAL' ? 'badge-ok'
+            : (stTok === 'JADWAL_OVERHAUL' ? 'badge-danger' : 'badge-warn');
+          var merkDaya = (u.merk || '\u2014') + (u.daya ? (' (' + u.daya + ')') : '');
+          var selisihStr = (u.selisihJam === null || u.selisihJam === undefined) ? '\u2014' : (_idNum(u.selisihJam) + ' jam');
+          return [
+            '<span class="font-medium">' + _esc(u.unit || '\u2014') + '</span>',
+            _esc(merkDaya),
+            '<span class="table-num pk-nowrap">' + _esc(u.seri || '\u2014') + '</span>',
+            '<span class="table-num pk-nowrap">' + _idNum(u.jamKerja || 0) + ' jam</span>',
+            '<span class="table-num pk-nowrap">' + (u.overhaulTerakhir ? (_idNum(u.overhaulTerakhir) + ' jam') : '\u2014') + '</span>',
+            '<span class="table-num pk-nowrap">' + _esc(selisihStr) + '</span>',
+            '<span class="badge ' + stCls + '">' + _esc(stLbl) + '</span>'
+          ];
+        })), {
+          source: 'Harwat Permesinan',
+          sourceTone: 'radar',
+          rightCols: [3, 4, 5],
+          raw: true,
+          footerHtml: oh.anomaliCatatan
+            ? ('<div class="pk-note-warn"><strong>Catatan Verifikasi Data:</strong> ' + _esc(oh.anomaliCatatan) + '</div>')
+            : ''
+        });
+      }
 
       var kru = d.kruAktif || [];
       if (kru.length) {
@@ -2354,12 +2618,86 @@
     var srcHtml = opt.source
       ? '<span class="kpi-src"><i class="kpi-src-dot dot-' + _esc(opt.sourceTone || 'radar') + '"></i>' + _esc(opt.source) + '</span>'
       : '';
+    var footerHtml = opt.footerHtml || '';
     return '<div class="content-section">' +
       '<div class="pk-table-card">' +
       '<div class="pk-table-hd"><span class="pk-table-title">' + _esc(title) + '</span>' + srcHtml + '</div>' +
       '<div class="n-table-wrap"><table class="n-table"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>' +
+      footerHtml +
       '</div>' +
       '</div>';
+  }
+
+  function _pkRenderTechnicalCards(d) {
+    var k = d.kapal || {};
+    var s = d.summary || {};
+    var m = d.spesifikasiMesin || null;
+    var oh = d.dataOverhaul || null;
+    var hasPhysical = Boolean(k.tahunPembuatan || k.material || k.kapasitasBbmTeks || k.lebarMeter || k.lokasiPembangunan || k.peralatanNavigasi || k.akomodasi);
+
+    var dimParts = [];
+    if (k.panjangMeter) dimParts.push('P ' + _idNum(k.panjangMeter) + ' m');
+    if (k.lebarMeter) dimParts.push('L ' + _idNum(k.lebarMeter) + ' m');
+    if (k.tinggiMeter) dimParts.push('T ' + _idNum(k.tinggiMeter) + ' m');
+    var dimText = dimParts.length ? dimParts.join(' \u00D7 ') : '\u2014';
+    if (k.saratMeter) dimText += ' (Sarat ' + _idNum(k.saratMeter) + ' m)';
+
+    var enduranceText = (s.estimasiEnduranceJam || k.estimasiEnduranceJam)
+      ? (_idNum(s.estimasiEnduranceJam || k.estimasiEnduranceJam) + ' jam (\u00B1 ' + _idNum(s.estimasiEnduranceHari || k.estimasiEnduranceHari) + ' hari)')
+      : '\u2014';
+
+    var kvItem = function (lbl, val, wide) {
+      return '<div class="pk-kv-item' + (wide ? ' pk-kv-wide' : '') + '">' +
+        '<div class="pk-kv-lbl">' + _esc(lbl) + '</div>' +
+        '<div class="pk-kv-val">' + (val ? _esc(String(val)) : '\u2014') + '</div>' +
+        '</div>';
+    };
+
+    var out = '<div class="content-section"><div class="pk-table-card">' +
+      '<div class="pk-table-hd"><span class="pk-table-title">Spesifikasi Fisik &amp; Operasional Armada</span>' +
+      '<span class="kpi-src"><i class="kpi-src-dot dot-radar"></i>Master Armada</span></div>';
+
+    if (hasPhysical) {
+      var tahunUsia = k.tahunPembuatan
+        ? (String(k.tahunPembuatan) + (k.usiaKapalTahun ? (' (' + k.usiaKapalTahun + ' tahun)') : ''))
+        : '';
+      out += '<div class="pk-kv-grid">' +
+        kvItem('Dimensi Utama (P \u00D7 L \u00D7 T)', dimText) +
+        kvItem('Kecepatan Jelajah', k.kecepatanKnot ? (_idNum(k.kecepatanKnot) + ' knot') : '') +
+        kvItem('Material Lambung', k.material) +
+        kvItem('Tahun Pembuatan &amp; Usia', tahunUsia) +
+        kvItem('Galangan / Lokasi Pembangunan', k.lokasiPembangunan, true) +
+        kvItem('Kendali Operasi', k.kendaliOperasi || k.homebaseUpt) +
+        kvItem('Pangkalan &amp; Wilayah Operasi', (k.pangkalan || k.pangkalanHomebase || '\u2014') + (k.wilayahOperasiTeks ? (' \u00B7 ' + k.wilayahOperasiTeks) : '')) +
+        kvItem('Kapasitas BBM', k.kapasitasBbmTeks || (k.kapasitasBbmLiter ? (_idNum(k.kapasitasBbmLiter) + ' liter') : '')) +
+        kvItem('Konsumsi BBM &amp; Estimasi Endurance', (k.konsumsiBbmLiterJam ? (_idNum(k.konsumsiBbmLiterJam) + ' liter/jam \u00B7 ') : '') + enduranceText) +
+        kvItem('Kapasitas ABK', k.jumlahAbk ? (_idNum(k.jumlahAbk) + ' personel') : '') +
+        kvItem('Akomodasi Kapal', k.akomodasi, true) +
+        kvItem('Peralatan Navigasi', k.peralatanNavigasi, true) +
+        kvItem('Peralatan Komunikasi', k.peralatanKomunikasi, true) +
+        '</div>';
+    } else {
+      out += '<div class="n-pad-muted">Spesifikasi teknis fisik &amp; BBM untuk kapal ini belum diimpor. Unggah file Excel Profil Armada melalui menu Master Data &rarr; Kapal.</div>';
+    }
+    out += '</div></div>';
+
+    if (m || (oh && oh.merkShaftGenerator)) {
+      var pjMesin = (m && m.penanggungJawab) || (oh && oh.penanggungJawab) || '';
+      out += '<div class="content-section"><div class="pk-table-card">' +
+        '<div class="pk-table-hd"><span class="pk-table-title">Konfigurasi Permesinan Kapal</span>' +
+        '<span class="kpi-src"><i class="kpi-src-dot dot-radar"></i>Spek Mesin</span></div>' +
+        '<div class="pk-kv-grid">' +
+        kvItem('Penanggung Jawab', pjMesin) +
+        kvItem('Jumlah Unit Mesin', (m && m.jumlahMesin) ? (_idNum(m.jumlahMesin) + ' unit') : '') +
+        kvItem('Merk Mesin Utama', m ? m.merkMesinUtama : '') +
+        kvItem('Merk Mesin Bantu (AE)', m ? m.merkMesinBantu : '') +
+        kvItem('Mesin Bantu Harbour', m ? m.merkMesinHarbour : '') +
+        kvItem('Mesin Bantu Emergency', m ? m.merkMesinEmergency : '') +
+        kvItem('Shaft Generator', oh ? oh.merkShaftGenerator : '') +
+        '</div></div></div>';
+    }
+
+    return out;
   }
 
   // ===========================================================================
@@ -3490,12 +3828,15 @@
     metric: 'aktivitas',
     fleetFilter: 'ALL',
     classFilter: 'ALL',
+    showPangkalan: false,
     userInteracted: false,
     programmaticFit: false,
-    data: null,      // payload wppMap dari server (termasuk .fleet & .fleetSummary)
+    data: null,      // payload wppMap dari server (termasuk .fleet, .pangkalan & .fleetSummary)
     map: null,
     layer: null,
-    fleetLayer: null
+    fleetLayer: null,
+    pangkalanLayer: null,
+    operasiLayer: null
   };
 
   var _OV_MAP_BOUNDS = [[-13.5, 92.2], [7.8, 141.4]];
@@ -3584,6 +3925,7 @@
             _ovMapRenderChips();
             _ovMapPaint();
             _ovMapRenderRank();
+            _ovMapRenderOperasiPoints();
           });
         });
       }
@@ -3676,21 +4018,33 @@
       host.innerHTML = '<div class="ov-map-rank-empty">Belum ada laporan pada periode ini</div>';
       return;
     }
+    var metricKey = _OV_MAP.metric || 'aktivitas';
+    var metricDef = _ovMapMetricDef(metricKey);
+    var unitLbl = (metricDef && metricDef.unit) || 'kapal';
+    var rankTitle = metricKey === 'penindakan' ? '5 WPPNRI Penindakan Teratas'
+      : (metricKey === 'rumpon' ? '5 WPPNRI Rumpon Teratas' : '5 WPP Teratas');
+
     var list = Object.keys(rows).map(function (k) {
-      return { kode: k, nama: rows[k].nama || ('WPP ' + k), val: Number(rows[k][_OV_MAP.metric]) || 0 };
+      return {
+        kode: k,
+        nama: rows[k].nama || ('WPP ' + k),
+        val: Number(rows[k][metricKey]) || 0,
+        kia: Number(rows[k].kia) || 0
+      };
     }).sort(function (a, b) { return b.val - a.val; }).slice(0, 5);
     var max = list.length ? list[0].val : 0;
     var canDrill = (typeof _rcCanAccess === 'function' && _rcCanAccess());
 
-    var hd = '<div class="ov-map-rank-hd">5 WPP Teratas</div>';
+    var hd = '<div class="ov-map-rank-hd">' + rankTitle + '</div>';
     hd += '<div class="ov-map-rank-list">' + list.map(function (r, i) {
       var w = max > 0 ? Math.max(4, Math.round(r.val / max * 100)) : 0;
+      var valDisp = (metricKey === 'penindakan' && r.kia > 0) ? (r.val + ' (' + r.kia + ' KIA)') : String(r.val);
       return '<div class="ov-map-rank-row' + (canDrill ? ' is-drill' : '') + '" data-ov-kode="' + r.kode + '" data-ov-nama="' + _esc(r.nama) + '" tabindex="0" role="button" ' +
-        'aria-label="' + r.nama + ', ' + r.val + ' kapal">' +
+        'aria-label="' + r.nama + ', ' + r.val + ' ' + _esc(unitLbl) + '">' +
         '<span class="ov-map-rank-no">' + (i + 1) + '</span>' +
         '<span class="ov-map-rank-nm">' + r.nama + '</span>' +
         '<span class="ov-map-rank-bar"><i style="width:' + w + '%"></i></span>' +
-        '<span class="ov-map-rank-val">' + r.val + '</span>' +
+        '<span class="ov-map-rank-val">' + _esc(valDisp) + '</span>' +
         (canDrill ? '<span class="drill-chev" aria-hidden="true">&rsaquo;</span>' : '') +
         '</div>';
     }).join('') + '</div>';
@@ -3707,7 +4061,13 @@
       var focus = function () { _ovMapFocus(kode); };
       var activate = function () {
         if (canDrill) {
-          _openRincian('armada', { section: 'kapal', filters: { wpp: wppNama } });
+          if (_OV_MAP.metric === 'penindakan') {
+            _openRincian('operasi', { section: 'kapal', filters: { wpp: wppNama } });
+          } else if (_OV_MAP.metric === 'rumpon') {
+            _openRincian('operasi', { section: 'rumpon', filters: { wpp: wppNama } });
+          } else {
+            _openRincian('armada', { section: 'kapal', filters: { wpp: wppNama } });
+          }
         } else {
           _ovMapZoom(kode);
         }
@@ -3812,6 +4172,8 @@
 
       _ovMapLoadGeo();
       _ovMapRenderFleetMarkers();
+      _ovMapRenderPangkalanMarkers();
+      _ovMapRenderOperasiPoints();
 
       setTimeout(function () {
         if (_OV_MAP.map) {
@@ -3820,6 +4182,8 @@
             if (!_OV_MAP.userInteracted) _ovMapFitIndonesia();
           } catch (e) { }
           _ovMapRenderFleetMarkers();
+          _ovMapRenderPangkalanMarkers();
+          _ovMapRenderOperasiPoints();
         }
       }, 220);
     });
@@ -3863,10 +4227,48 @@
     });
   }
 
+  function _ovUptPinSvg(kelasNum, sizePx) {
+    var sz = sizePx || (kelasNum === 1 ? 22 : (kelasNum === 2 ? 19 : 17));
+    var fill = kelasNum === 1 ? '#0B4F6C' : (kelasNum === 2 ? '#0F766E' : '#334155');
+    return '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<circle cx="12" cy="12" r="10.2" fill="' + fill + '" stroke="#FFFFFF" stroke-width="2.2"/>' +
+      '<path d="M12 6.2v9.8m-3.6-6.2h7.2M8.2 13.8a4.2 4.2 0 0 0 7.6 0" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<circle cx="12" cy="6.2" r="1.4" fill="#FFFFFF"/>' +
+      '</svg>';
+  }
+
+  function _ovBuildPangkalanPopup(u) {
+    var wppTxt = (u.wpp || []).map(function (w) { return 'WPP ' + w; }).join(', ') || '\u2014';
+    var satTxt = (u.satwas || []).length ? (u.satwas.join(', ') + ' (' + u.satwas.length + ')') : '\u2014';
+    var ships = u.kapal || [];
+    var shipsHtml = ships.length
+      ? '<div class="upt-pop-ships">' + ships.map(function (k) {
+        return '<button type="button" class="upt-pop-ship-btn" data-no-ico onclick="_openProfilKapal(\'' + _esc(k.id) + '\')">' +
+          '<span>' + _esc(k.nama) + '</span>' +
+          '<span class="upt-pop-ship-st">' + _esc(k.kelasRomawi || '') + ' &rsaquo;</span></button>';
+      }).join('') + '</div>'
+      : '<div class="upt-pop-empty">Tidak ada kapal patroli terdaftar berpangkalan tetap.</div>';
+
+    return '<div class="ship-popover upt-pop">' +
+      '<div class="ship-pop-hd">' +
+      '<span class="ship-pop-badge">' + _esc(u.kelas || 'UPT') + '</span>' +
+      '<div class="ship-pop-name">' + _esc(u.nama) + '</div>' +
+      '<div class="ship-pop-sub">' + _esc(u.lokasi || '') + '</div>' +
+      '</div>' +
+      '<div class="ship-pop-body">' +
+      '<div class="ship-pop-row"><span class="ship-pop-lbl">Wilayah Laut</span><span class="ship-pop-val">' + _esc(wppTxt) + '</span></div>' +
+      '<div class="ship-pop-row"><span class="ship-pop-lbl">Satwas</span><span class="ship-pop-val">' + _esc(satTxt) + '</span></div>' +
+      '<div class="ship-pop-row"><span class="ship-pop-lbl">Armada Terdaftar</span><span class="ship-pop-val"><strong>' + _idNum(u.jumlahKapal || ships.length) + '</strong> kapal</span></div>' +
+      shipsHtml +
+      '</div>' +
+      '</div>';
+  }
+
   function _ovMapRenderClassBar() {
     var host = document.getElementById('ov-fleet-class-bar');
     if (!host) return;
     var fleet = (_OV_MAP.data && _OV_MAP.data.fleet) || [];
+    var pangkalan = (_OV_MAP.data && _OV_MAP.data.pangkalan) || [];
     var counts = { KELAS_I: 0, KELAS_II: 0, KELAS_III: 0, KELAS_IV: 0, KELAS_V: 0 };
     fleet.forEach(function (k) {
       var ck = (k.kelasKapal || 'KELAS_III').toUpperCase();
@@ -3882,13 +4284,21 @@
       { key: 'KELAS_V', label: 'Kelas V (' + counts.KELAS_V + ')', icon: true, show: counts.KELAS_V > 0 }
     ];
 
-    host.innerHTML = defs.filter(function (d) { return d.key === 'ALL' || d.show; }).map(function (d) {
+    var classHtml = defs.filter(function (d) { return d.key === 'ALL' || d.show; }).map(function (d) {
       var on = (_OV_MAP.classFilter || 'ALL') === d.key;
       var svg = d.icon ? _shipClassSvg(d.key, '#0B4F6C', 'legend') : '';
       return '<button type="button" class="ov-class-chip' + (on ? ' is-on' : '') + '" data-no-ico' +
         ' data-class-filter="' + d.key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
         svg + '<span>' + _esc(d.label) + '</span></button>';
     }).join('');
+
+    var uptOn = !!_OV_MAP.showPangkalan;
+    var uptBtn = pangkalan.length
+      ? '<button type="button" class="ov-class-chip ov-upt-toggle' + (uptOn ? ' is-on' : '') + '" id="ov-upt-toggle" data-no-ico aria-pressed="' + (uptOn ? 'true' : 'false') + '">' +
+      _ovUptPinSvg(1, 13) + '<span>Pangkalan PSDKP (' + pangkalan.length + ')</span></button>'
+      : '';
+
+    host.innerHTML = classHtml + uptBtn;
 
     host.querySelectorAll('[data-class-filter]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -3899,6 +4309,97 @@
         _ovMapRenderFleetMarkers();
       });
     });
+
+    var uptEl = document.getElementById('ov-upt-toggle');
+    if (uptEl) {
+      uptEl.addEventListener('click', function () {
+        _OV_MAP.showPangkalan = !_OV_MAP.showPangkalan;
+        _ovMapRenderClassBar();
+        _ovMapRenderPangkalanMarkers();
+      });
+    }
+  }
+
+  function _ovMapRenderPangkalanMarkers() {
+    if (!_OV_MAP.map) return;
+    if (!_OV_MAP.pangkalanLayer) {
+      _OV_MAP.pangkalanLayer = L.layerGroup().addTo(_OV_MAP.map);
+    } else {
+      _OV_MAP.pangkalanLayer.clearLayers();
+    }
+    if (!_OV_MAP.showPangkalan) return;
+    var list = (_OV_MAP.data && _OV_MAP.data.pangkalan) || [];
+    list.forEach(function (u) {
+      if (u.lat == null || u.lng == null) return;
+      var sz = u.kelasNum === 1 ? 22 : (u.kelasNum === 2 ? 19 : 17);
+      var icon = L.divIcon({
+        className: 'upt-pangkalan-wrap is-k' + (u.kelasNum || 3),
+        html: '<div class="upt-pangkalan-pin" title="' + _esc(u.nama) + '">' + _ovUptPinSvg(u.kelasNum || 3, sz) + '</div>',
+        iconSize: [sz, sz],
+        iconAnchor: [Math.round(sz / 2), Math.round(sz / 2)]
+      });
+      var m = L.marker([u.lat, u.lng], { icon: icon, zIndexOffset: 240 });
+      m.bindTooltip(
+        '<strong>' + _esc(u.nama) + '</strong><br>' + _esc(u.lokasi || '') + ' \u00B7 ' + _idNum(u.jumlahKapal || 0) + ' kapal',
+        { direction: 'top', offset: [0, -Math.round(sz / 2) - 2], className: 'ship-leaflet-tip' }
+      );
+      m.bindPopup(_ovBuildPangkalanPopup(u), { maxWidth: 290, className: 'n-leaflet-pop' });
+      _OV_MAP.pangkalanLayer.addLayer(m);
+    });
+  }
+
+  function _ovMapRenderOperasiPoints() {
+    if (!_OV_MAP.map) return;
+    if (!_OV_MAP.operasiLayer) {
+      _OV_MAP.operasiLayer = L.layerGroup().addTo(_OV_MAP.map);
+    } else {
+      _OV_MAP.operasiLayer.clearLayers();
+    }
+    var metric = _OV_MAP.metric || 'aktivitas';
+    var pts = _OV_MAP.data && _OV_MAP.data.operasiPoints;
+    if (!pts || (metric !== 'penindakan' && metric !== 'rumpon')) return;
+
+    var canDrill = (typeof _rcCanAccess === 'function' && _rcCanAccess());
+    if (metric === 'penindakan') {
+      (pts.kapal || []).forEach(function (p) {
+        if (p.lat == null || p.lng == null) return;
+        var isKia = p.klas === 'KIA';
+        var m = L.circleMarker([p.lat, p.lng], {
+          radius: isKia ? 6 : 4.5,
+          color: '#FFFFFF',
+          weight: 1.5,
+          fillColor: isKia ? '#B91C1C' : '#0B4F6C',
+          fillOpacity: 0.9
+        });
+        var popHtml = '<div class="rc-map-pop">' +
+          '<strong>' + _esc(p.nama || '-') + '</strong>' +
+          '<div>' + _esc(p.klas) + ' &middot; ' + _esc(p.kebangsaan || 'Indonesia') + '</div>' +
+          '<div>' + _esc(p.wpp || '-') + (p.tgl ? (' &middot; ' + _esc(p.tgl)) : '') + '</div>' +
+          '<div>' + _esc(p.kat || '-') + '</div>' +
+          (canDrill ? '<button type="button" class="rc-link mt-sm" data-no-ico onclick="_openRincian(\'operasi\', { section: \'kapal\', filters: { q: \'' + _esc(p.id || p.nama || '') + '\' } })">Lihat Rincian &rarr;</button>' : '') +
+          '</div>';
+        m.bindPopup(popHtml, { maxWidth: 260, className: 'n-leaflet-pop' });
+        _OV_MAP.operasiLayer.addLayer(m);
+      });
+    } else if (metric === 'rumpon') {
+      (pts.rumpon || []).forEach(function (p) {
+        if (p.lat == null || p.lng == null) return;
+        var m = L.circleMarker([p.lat, p.lng], {
+          radius: 5,
+          color: '#FFFFFF',
+          weight: 1.5,
+          fillColor: '#B45309',
+          fillOpacity: 0.9
+        });
+        var popHtml = '<div class="rc-map-pop">' +
+          '<strong>' + _esc(p.jenis || 'Rumpon') + ' (' + _idNum(p.jumlah || 1) + ' unit)</strong>' +
+          '<div>' + _esc(p.wpp || 'WPP belum tercantum') + (p.tgl ? (' &middot; ' + _esc(p.tgl)) : '') + '</div>' +
+          (canDrill ? '<button type="button" class="rc-link mt-sm" data-no-ico onclick="_openRincian(\'operasi\', { section: \'rumpon\' })">Lihat Rincian &rarr;</button>' : '') +
+          '</div>';
+        m.bindPopup(popHtml, { maxWidth: 260, className: 'n-leaflet-pop' });
+        _OV_MAP.operasiLayer.addLayer(m);
+      });
+    }
   }
 
   // ── Render 34 Marker Siluet Kapal Kelas I–V (Zero Overlap) ──
@@ -4077,6 +4578,8 @@
         if (_OV_MAP.map) {
           try { _OV_MAP.map.invalidateSize(); } catch (e) { }
           _ovMapRenderFleetMarkers();
+          _ovMapRenderPangkalanMarkers();
+          _ovMapRenderOperasiPoints();
         }
       }, 150);
     });
@@ -4086,6 +4589,14 @@
     if (_OV_MAP.fleetLayer) {
       try { _OV_MAP.fleetLayer.clearLayers(); } catch (e) { }
       _OV_MAP.fleetLayer = null;
+    }
+    if (_OV_MAP.pangkalanLayer) {
+      try { _OV_MAP.pangkalanLayer.clearLayers(); } catch (e) { }
+      _OV_MAP.pangkalanLayer = null;
+    }
+    if (_OV_MAP.operasiLayer) {
+      try { _OV_MAP.operasiLayer.clearLayers(); } catch (e) { }
+      _OV_MAP.operasiLayer = null;
     }
     if (_OV_MAP.map) {
       try { _OV_MAP.map.off('zoomend', _ovMapRenderFleetMarkers); } catch (e) { }
@@ -4104,6 +4615,7 @@
     if (!payload) return;
     _OV_MAP.fleetFilter = 'ALL';
     _OV_MAP.classFilter = 'ALL';
+    _OV_MAP.showPangkalan = false;
     _OV_MAP.data = payload;
     _ovMapRenderChips();
     _ovMapRenderFleetChips();
@@ -4698,6 +5210,7 @@
       '</tr></thead><tbody>' + rows + '</tbody></table></div>';
 
     _adnRenderLookerState(data.lookerTrigger || {});
+    _adnRenderWarmState(data.warmCacheTrigger || {});
   }
 
   function _adnRenderLookerState(trig) {
@@ -4790,6 +5303,66 @@
         _msg('adn-sat-msg', 'error', _failOrLogout(err) || 'Terjadi kesalahan. Coba lagi.');
       })
       .looker_setTriggerAktif(APP.token, next);
+  }
+
+  function _adnRenderWarmState(trig) {
+    var statusEl = document.getElementById('adn-warm-status');
+    var btnToggle = document.getElementById('btn-adn-warm-toggle');
+    var lastText = trig && trig.lastRunAt ? _fmtDateTimeId(trig.lastRunAt) : 'Belum pernah dijalankan';
+    if (statusEl) {
+      statusEl.textContent = (trig && trig.aktif)
+        ? 'Jadwal otomatis aktif (' + (trig.jadwal || 'Setiap 15 menit') + ') \u00b7 Pemanasan terakhir: ' + lastText
+        : 'Jadwal otomatis nonaktif (' + (trig && trig.jadwal ? trig.jadwal : 'Setiap 15 menit') + ') \u00b7 Pemanasan terakhir: ' + lastText;
+    }
+    if (btnToggle) {
+      btnToggle.textContent = (trig && trig.aktif) ? 'Matikan Jadwal 15 Menit' : 'Aktifkan Jadwal 15 Menit';
+      btnToggle._aktif = !!(trig && trig.aktif);
+    }
+  }
+
+  function _adnRunWarmCacheNow() {
+    var btn = document.getElementById('btn-adn-warm-run');
+    _setLoading(btn, true);
+    _msg('adn-sat-msg', null);
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        _setLoading(btn, false);
+        if (!res || !res.success) {
+          _msg('adn-sat-msg', 'error', (res && res.error) || 'Gagal memanaskan cache.');
+          return;
+        }
+        _adnRenderWarmState(res.data || {});
+        _msg('adn-sat-msg', 'success', 'Cache Ikhtisar & Rincian berhasil dipanaskan.');
+      })
+      .withFailureHandler(function (err) {
+        _setLoading(btn, false);
+        _msg('adn-sat-msg', 'error', _failOrLogout(err) || 'Terjadi kesalahan. Coba lagi.');
+      })
+      .radar_runWarmCacheNow(APP.token);
+  }
+
+  function _adnToggleWarmTrigger() {
+    var btn = document.getElementById('btn-adn-warm-toggle');
+    var next = !(btn && btn._aktif);
+    _setLoading(btn, true);
+    _msg('adn-sat-msg', null);
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        _setLoading(btn, false);
+        if (!res || !res.success) {
+          _msg('adn-sat-msg', 'error', (res && res.error) || 'Gagal mengubah jadwal Pre-Warmer.');
+          return;
+        }
+        _adnRenderWarmState(res.data || {});
+        _msg('adn-sat-msg', 'success', next ? 'Pre-Warmer cache 15 menit diaktifkan.' : 'Pre-Warmer cache otomatis dimatikan.');
+      })
+      .withFailureHandler(function (err) {
+        _setLoading(btn, false);
+        _msg('adn-sat-msg', 'error', _failOrLogout(err) || 'Terjadi kesalahan. Coba lagi.');
+      })
+      .radar_setWarmCacheTrigger(APP.token, next);
   }
 
   // ── TAB PENGINGAT MINGGUAN (SUPERADMIN) ───────────────────
@@ -5007,12 +5580,19 @@
 
     var list = _asArray(items);
     var aktif = list.filter(function (k) { return k.statusAktif; });
+    var lengkap = list.filter(function (k) { return k.hasProfilLengkap; });
+    var canWrite = APP.user && (APP.user.role === 'SUPERADMIN' || APP.user.role === 'DIREKTUR');
+    var btnImport = document.getElementById('md-btn-import-kapal');
+    if (btnImport) btnImport.style.display = canWrite ? '' : 'none';
+    var btnAdd = document.getElementById('md-btn-add-kapal');
+    if (btnAdd) btnAdd.style.display = canWrite ? '' : 'none';
 
     if (sum) {
       sum.innerHTML = _renderBroadsheetStrip([
         { label: 'Total Armada', value: _idNum(list.length), sub: 'Terdaftar di master kapal' },
         { label: 'Kapal Aktif', value: _idNum(aktif.length), sub: 'Beroperasi atau siaga pangkalan' },
-        { label: 'Tidak Aktif', value: _idNum(list.length - aktif.length), sub: 'Arsip dinonaktifkan' }
+        { label: 'Tidak Aktif', value: _idNum(list.length - aktif.length), sub: 'Arsip dinonaktifkan' },
+        { label: 'Profil Teknis Terisi', value: _idNum(lengkap.length) + ' / ' + _idNum(list.length), sub: 'Spesifikasi fisik & BBM' }
       ]);
     }
 
@@ -5202,6 +5782,263 @@
       })
       .withFailureHandler(function () { _mdKapalMsg('error', 'Gagal memperbarui status kapal.'); })
       .master_updateKapal(APP.token, { kapalId: kapalId, statusAktif: target });
+  }
+
+  // ── IMPOR PROFIL ARMADA (.XLSX) ──────────────────────────
+  var _SHEETJS_LOADED = false;
+  var _MD_IMPORT_PAYLOAD = null;
+
+  function _loadSheetJS(cb) {
+    if (typeof XLSX !== 'undefined' || _SHEETJS_LOADED) {
+      _SHEETJS_LOADED = true;
+      cb();
+      return;
+    }
+    var script = document.createElement('script');
+    script.src = 'https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js';
+    script.onload = function () { _SHEETJS_LOADED = true; cb(); };
+    script.onerror = function () {
+      var fallback = document.createElement('script');
+      fallback.src = 'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js';
+      fallback.onload = function () { _SHEETJS_LOADED = true; cb(); };
+      fallback.onerror = function () { cb(); };
+      document.head.appendChild(fallback);
+    };
+    document.head.appendChild(script);
+  }
+
+  function _mdNormHeaderKey(h) {
+    return String(h === undefined || h === null ? '' : h)
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, '_');
+  }
+
+  function _mdFindSheetByAlias(wb, targetName) {
+    if (!wb || !wb.SheetNames) return null;
+    var tgt = String(targetName || '').toLowerCase();
+    for (var i = 0; i < wb.SheetNames.length; i++) {
+      if (String(wb.SheetNames[i]).trim().toLowerCase() === tgt) {
+        return wb.Sheets[wb.SheetNames[i]];
+      }
+    }
+    return null;
+  }
+
+  function _mdExtractSheetObjects(ws, requiredKeys) {
+    if (!ws || typeof XLSX === 'undefined') return [];
+    var aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+    if (!aoa || !aoa.length) return [];
+
+    var headerRowIdx = -1;
+    var maxScan = Math.min(aoa.length, 6);
+    for (var r = 0; r < maxScan; r++) {
+      var rowNorm = (aoa[r] || []).map(_mdNormHeaderKey);
+      for (var k = 0; k < requiredKeys.length; k++) {
+        if (rowNorm.indexOf(requiredKeys[k]) !== -1) {
+          headerRowIdx = r;
+          break;
+        }
+      }
+      if (headerRowIdx !== -1) break;
+    }
+    if (headerRowIdx === -1) return [];
+
+    var headers = (aoa[headerRowIdx] || []).map(_mdNormHeaderKey);
+    var out = [];
+    for (var i = headerRowIdx + 1; i < aoa.length; i++) {
+      var arr = aoa[i] || [];
+      var obj = {};
+      var hasPrimary = false;
+      for (var c = 0; c < headers.length; c++) {
+        var key = headers[c];
+        if (!key) continue;
+        var val = arr[c] === undefined || arr[c] === null ? '' : arr[c];
+        obj[key] = val;
+        if (requiredKeys.indexOf(key) !== -1 && String(val).trim() !== '') {
+          hasPrimary = true;
+        }
+      }
+      if (hasPrimary) out.push(obj);
+    }
+    return out;
+  }
+
+  function _mdParseArmadaWorkbook(wb, fileName) {
+    var wsMaster = _mdFindSheetByAlias(wb, 'master_kapal');
+    var wsMesin = _mdFindSheetByAlias(wb, 'spesifikasi_mesin');
+    var wsOverhaul = _mdFindSheetByAlias(wb, 'data_overhaul');
+
+    var masterKapal = _mdExtractSheetObjects(wsMaster, ['nama_kapal', 'kapal_pengawas', 'nama']);
+    var spesifikasiMesin = _mdExtractSheetObjects(wsMesin, ['kapal_pengawas', 'nama_kapal', 'nama']);
+    var dataOverhaul = _mdExtractSheetObjects(wsOverhaul, ['kapal_pengawas', 'nama_kapal', 'nama']);
+
+    return {
+      fileName: fileName || 'armada.xlsx',
+      masterKapal: masterKapal,
+      spesifikasiMesin: spesifikasiMesin,
+      dataOverhaul: dataOverhaul
+    };
+  }
+
+  function _mdOpenImportArmadaModal() {
+    _MD_IMPORT_PAYLOAD = null;
+    _mdMsg('md-import-armada-msg', null);
+    var fileIn = document.getElementById('md-import-armada-file');
+    if (fileIn) fileIn.value = '';
+    var prev = document.getElementById('md-import-armada-preview');
+    if (prev) {
+      prev.innerHTML = '';
+      prev.classList.add('n-hidden');
+    }
+    var btnSub = document.getElementById('md-btn-import-armada-submit');
+    if (btnSub) btnSub.disabled = true;
+    var modal = document.getElementById('modal-md-import-armada');
+    if (modal) modal.classList.remove('n-hidden');
+  }
+
+  function _mdHandleImportArmadaFile(ev) {
+    var input = ev && ev.target;
+    var file = input && input.files && input.files[0];
+    _MD_IMPORT_PAYLOAD = null;
+    var btnSub = document.getElementById('md-btn-import-armada-submit');
+    if (btnSub) btnSub.disabled = true;
+    if (!file) return;
+
+    _mdMsg('md-import-armada-msg', 'info', 'Membaca file Excel "' + file.name + '"...');
+    _loadSheetJS(function () {
+      if (typeof XLSX === 'undefined') {
+        _mdMsg('md-import-armada-msg', 'error', 'Library pembaca Excel (SheetJS) gagal dimuat. Periksa koneksi internet.');
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          var wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+          var parsed = _mdParseArmadaWorkbook(wb, file.name);
+          var total = parsed.masterKapal.length + parsed.spesifikasiMesin.length + parsed.dataOverhaul.length;
+          if (!total) {
+            _mdMsg('md-import-armada-msg', 'error', 'Tidak ditemukan data kapal pada sheet master_kapal, spesifikasi_mesin, atau data_overhaul.');
+            return;
+          }
+          _MD_IMPORT_PAYLOAD = parsed;
+          _mdMsg('md-import-armada-msg', 'success', 'File terbaca siap impor. Periksa pratinjau di bawah sebelum menyimpan.');
+          _mdRenderImportArmadaPreview(parsed);
+          if (btnSub) btnSub.disabled = false;
+        } catch (err) {
+          _mdMsg('md-import-armada-msg', 'error', 'Gagal mem-parsing workbook Excel: ' + err.message);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  function _mdRenderImportArmadaPreview(parsed) {
+    var wrap = document.getElementById('md-import-armada-preview');
+    if (!wrap || !parsed) return;
+    var mk = parsed.masterKapal || [];
+    var sm = parsed.spesifikasiMesin || [];
+    var doList = parsed.dataOverhaul || [];
+
+    var statsHtml = '<div class="md-import-stats">' +
+      '<div class="md-import-stat"><span class="md-import-stat-lbl">master_kapal</span><strong class="table-num">' + _idNum(mk.length) + ' kapal</strong></div>' +
+      '<div class="md-import-stat"><span class="md-import-stat-lbl">spesifikasi_mesin</span><strong class="table-num">' + _idNum(sm.length) + ' kapal</strong></div>' +
+      '<div class="md-import-stat"><span class="md-import-stat-lbl">data_overhaul</span><strong class="table-num">' + _idNum(doList.length) + ' kapal</strong></div>' +
+      '</div>';
+
+    var notes = [];
+    if (mk.length && (sm.length > mk.length || doList.length > mk.length)) {
+      notes.push('Jumlah kapal di spesifikasi_mesin/data_overhaul (' + Math.max(sm.length, doList.length) + ') lebih banyak dari master_kapal (' + mk.length + '). Detail validasi lintas sheet ditampilkan setelah simpan.');
+    }
+    var notesHtml = notes.length
+      ? '<div class="pk-note-warn md-import-warn-list">' + notes.map(_esc).join('<br>') + '</div>'
+      : '';
+
+    var sampleRows = (mk.length ? mk : (sm.length ? sm : doList)).slice(0, 8).map(function (r) {
+      var nm = r.nama_kapal || r.kapal_pengawas || '\u2014';
+      var pj = r.kendali_operasi || r.penanggung_jawab || '\u2014';
+      var bbm = r.kapasitas_bbm || r.merk_mesin_utama || '\u2014';
+      var wpp = r.wilayah_operasi || r.daya_mesin_utama || '\u2014';
+      return '<tr><td><strong>' + _esc(String(nm)) + '</strong></td><td>' + _esc(String(pj)) + '</td><td>' + _esc(String(bbm)) + '</td><td>' + _esc(String(wpp)) + '</td></tr>';
+    }).join('');
+
+    var col3 = mk.length ? 'Kapasitas BBM' : 'Mesin Utama';
+    var col4 = mk.length ? 'Wilayah Operasi' : 'Daya Utama';
+
+    wrap.innerHTML = statsHtml + notesHtml +
+      '<div class="n-table-wrap md-import-table-wrap"><table class="n-table"><thead><tr>' +
+      '<th>Nama Kapal</th><th>Kendali / Penanggung Jawab</th><th>' + _esc(col3) + '</th><th>' + _esc(col4) + '</th>' +
+      '</tr></thead><tbody>' + sampleRows + '</tbody></table></div>';
+    wrap.classList.remove('n-hidden');
+  }
+
+  function _mdSubmitImportArmada() {
+    if (!_MD_IMPORT_PAYLOAD) {
+      _mdMsg('md-import-armada-msg', 'error', 'Pilih file Excel terlebih dahulu.');
+      return;
+    }
+    var btn = document.getElementById('md-btn-import-armada-submit');
+    _setLoading(btn, true);
+    _mdMsg('md-import-armada-msg', 'info', 'Menyimpan profil armada ke Master DB...');
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        _setLoading(btn, false);
+        if (!res || !res.success) {
+          _mdMsg('md-import-armada-msg', 'error', (res && res.error) || 'Gagal mengimpor profil armada.');
+          return;
+        }
+        var sum = res.summary || {};
+        var warnAll = (sum.warnings || []).concat(sum.anomalies || []);
+        if (warnAll.length) {
+          var prev = document.getElementById('md-import-armada-preview');
+          if (prev) {
+            var warnBox = '<div class="pk-note-warn md-import-warn-list"><strong>Catatan Kualitas Data (' + warnAll.length + ' temuan):</strong><br>' +
+              warnAll.slice(0, 12).map(_esc).join('<br>') +
+              (warnAll.length > 12 ? ('<br>...dan ' + (warnAll.length - 12) + ' temuan lainnya di Audit Log / Profil Kapal.') : '') +
+              '</div>';
+            prev.innerHTML = warnBox + prev.innerHTML;
+          }
+          _mdMsg('md-import-armada-msg', 'success', res.message + ' Periksa catatan kualitas data di bawah.');
+        } else {
+          _formSubmitDone('modal-md-import-armada', res.message);
+        }
+        _mdKapalMsg('success', res.message);
+        _MD.data.kapal = null;
+        _mdLoadKapal();
+      })
+      .withFailureHandler(function () {
+        _setLoading(btn, false);
+        _mdMsg('md-import-armada-msg', 'error', 'Terjadi kesalahan koneksi saat menyimpan ke server.');
+      })
+      .master_importProfilArmada(APP.token, _MD_IMPORT_PAYLOAD);
+  }
+
+  function _mdDownloadArmadaTemplate() {
+    _loadSheetJS(function () {
+      if (typeof XLSX === 'undefined') {
+        _mdMsg('md-import-armada-msg', 'error', 'Library SheetJS gagal dimuat.');
+        return;
+      }
+      var wb = XLSX.utils.book_new();
+      var wsMaster = XLSX.utils.aoa_to_sheet([
+        ['nama_kapal', 'panjang_keseluruhan', 'lebar', 'tinggi', 'sarat', 'kecepatan_jelajah', 'material', 'lokasi_pembangunan', 'tahun_pembuatan', 'kapasitas_bbm', 'konsumsi_bbm', 'jumlah_abk', 'akomodasi', 'peralatan_navigasi', 'peralatan_komunikasi', 'kendali_operasi', 'pangkalan', 'wilayah_operasi'],
+        ['ORCA 01', '60 m', '8.2 m', '4.37 m', '2.17 m', '20 knot', 'HTS-Aluminium', 'PT. Daya Radar Utama', 2016, '138.000 liter', '1.098,56 liter / jam', 24, 'Kamar Nakhoda, Kamar KKM, Kamar Awak', 'Radar Arpa, ECDIS, GPS, AIS', 'Radio HF, Radio VHF, Telsat', 'Direktorat Pengendalian Operasi Armada', 'Tual, Maluku Tenggara', 'WPP-NRI 714, 715, dan 718']
+      ]);
+      var wsMesin = XLSX.utils.aoa_to_sheet([
+        [],
+        ['kapal_pengawas', 'penanggung_jawab', 'jumlah_mesin', 'merk_mesin_utama', 'merk_mesin_bantu', 'merk_mesin_bantu_harbour', 'merk_mesin_bantu_emergency'],
+        ['ORCA 01', 'DIT. POA', 4, 'MTU 16V4000 M73', 'Caterpillar C9', 'Caterpillar C 4.4', 'Caterpillar C 4.4']
+      ]);
+      var wsOverhaul = XLSX.utils.aoa_to_sheet([
+        ['kapal_pengawas', 'penanggung_jawab', 'merk_mesin_utama', 'daya_mesin_utama', 'seri_mesin_utama_kiri', 'jam_kerja_mesin_utama_kiri', 'overhaul_terakhir_mesin_utama_kiri', 'seri_mesin_utama_kanan', 'jam_kerja_mesin_utama_kanan', 'overhaul_terakhir_mesin_utama_kanan', 'merk_mesin_bantu', 'daya_mesin_bantu', 'seri_mesin_bantu_kiri', 'jam_kerja_mesin_bantu_kiri', 'overhaul_terakhir_mesin_bantu_kiri', 'seri_mesin_bantu_kanan', 'jam_kerja_mesin_bantu_kanan', 'overhaul_terakhir_mesin_bantu_kanan', 'merk_mesin_bantu_harbour', 'daya_mesin_bantu_harbour', 'seri_mesin_bantu_tengah', 'jam_kerja_mesin_bantu_tengah', 'overhaul_terakhir_mesin_bantu_tengah', 'merk_mesin_bantu_emergency', 'daya_mesin_bantu_emergency', 'seri_mesin_bantu_emergency_tengah', 'jam_kerja_mesin_bantu_emergency_tengah', 'overhaul_terakhir_mesin_bantu_emergency_tengah', 'merk_shaft_generator'],
+        ['ORCA 01', 'DIT. POA', 'MTU 16V4000 M73', '2 x 3433 HP', '527 111 613', 8916, 0, '527 111 612', 8866, 0, 'CAT C9', '2 x 275 HP', 'SJB 01739', 3490, 0, 'SJB 01737', 31945, 31155, 'CAT C 4.4', '56 HP', 'L 1 K 01033', 5006, 0, 'CAT C 4.4', '56 HP', 'S 1 M 06141', 66, 0, '']
+      ]);
+      XLSX.utils.book_append_sheet(wb, wsMaster, 'master_kapal');
+      XLSX.utils.book_append_sheet(wb, wsMesin, 'spesifikasi_mesin');
+      XLSX.utils.book_append_sheet(wb, wsOverhaul, 'data_overhaul');
+      XLSX.writeFile(wb, 'Template_Profil_Armada_POA.xlsx');
+    });
   }
 
   // ── KAWASAN KONSERVASI ────────────────────────────────────
@@ -8018,6 +8855,655 @@
       .kegiatanDirektorat_anulir(APP.token, { targetRowId: _KGD.pendingRowId, alasan: alasan });
   }
 
+
+
+  // ===========================================================================
+  // MODUL IKU CUT-OFF TRIWULAN (FASE 2 R-1)
+  // ===========================================================================
+  var _IKU_LOCK_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+  var _IKU_MODAL_STATE = { tahun: new Date().getFullYear(), triwulan: 'TW3', data: null };
+
+  function _ikuFmtNum(v) {
+    if (v === null || v === undefined || v === '') return '\u2014';
+    var n = Number(v);
+    if (isNaN(n)) return String(v);
+    return n.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+  }
+
+  var _OV_IKU_SCOPE = 'auto';
+
+  function _ovIkuSetScope(scope) {
+    _OV_IKU_SCOPE = scope || 'auto';
+    if (APP_OV.ikuData) _ovRenderIku(APP_OV.ikuData);
+  }
+
+  function _ovRefreshIku() {
+    var cur = APP_OV.ikuData || {};
+    var tahun = cur.tahun || (APP.filter && APP.filter.year) || new Date().getFullYear();
+    var tw = cur.triwulanAktif || '';
+    var btn = document.getElementById('btn-ov-iku-refresh');
+    if (btn) _setLoading(btn, true);
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (btn) _setLoading(btn, false);
+        if (res && res.success && res.data) {
+          _ovRenderIku(res.data);
+          _toast('success', 'Data IKU disegarkan dari sumber spreadsheet.');
+        } else {
+          _toast('error', (res && res.error) || 'Gagal menyegarkan data IKU.');
+        }
+      })
+      .withFailureHandler(function () {
+        if (btn) _setLoading(btn, false);
+        _toast('error', 'Koneksi gagal saat menyegarkan data IKU.');
+      })
+      .iku_getDashboard(APP.token, { tahun: tahun, triwulan: tw, forceRefresh: true });
+  }
+
+  function _ovRenderIku(iku) {
+    if (!iku) return;
+    APP_OV.ikuData = iku;
+    if (APP_OV.lastData) APP_OV.lastData.ikuSummary = iku;
+
+    var isRo = Boolean(iku.isReadOnly);
+    var badgeEl = document.getElementById('ov-iku-status-badge');
+    if (badgeEl) {
+      var locked = (iku.statusCutOff === 'FINAL_LOCKED' || isRo);
+      badgeEl.className = locked ? 'iku-badge-lock' : 'iku-badge-draft';
+      badgeEl.innerHTML = (locked ? _IKU_LOCK_SVG : '') +
+        (isRo
+          ? '<span>Sumber Live \u00b7 Read-Only</span>'
+          : ('<span>Cut-off ' + _esc(iku.triwulanShort || iku.triwulanAktif || 'TW III') + ' \u00b7 ' +
+            _esc(iku.statusCutOffLabel || (locked ? 'Terkunci' : 'Draf')) + '</span>'));
+    }
+
+    var roWrap = document.getElementById('ov-iku-ro-actions');
+    var manageBtn = document.getElementById('btn-ov-iku-manage');
+    var srcLink = document.getElementById('lnk-ov-iku-source');
+    if (roWrap) roWrap.classList.toggle('n-hidden', !isRo);
+    if (manageBtn) manageBtn.classList.toggle('n-hidden', isRo);
+    if (srcLink && iku.sourceUrl) srcLink.href = iku.sourceUrl;
+
+    var tabs = document.querySelectorAll('#ov-iku-tw-tabs .iku-tw-btn');
+    for (var t = 0; t < tabs.length; t++) {
+      tabs[t].classList.toggle('is-active', tabs[t].getAttribute('data-tw') === iku.triwulanAktif);
+    }
+
+    var allItems = iku.items || [];
+    var ditargetkan = (iku.ditargetkanCount !== undefined && iku.ditargetkanCount !== null)
+      ? iku.ditargetkanCount : allItems.filter(function (x) { return x.hasTarget !== false; }).length;
+    var terisi = Number(iku.terisiCount) || 0;
+
+    var sumEl = document.getElementById('ov-iku-summary');
+    if (sumEl) {
+      if (isRo) {
+        var srcLbl = (iku.sourceFileName || 'Capaian Kinerja') + (iku.sourceSheetName ? (' \u00b7 ' + iku.sourceSheetName) : '');
+        var capaianTxt = terisi > 0
+          ? ('Rata-rata Capaian: <strong>' + _ikuFmtNum(iku.rataCapaianPct) + '%</strong> (' + terisi + '/' + ditargetkan + ' terisi)')
+          : ('Status Capaian: <strong>Menunggu input capaian</strong> (0/' + ditargetkan + ' terisi)');
+        sumEl.innerHTML =
+          '<span>Sumber: <strong>' + _esc(srcLbl) + '</strong> \u00b7 Ditargetkan ' +
+          _esc(iku.triwulanShort || '') + ': <strong>' + _idNum(ditargetkan) + '/' + _idNum(allItems.length) + ' IKU</strong></span>' +
+          '<span>' + capaianTxt + '</span>';
+      } else {
+        sumEl.innerHTML =
+          '<span>Periode: <strong>' + _esc(iku.triwulanLabel || '') + '</strong></span>' +
+          '<span>Rata-rata Capaian: <strong>' + _ikuFmtNum(iku.rataCapaianPct) + '%</strong> \u00b7 ' +
+          'Tercapai (&ge;95%): <strong>' + (iku.tercapaiCount || 0) + '/' + (iku.totalIku || 0) + '</strong> IKU</span>';
+      }
+    }
+
+    var effectiveScope = _OV_IKU_SCOPE;
+    if (effectiveScope === 'auto') {
+      effectiveScope = (isRo && ditargetkan > 0 && ditargetkan < allItems.length) ? 'targeted' : 'all';
+    }
+    var filterRow = document.getElementById('ov-iku-filter-row');
+    if (filterRow) {
+      if (isRo && allItems.length > 6 && ditargetkan < allItems.length) {
+        filterRow.classList.remove('n-hidden');
+        filterRow.innerHTML =
+          '<button type="button" class="iku-filter-chip' + (effectiveScope === 'targeted' ? ' is-active' : '') +
+          '" onclick="_ovIkuSetScope(\'targeted\')">Ditargetkan ' + _esc(iku.triwulanShort || '') + ' (' + _idNum(ditargetkan) + ')</button>' +
+          '<button type="button" class="iku-filter-chip' + (effectiveScope === 'all' ? ' is-active' : '') +
+          '" onclick="_ovIkuSetScope(\'all\')">Semua IKU (' + _idNum(allItems.length) + ')</button>';
+      } else {
+        filterRow.classList.add('n-hidden');
+        filterRow.innerHTML = '';
+      }
+    }
+
+    var gridEl = document.getElementById('ov-iku-grid');
+    if (!gridEl) return;
+    var items = (effectiveScope === 'targeted')
+      ? allItems.filter(function (x) { return x.hasTarget !== false || x.hasRealisasi; })
+      : allItems;
+    if (!items.length) {
+      gridEl.innerHTML = '<div class="chart-empty">Belum ada daftar IKU pada tahun ' + _esc(String(iku.tahun || '')) + '.</div>';
+      return;
+    }
+
+    gridEl.innerHTML = items.map(function (it) {
+      var hasTgt = (it.hasTarget !== undefined) ? Boolean(it.hasTarget) : (it.targetTw !== null && it.targetTw !== undefined);
+      var pctNum = (it.hasRealisasi && it.persenCapaian !== null && it.persenCapaian !== undefined) ? (Number(it.persenCapaian) || 0) : 0;
+      var barW = Math.min(100, Math.max(0, pctNum));
+      var tone = it.statusWarna || 'neutral';
+      var pillText = !hasTgt && !it.hasRealisasi
+        ? 'Tidak ditargetkan'
+        : (it.hasRealisasi ? (it.persenCapaian !== null ? (_ikuFmtNum(pctNum) + '%') : 'Tercatat') : 'Belum diisi');
+      var targetTxt = hasTgt ? (_ikuFmtNum(it.targetTw) + ' ' + _esc(it.satuan || '')) : '\u2014';
+      return '<div class="iku-card' + (!hasTgt && !it.hasRealisasi ? ' is-na' : '') + '">' +
+        '<div class="iku-card-top">' +
+        '<span class="iku-kode">' + _esc(it.kodeIku || '') + '</span>' +
+        '<span class="iku-pct-pill is-' + _esc(tone) + '">' + _esc(pillText) + '</span>' +
+        '</div>' +
+        '<div class="iku-nama">' + _esc(it.namaIku || '') + '</div>' +
+        '<div class="iku-meta-row">' +
+        '<span>Realisasi: <strong>' + (it.hasRealisasi ? _ikuFmtNum(it.realisasi) : '\u2014') + '</strong> ' + (it.hasRealisasi ? _esc(it.satuan || '') : '') + '</span>' +
+        '<span>Target: ' + targetTxt + '</span>' +
+        '</div>' +
+        '<div class="iku-prog-track"><i class="iku-prog-fill is-' + _esc(tone) + '" style="width:' + barW + '%;"></i></div>' +
+        (it.catatanAnalisis ? '<div class="iku-note">' + _esc(it.catatanAnalisis) + '</div>' : '') +
+        '</div>';
+    }).join('');
+  }
+
+  function _ovSwitchIkuTw(tw) {
+    _OV_IKU_SCOPE = 'auto';
+    var tahun = (APP_OV.ikuData && APP_OV.ikuData.tahun) || (APP.filter && APP.filter.year) || new Date().getFullYear();
+    var tabs = document.querySelectorAll('#ov-iku-tw-tabs .iku-tw-btn');
+    for (var t = 0; t < tabs.length; t++) {
+      tabs[t].classList.toggle('is-active', tabs[t].getAttribute('data-tw') === tw);
+    }
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (res && res.success && res.data) {
+          _ovRenderIku(res.data);
+        }
+      })
+      .iku_getDashboard(APP.token, { tahun: tahun, triwulan: tw });
+  }
+
+  function _ikuOpenModal() {
+    var cur = APP_OV.ikuData || {};
+    _IKU_MODAL_STATE.tahun = cur.tahun || (APP.filter && APP.filter.year) || new Date().getFullYear();
+    _IKU_MODAL_STATE.triwulan = cur.triwulanAktif || 'TW3';
+
+    var yrEl = document.getElementById('iku-m-tahun');
+    var twEl = document.getElementById('iku-m-tw');
+    if (yrEl) yrEl.value = String(_IKU_MODAL_STATE.tahun);
+    if (twEl) twEl.value = _IKU_MODAL_STATE.triwulan;
+
+    var addBox = document.getElementById('iku-m-add-box');
+    if (addBox) {
+      addBox.hidden = !(APP.user && ['SUPERADMIN', 'KADIV'].indexOf(APP.user.role) !== -1);
+    }
+    _msg('iku-m-msg', null);
+    var ov = document.getElementById('modal-iku');
+    if (ov) ov.classList.remove('n-hidden');
+    _ikuModalSwitchTw();
+  }
+
+  function _ikuCloseModal() {
+    var ov = document.getElementById('modal-iku');
+    if (ov) ov.classList.add('n-hidden');
+  }
+
+  function _ikuModalSwitchTw() {
+    var yrEl = document.getElementById('iku-m-tahun');
+    var twEl = document.getElementById('iku-m-tw');
+    var tbody = document.getElementById('iku-m-tbody');
+    var tahun = yrEl ? (Number(yrEl.value) || new Date().getFullYear()) : _IKU_MODAL_STATE.tahun;
+    var tw = twEl ? (twEl.value || 'TW3') : _IKU_MODAL_STATE.triwulan;
+    _IKU_MODAL_STATE.tahun = tahun;
+    _IKU_MODAL_STATE.triwulan = tw;
+    _msg('iku-m-msg', null);
+    if (tbody) tbody.innerHTML = '<tr><td colspan="6" class="n-pad-muted">Memuat data ' + _esc(tw) + '\u2026</td></tr>';
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (!res || !res.success || !res.data) {
+          _msg('iku-m-msg', 'error', (res && res.error) || 'Gagal memuat data IKU.');
+          return;
+        }
+        _ikuRenderModalBody(res.data);
+      })
+      .withFailureHandler(function (err) {
+        _msg('iku-m-msg', 'error', (err && err.message) || 'Koneksi terputus.');
+      })
+      .iku_getDashboard(APP.token, { tahun: tahun, triwulan: tw });
+  }
+
+  function _ikuRenderModalBody(d) {
+    _IKU_MODAL_STATE.data = d;
+    var cutEl = document.getElementById('iku-m-cutoff');
+    if (cutEl) cutEl.value = d.tanggalCutOff || '';
+
+    var isLocked = d.statusCutOff === 'FINAL_LOCKED';
+    var canLock = APP.user && ['SUPERADMIN', 'DIREKTUR', 'KADIV'].indexOf(APP.user.role) !== -1;
+    var canUnlock = APP.user && ['SUPERADMIN', 'DIREKTUR'].indexOf(APP.user.role) !== -1;
+
+    var banner = document.getElementById('iku-m-lock-banner');
+    if (banner) {
+      banner.innerHTML = isLocked
+        ? (_IKU_LOCK_SVG + ' <strong>' + _esc(d.triwulanLabel || '') + ' berstatus Terkunci (Final).</strong> Angka tidak bergerak saat rapat pimpinan.')
+        : ('<strong>' + _esc(d.triwulanLabel || '') + ' berstatus ' + _esc(d.statusCutOffLabel || 'Draf') + '.</strong> Capaian masih dapat diperbarui sebelum dikunci.');
+    }
+
+    var lockActs = document.getElementById('iku-m-lock-actions');
+    if (lockActs) {
+      if (isLocked) {
+        lockActs.innerHTML = canUnlock
+          ? ('<input type="text" id="iku-m-unlock-reason" class="n-input" style="max-width:340px;" placeholder="Alasan pembukaan kunci (min. 5 karakter)">' +
+             '<button type="button" class="btn-outline" id="btn-iku-unlock" onclick="_ikuToggleLock(false)">Buka Kunci TW</button>')
+          : '<span class="td-sub">Hanya Direktur atau Superadmin yang dapat membuka kunci cut-off final.</span>';
+      } else {
+        lockActs.innerHTML = (canLock && d.terisiCount > 0)
+          ? '<button type="button" class="btn-outline" id="btn-iku-lock" onclick="_ikuToggleLock(true)">Kunci Cut-Off Final TW</button>'
+          : '';
+      }
+    }
+
+    var saveBtn = document.getElementById('btn-iku-save');
+    if (saveBtn) saveBtn.disabled = isLocked;
+    if (cutEl) cutEl.disabled = isLocked;
+
+    var tbody = document.getElementById('iku-m-tbody');
+    if (!tbody) return;
+    var items = d.items || [];
+    if (!items.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="n-pad-muted">Belum ada indikator IKU aktif.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = items.map(function (it) {
+      var valAttr = it.hasRealisasi ? String(it.realisasi) : '';
+      var pctTxt = it.hasRealisasi ? (_ikuFmtNum(it.persenCapaian) + '%') : '\u2014';
+      var disAttr = isLocked ? ' disabled' : '';
+      return '<tr data-iku-id="' + _esc(it.ikuId) + '">' +
+        '<td><strong>' + _esc(it.kodeIku || '') + '</strong></td>' +
+        '<td><div>' + _esc(it.namaIku || '') + '</div><div class="td-sub">Satuan: ' + _esc(it.satuan || '%') + '</div></td>' +
+        '<td class="table-num">' + _ikuFmtNum(it.targetTw) + '</td>' +
+        '<td><input type="number" step="0.1" class="n-input iku-in-real" value="' + _esc(valAttr) + '" placeholder="0"' + disAttr + '></td>' +
+        '<td class="table-num">' + _esc(pctTxt) + '</td>' +
+        '<td><input type="text" class="n-input iku-in-note" value="' + _esc(it.catatanAnalisis || '') + '" placeholder="Catatan analisis / kendala"' + disAttr + '></td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  function _ikuSaveCapaian() {
+    var btn = document.getElementById('btn-iku-save');
+    var cutEl = document.getElementById('iku-m-cutoff');
+    var rows = document.querySelectorAll('#iku-m-tbody tr[data-iku-id]');
+    var entries = [];
+    for (var i = 0; i < rows.length; i++) {
+      var tr = rows[i];
+      var realEl = tr.querySelector('.iku-in-real');
+      var noteEl = tr.querySelector('.iku-in-note');
+      var realVal = realEl ? realEl.value.trim() : '';
+      if (realVal === '') continue;
+      entries.push({
+        ikuId: tr.getAttribute('data-iku-id'),
+        realisasi: Number(realVal),
+        catatanAnalisis: noteEl ? noteEl.value.trim() : ''
+      });
+    }
+    if (!entries.length) {
+      _msg('iku-m-msg', 'error', 'Isi minimal satu nilai realisasi IKU sebelum menyimpan.');
+      return;
+    }
+
+    _setLoading(btn, true);
+    _msg('iku-m-msg', null);
+    google.script.run
+      .withSuccessHandler(function (res) {
+        _setLoading(btn, false);
+        if (!res || !res.success || !res.data) {
+          _msg('iku-m-msg', 'error', (res && res.error) || 'Gagal menyimpan capaian IKU.');
+          return;
+        }
+        _ikuRenderModalBody(res.data);
+        _ovRenderIku(res.data);
+        _msg('iku-m-msg', 'success', 'Capaian ' + _esc(res.data.triwulanShort || '') + ' tersimpan sebagai draf.');
+      })
+      .withFailureHandler(function (err) {
+        _setLoading(btn, false);
+        _msg('iku-m-msg', 'error', (err && err.message) || 'Koneksi terputus.');
+      })
+      .iku_saveCapaian(APP.token, {
+        tahun: _IKU_MODAL_STATE.tahun,
+        triwulan: _IKU_MODAL_STATE.triwulan,
+        tanggalCutOff: cutEl ? cutEl.value : '',
+        entries: entries
+      });
+  }
+
+  function _ikuToggleLock(shouldLock) {
+    var btn = document.getElementById(shouldLock ? 'btn-iku-lock' : 'btn-iku-unlock');
+    var reasonEl = document.getElementById('iku-m-unlock-reason');
+    var alasan = reasonEl ? reasonEl.value.trim() : '';
+    if (!shouldLock && alasan.length < 5) {
+      _msg('iku-m-msg', 'error', 'Masukkan alasan pembukaan kunci minimal 5 karakter.');
+      return;
+    }
+
+    _setLoading(btn, true);
+    _msg('iku-m-msg', null);
+    google.script.run
+      .withSuccessHandler(function (res) {
+        _setLoading(btn, false);
+        if (!res || !res.success || !res.data) {
+          _msg('iku-m-msg', 'error', (res && res.error) || 'Gagal mengubah status kunci TW.');
+          return;
+        }
+        _ikuRenderModalBody(res.data);
+        _ovRenderIku(res.data);
+        _msg('iku-m-msg', 'success', shouldLock ? 'Cut-off Triwulan berhasil dikunci permanen untuk rapat.' : 'Kunci Triwulan dibuka ke status Draf.');
+      })
+      .withFailureHandler(function (err) {
+        _setLoading(btn, false);
+        _msg('iku-m-msg', 'error', (err && err.message) || 'Koneksi terputus.');
+      })
+      .iku_lockTriwulan(APP.token, {
+        tahun: _IKU_MODAL_STATE.tahun,
+        triwulan: _IKU_MODAL_STATE.triwulan,
+        lock: shouldLock,
+        alasan: alasan
+      });
+  }
+
+  function _ikuSaveNewMaster() {
+    var btn = document.getElementById('btn-iku-add-master');
+    var kode = (document.getElementById('iku-new-kode') || {}).value || '';
+    var nama = (document.getElementById('iku-new-nama') || {}).value || '';
+    var satuan = (document.getElementById('iku-new-satuan') || {}).value || '%';
+    var t1 = Number((document.getElementById('iku-new-t1') || {}).value || 0);
+    var t2 = Number((document.getElementById('iku-new-t2') || {}).value || 0);
+    var t3 = Number((document.getElementById('iku-new-t3') || {}).value || 0);
+    var t4 = Number((document.getElementById('iku-new-t4') || {}).value || 0);
+
+    _setLoading(btn, true);
+    _msg('iku-m-msg', null);
+    google.script.run
+      .withSuccessHandler(function (res) {
+        _setLoading(btn, false);
+        if (!res || !res.success || !res.data) {
+          _msg('iku-m-msg', 'error', (res && res.error) || 'Gagal menyimpan indikator baru.');
+          return;
+        }
+        var kdEl = document.getElementById('iku-new-kode');
+        var nmEl = document.getElementById('iku-new-nama');
+        if (kdEl) kdEl.value = '';
+        if (nmEl) nmEl.value = '';
+        _ikuRenderModalBody(res.data);
+        _ovRenderIku(res.data);
+        _msg('iku-m-msg', 'success', 'Indikator IKU baru berhasil ditambahkan.');
+      })
+      .withFailureHandler(function (err) {
+        _setLoading(btn, false);
+        _msg('iku-m-msg', 'error', (err && err.message) || 'Koneksi terputus.');
+      })
+      .iku_saveMaster(APP.token, {
+        tahun: _IKU_MODAL_STATE.tahun,
+        triwulan: _IKU_MODAL_STATE.triwulan,
+        kodeIku: kode.trim(),
+        namaIku: nama.trim(),
+        satuan: satuan.trim() || '%',
+        targetTw1: t1,
+        targetTw2: t2,
+        targetTw3: t3,
+        targetTw4: t4
+      });
+  }
+
+  // ===========================================================================
+  // MODE LAYAR TV PAK DIR (#tv — FASE 2 R-2, AUTO-REFRESH 15 MENIT)
+  // ===========================================================================
+  var _TV = { clockTimer: null, refreshTimer: null, keyBound: false };
+
+  function _tvTeardown() {
+    if (_TV.clockTimer) {
+      clearInterval(_TV.clockTimer);
+      _TV.clockTimer = null;
+    }
+    if (_TV.refreshTimer) {
+      clearInterval(_TV.refreshTimer);
+      _TV.refreshTimer = null;
+    }
+    document.body.classList.remove('tv-mode');
+  }
+
+  function _exitTvMode() {
+    _tvTeardown();
+    _routeTo('overview');
+  }
+
+  function _tvUpdateClock() {
+    var el = document.getElementById('tv-clock-wib');
+    if (!el) return;
+    try {
+      var fmt = new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      });
+      el.textContent = fmt.format(new Date()).replace(/\./g, ':') + ' WIB';
+    } catch (e) {
+      var d = new Date();
+      el.textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2) + ' WIB';
+    }
+  }
+
+  function _routeTvMode() {
+    _tvTeardown();
+    _chartTeardownAll();
+    _ovMapDestroy();
+    _closeDockMore();
+    _closeUserMenu();
+    _closeSyncPopover();
+
+    APP.currentView = 'tv';
+    if (window.location.hash !== '#tv') {
+      window.location.hash = 'tv';
+    }
+    document.body.classList.add('tv-mode');
+
+    var crestSrc = '';
+    var topImg = document.querySelector('#app-topbar .psdkp-crest-img');
+    if (topImg && topImg.getAttribute('src')) crestSrc = topImg.getAttribute('src');
+
+    var pc = document.getElementById('page-content');
+    if (pc) {
+      pc.innerHTML =
+        '<div id="tv-shell" class="tv-shell">' +
+        '<div class="tv-topbar">' +
+        '<div class="tv-brand">' +
+        (crestSrc ? '<img src="' + crestSrc + '" alt="Logo Ditjen PSDKP" width="26" height="30" class="psdkp-crest-img">' : '') +
+        '<div><div class="tv-brand-title">RADAR POA \u2014 Kokpit Eksekutif Direktorat POA</div>' +
+        '<div class="tv-brand-sub">Direktorat Jenderal PSDKP \u00b7 Kementerian Kelautan dan Perikanan RI</div></div>' +
+        '</div>' +
+        '<div class="tv-top-right">' +
+        '<span class="tv-sync-badge" id="tv-sync-badge">Memuat sinkronisasi\u2026</span>' +
+        '<span class="tv-clock" id="tv-clock-wib">--:--:-- WIB</span>' +
+        '<button type="button" class="tv-exit-btn" id="btn-exit-tv-mode" data-no-ico onclick="_exitTvMode()">Keluar Mode TV</button>' +
+        '</div>' +
+        '</div>' +
+        '<div class="tv-kpi-row" id="tv-kpi-row">' +
+        '<div class="tv-kpi-card"><div class="tv-kpi-lbl">Serapan SP2D</div><div class="tv-kpi-val">\u2014</div><div class="tv-kpi-sub">Memuat\u2026</div></div>' +
+        '<div class="tv-kpi-card"><div class="tv-kpi-lbl">Kontrak &amp; BAST</div><div class="tv-kpi-val">\u2014</div><div class="tv-kpi-sub">Memuat\u2026</div></div>' +
+        '<div class="tv-kpi-card"><div class="tv-kpi-lbl">Kesiapan Armada</div><div class="tv-kpi-val">\u2014</div><div class="tv-kpi-sub">Memuat\u2026</div></div>' +
+        '<div class="tv-kpi-card"><div class="tv-kpi-lbl">Penindakan &amp; Awak</div><div class="tv-kpi-val">\u2014</div><div class="tv-kpi-sub">Memuat\u2026</div></div>' +
+        '</div>' +
+        '<div class="tv-main-grid">' +
+        '<div class="tv-col-left">' +
+        '<div class="tv-card tv-map-card">' +
+        '<div class="tv-card-hd">' +
+        '<div class="tv-card-title">Peta Taktis Sebaran 34 Kapal Pengawas &amp; WPPNRI</div>' +
+        '<span class="badge badge-ok" id="tv-armada-badge">34 Kapal</span>' +
+        '</div>' +
+        '<div class="tv-map-wrap"><div id="ov-map" class="tv-map-canvas" role="img" aria-label="Peta Taktis WPPNRI dan 34 Kapal Pengawas"></div></div>' +
+        '<div class="tv-ops-strip" id="tv-ops-strip">' +
+        '<div class="tv-ops-pill"><span>KII / KIA</span><strong>\u2014</strong></div>' +
+        '<div class="tv-ops-pill"><span>Rumpon</span><strong>\u2014</strong></div>' +
+        '<div class="tv-ops-pill"><span>WPPNRI Kasus Terbanyak</span><strong>\u2014</strong></div>' +
+        '<div class="tv-ops-pill"><span>Status BAST</span><strong>\u2014</strong></div>' +
+        '</div>' +
+        '</div>' +
+        '</div>' +
+        '<div class="tv-col-right">' +
+        '<div class="tv-card tv-iku-card" id="tv-iku-card">' +
+        '<div class="tv-card-hd">' +
+        '<div class="tv-card-title">Capaian IKU Cut-Off Triwulan</div>' +
+        '<span class="iku-badge-lock" id="tv-iku-badge">Cut-off TW</span>' +
+        '</div>' +
+        '<div class="tv-iku-list" id="tv-iku-list"><div class="chart-empty">Memuat capaian IKU\u2026</div></div>' +
+        '</div>' +
+        '<div class="tv-card tv-sat-card" id="tv-sat-card">' +
+        '<div class="tv-card-hd">' +
+        '<div class="tv-card-title">Ringkasan Sumber Data Unit &amp; Kontrak</div>' +
+        '<span class="badge badge-neutral" id="tv-periode-badge">\u2014</span>' +
+        '</div>' +
+        '<div class="tv-sat-grid" id="tv-sat-grid"><div class="chart-empty">Memuat status satelit\u2026</div></div>' +
+        '</div>' +
+        '</div>' +
+        '</div>' +
+        '</div>';
+    }
+
+    _tvUpdateClock();
+    _TV.clockTimer = setInterval(_tvUpdateClock, 1000);
+
+    if (!_TV.keyBound) {
+      _TV.keyBound = true;
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && APP.currentView === 'tv') {
+          var openModal = document.querySelector('.n-overlay:not(.n-hidden)');
+          if (!openModal) _exitTvMode();
+        }
+      });
+    }
+
+    if (APP_OV && APP_OV.lastData) {
+      _tvRenderData(APP_OV.lastData);
+    }
+    _tvFetchRefresh();
+    _TV.refreshTimer = setInterval(_tvFetchRefresh, 15 * 60 * 1000);
+  }
+
+  function _tvFetchRefresh() {
+    if (APP.currentView !== 'tv' || !APP.token) return;
+    var now = new Date();
+    var f = (APP && APP.filter) || { mode: 'monthly', month: now.getMonth() + 1, year: now.getFullYear() };
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (APP.currentView !== 'tv') return;
+        if (res && res.success && res.data) {
+          APP_OV.lastData = res.data;
+          _tvRenderData(res.data);
+        }
+      })
+      .radar_getExecutiveDashboard(APP.token, f);
+  }
+
+  function _tvRenderData(d) {
+    if (!d || APP.currentView !== 'tv') return;
+
+    var syncBadge = document.getElementById('tv-sync-badge');
+    if (syncBadge) {
+      var ikuTag = (d.ikuSummary && d.ikuSummary.triwulanShort)
+        ? (d.ikuSummary.triwulanShort + ' ' + (d.ikuSummary.statusCutOffLabel || ''))
+        : 'Aktif';
+      syncBadge.textContent = 'Sinkron \u00b7 IKU ' + ikuTag;
+    }
+
+    var ang = (d.sikap && d.sikap.anggaran) || {};
+    var pkt = (d.sikap && d.sikap.paket) || {};
+    var n = d.nakhoda || {};
+    var armHi = (d.overviewHighlights && d.overviewHighlights.armada) || {};
+    var opHi = (d.overviewHighlights && d.overviewHighlights.operasi) || {};
+    var iku = d.ikuSummary || null;
+
+    var kpiHost = document.getElementById('tv-kpi-row');
+    if (kpiHost) {
+      var sp2dPct = _ikuFmtNum(ang.sp2dPct || 0) + '%';
+      var sp2dSub = 'Rp ' + _ovCompact(ang.realisasiSP2D || 0) + ' / Rp ' + _ovCompact(ang.paguTotal || 0);
+      var totalPkt = Number(pkt.totalPaket) || 0;
+      var bastCnt = Number(pkt.selesaiBastCount) || 0;
+      var telatCnt = Number(pkt.terlambatCount) || 0;
+      var siapTot = (Number(armHi.operasional) || 0) + (Number(armHi.siapPangkalan) || 0);
+      var totArm = Number(armHi.total) || 34;
+      var totKapalOp = Number(opHi.totalKapal) || 0;
+
+      kpiHost.innerHTML =
+        '<div class="tv-kpi-card"><div class="tv-kpi-lbl">Serapan Anggaran (SP2D)</div><div class="tv-kpi-val">' + _esc(sp2dPct) + '</div><div class="tv-kpi-sub">' + _esc(sp2dSub) + '</div></div>' +
+        '<div class="tv-kpi-card"><div class="tv-kpi-lbl">Kontrak &amp; BAST</div><div class="tv-kpi-val">' + bastCnt + ' / ' + totalPkt + '</div><div class="tv-kpi-sub">' + (telatCnt > 0 ? (telatCnt + ' terlambat \u00b7 ') : '') + 'Fisik rata-rata ' + _ikuFmtNum(pkt.avgProgresFisik || 0) + '%</div></div>' +
+        '<div class="tv-kpi-card"><div class="tv-kpi-lbl">Kesiapan Armada</div><div class="tv-kpi-val">' + siapTot + ' / ' + totArm + '</div><div class="tv-kpi-sub">' + (armHi.operasional || 0) + ' di laut \u00b7 ' + (armHi.siapPangkalan || 0) + ' pangkalan \u00b7 ' + (armHi.galangan || 0) + ' galangan</div></div>' +
+        '<div class="tv-kpi-card"><div class="tv-kpi-lbl">Awak &amp; Operasi Laut</div><div class="tv-kpi-val">' + _idNum((n.akn && n.akn.keseluruhan) || 0) + ' awak</div><div class="tv-kpi-sub">' + _idNum(totKapalOp) + ' kapal diperiksa \u00b7 ' + ((n.sijil && n.sijil.laikAwak) || 0) + '/' + ((n.sijil && n.sijil.totalKapalEvaluasi) || 34) + ' laik sijil</div></div>';
+    }
+
+    var armBadge = document.getElementById('tv-armada-badge');
+    if (armBadge) armBadge.textContent = ((armHi.operasional || 0) + ' Operasi / ' + (armHi.total || 34) + ' Kapal');
+
+    var opsStrip = document.getElementById('tv-ops-strip');
+    if (opsStrip) {
+      var topWpp = (opHi.topWpp && opHi.topWpp[0]) ? (opHi.topWpp[0].label + ' (' + opHi.topWpp[0].total + ')') : '\u2014';
+      opsStrip.innerHTML =
+        '<div class="tv-ops-pill"><span>KII / KIA</span><strong>' + _idNum(opHi.kii || 0) + ' / ' + _idNum(opHi.kia || 0) + '</strong></div>' +
+        '<div class="tv-ops-pill"><span>Rumpon Dipantau</span><strong>' + _idNum((opHi.rumpon && opHi.rumpon.totalObjek) || 0) + ' objek</strong></div>' +
+        '<div class="tv-ops-pill"><span>WPPNRI Kasus Terbanyak</span><strong>' + _esc(topWpp) + '</strong></div>' +
+        '<div class="tv-ops-pill"><span>Kontrak Kritis/Telat</span><strong>' + ((Number(pkt.terlambatCount) || 0) + (Number(pkt.kritisCount) || 0)) + ' paket</strong></div>';
+    }
+
+    var ikuBadge = document.getElementById('tv-iku-badge');
+    if (ikuBadge && iku) {
+      var lck = (iku.statusCutOff === 'FINAL_LOCKED' || iku.isReadOnly);
+      ikuBadge.className = lck ? 'iku-badge-lock' : 'iku-badge-draft';
+      ikuBadge.innerHTML = (lck ? _IKU_LOCK_SVG : '') + '<span>' + _esc(iku.triwulanLabel || iku.triwulanShort || 'TW') + '</span>';
+    }
+
+    var ikuList = document.getElementById('tv-iku-list');
+    if (ikuList) {
+      var ikuItems = (iku && iku.items) ? iku.items.slice() : [];
+      ikuItems.sort(function (a, b) {
+        var sa = (a.hasRealisasi ? 2 : (a.hasTarget !== false ? 1 : 0));
+        var sb = (b.hasRealisasi ? 2 : (b.hasTarget !== false ? 1 : 0));
+        if (sb !== sa) return sb - sa;
+        return (Number(a.urutan) || 999) - (Number(b.urutan) || 999);
+      });
+      if (!ikuItems.length) {
+        ikuList.innerHTML = '<div class="chart-empty">Belum ada data IKU aktif.</div>';
+      } else {
+        ikuList.innerHTML = ikuItems.slice(0, 6).map(function (it) {
+          var pct = it.hasRealisasi && it.persenCapaian !== null ? (Number(it.persenCapaian) || 0) : null;
+          var valStr = it.hasRealisasi
+            ? (_ikuFmtNum(it.realisasi) + ' / ' + _ikuFmtNum(it.targetTw) + (pct !== null ? (' (' + _ikuFmtNum(pct) + '%)') : ''))
+            : (it.hasTarget !== false && it.targetTw !== null ? ('Target ' + _ikuFmtNum(it.targetTw) + ' ' + (it.satuan || '')) : '\u2014');
+          return '<div class="tv-iku-item">' +
+            '<span class="iku-kode">' + _esc(it.kodeIku || '') + '</span>' +
+            '<span class="tv-iku-name" title="' + _esc(it.namaIku || '') + '">' + _esc(it.namaIku || '') + '</span>' +
+            '<span class="tv-iku-val">' + _esc(valStr) + '</span>' +
+            '</div>';
+        }).join('');
+      }
+    }
+
+    var perBadge = document.getElementById('tv-periode-badge');
+    if (perBadge) perBadge.textContent = d.periode || '\u2014';
+
+    var satGrid = document.getElementById('tv-sat-grid');
+    if (satGrid) {
+      var execRows = d.executiveGrid || [];
+      satGrid.innerHTML = execRows.slice(0, 6).map(function (r) {
+        return '<div class="tv-sat-item">' +
+          '<span class="tv-sat-lbl">' + _esc(r.unit || r.satelit || '') + '</span>' +
+          '<span class="tv-sat-val">' + _esc(r.capaian || r.statusTeks || '\u2014') + '</span>' +
+          '</div>';
+      }).join('');
+    }
+
+    _ovMapLoad(d.wppMap);
+  }
 
 
   /**

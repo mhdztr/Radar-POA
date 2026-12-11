@@ -150,10 +150,10 @@ function createLookerGasSandbox() {
       },
       openById(id) {
         const ss = spreadsheets.get(id);
-        if (!ss) throw new Error('Spreadsheet not found: ' + id);
+        if (!ss) throw new Error('Spreadsheet does not exist or not found: ' + id);
         return ss;
       },
-      flush() {}
+      flush() { }
     },
     ScriptApp: {
       WeekDay: { FRIDAY: 'FRIDAY' },
@@ -207,7 +207,7 @@ function createLookerGasSandbox() {
       }
     },
     LockService: {
-      getScriptLock() { return { waitLock() {}, releaseLock() {} }; }
+      getScriptLock() { return { waitLock() { }, releaseLock() { } }; }
     },
     Utilities: {
       DigestAlgorithm: { SHA_256: 'SHA_256' },
@@ -225,7 +225,7 @@ function createLookerGasSandbox() {
       }
     },
     Logger: { log(msg) { logs.push(String(msg)); } },
-    MailApp: { sendEmail() {} },
+    MailApp: { sendEmail() { } },
     _inspect: { propsStore, cacheStore, spreadsheets, triggers, logs }
   };
 

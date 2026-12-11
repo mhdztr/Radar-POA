@@ -6,6 +6,7 @@
  *   master_getKapalList(token)
  *   master_createKapal(token, params)
  *   master_updateKapal(token, params)
+ *   master_importProfilArmada(token, payload)
  *   master_getKawasanList(token)
  *   master_createKawasan(token, params)
  *   master_updateKawasan(token, params)
@@ -75,6 +76,7 @@ function master_getKapalList(token) {
 
     _mdEnsureKapalJenisOpsi();
     ensureKapalJenisColumn();
+    ensureKapalProfilColumns();
     master_ensure34KapalBesar();
 
     var sheet = openMasterSheet(SHEET_MASTER.KAPAL);
@@ -340,6 +342,247 @@ function master_updateKapal(token, params) {
     });
   } catch (e) {
     Logger.log('[master_updateKapal] ' + e.message);
+    return { success: false, error: e.message };
+  }
+}
+
+/**
+ * Impor batch profil armada kapal pengawas dari Excel (.xlsx) berisi hingga 3 sheet:
+ * master_kapal, spesifikasi_mesin, dan data_overhaul.
+ *
+ * @param {string} token
+ * @param {{fileName?:string, masterKapal?:Array, spesifikasiMesin?:Array, dataOverhaul?:Array}} payload
+ */
+function master_importProfilArmada(token, payload) {
+  try {
+    return withLock(function () {
+      var session = _mdRequireSession(token);
+      _mdAssertWrite(session);
+
+      var p = payload || {};
+      var masterRows = Array.isArray(p.masterKapal) ? p.masterKapal : [];
+      var mesinRows = Array.isArray(p.spesifikasiMesin) ? p.spesifikasiMesin : [];
+      var overhaulRows = Array.isArray(p.dataOverhaul) ? p.dataOverhaul : [];
+      if (!masterRows.length && !mesinRows.length && !overhaulRows.length) {
+        return { success: false, error: 'Tidak ada baris data valid dari sheet master_kapal, spesifikasi_mesin, atau data_overhaul.' };
+      }
+
+      _mdEnsureKapalJenisOpsi();
+      ensureKapalJenisColumn();
+      ensureKapalProfilColumns();
+      master_ensure34KapalBesar();
+
+      var nowStr = Utilities.formatDate(new Date(), 'GMT+7', 'yyyy-MM-dd HH:mm:ss');
+      var warnings = [];
+      var anomalies = [];
+      var masterIdSet = {};
+      var masterKendaliById = {};
+      var shipNameById = {};
+
+      // 1. Batch upsert Master_DB.Kapal
+      var kapalUpdated = 0;
+      var kapalCreated = 0;
+      if (masterRows.length) {
+        var kapalSheet = openMasterSheet(SHEET_MASTER.KAPAL);
+        var kapalRes = _mdBatchUpsertSheet(kapalSheet, 'KapalID', masterRows, function (row, existingRow, headerMap) {
+          var rawName = _mdCleanSingleLine(_mdPickField(row, ['nama_kapal', 'kapal_pengawas', 'nama']));
+          if (!rawName) return null;
+          var kapalId = _mdCanonicalKapalId(rawName);
+          if (!kapalId) return null;
+
+          masterIdSet[kapalId] = true;
+          var panjang = _mdParseArmadaNumber(_mdPickField(row, ['panjang_keseluruhan', 'panjang', 'panjangmeter']));
+          var lebar = _mdParseArmadaNumber(_mdPickField(row, ['lebar', 'lebarmeter']));
+          var tinggi = _mdParseArmadaNumber(_mdPickField(row, ['tinggi', 'tinggimeter']));
+          var sarat = _mdParseArmadaNumber(_mdPickField(row, ['sarat', 'saratmeter']));
+          var kecepatan = _mdParseArmadaNumber(_mdPickField(row, ['kecepatan_jelajah', 'kecepatan', 'kecepatanknot']));
+          var tahun = _mdParseArmadaNumber(_mdPickField(row, ['tahun_pembuatan', 'tahunpembuatan']));
+          var kapBbmTeks = _mdCleanStr(_mdPickField(row, ['kapasitas_bbm', 'kapasitasbbmteks']));
+          var kapBbmLiter = _mdParseArmadaNumber(kapBbmTeks);
+          var konsBbm = _mdParseArmadaNumber(_mdPickField(row, ['konsumsi_bbm', 'konsumsibbmliterjam']));
+          var jumlahAbk = _mdParseArmadaNumber(_mdPickField(row, ['jumlah_abk', 'jumlahabk']));
+          var material = _mdCleanSingleLine(_mdPickField(row, ['material']));
+          var lokasiPembangunan = _mdCleanSingleLine(_mdPickField(row, ['lokasi_pembangunan', 'lokasipembangunan']));
+          var akomodasi = _mdCleanStr(_mdPickField(row, ['akomodasi']));
+          var navigasi = _mdCleanStr(_mdPickField(row, ['peralatan_navigasi', 'peralatannavigasi']));
+          var komunikasi = _mdCleanStr(_mdPickField(row, ['peralatan_komunikasi', 'peralatankomunikasi']));
+          var kendali = _mdNormalizePangkalanText(_mdPickField(row, ['kendali_operasi', 'kendalioperasi']));
+          var pangkalan = _mdNormalizePangkalanText(_mdPickField(row, ['pangkalan', 'pangkalanhomebase']));
+          var wilayahTeks = _mdCleanSingleLine(_mdPickField(row, ['wilayah_operasi', 'wilayahoperasiteks']));
+          var wppDefault = _mdExtractFirstWpp(wilayahTeks);
+
+          masterKendaliById[kapalId] = kendali;
+          var exKelas = existingRow && headerMap['Kelas'] !== undefined ? String(existingRow[headerMap['Kelas']] || '') : '';
+          var clsName = exKelas || _mdInferSeriesFromId(kapalId);
+          var resolvedCls = (typeof _dashResolveShipClass === 'function')
+            ? _dashResolveShipClass('', clsName, panjang)
+            : { kelasKapal: '' };
+
+          var existingNama = existingRow && headerMap['Nama'] !== undefined ? _mdCleanSingleLine(existingRow[headerMap['Nama']]) : '';
+          var canonNama = existingNama || ('KP. ' + rawName.replace(/^KP\.?\s*/i, '').trim());
+          shipNameById[kapalId] = canonNama;
+
+          var cells = {
+            KapalID: kapalId,
+            Nama: canonNama,
+            Kelas: clsName,
+            KelasKapal: resolvedCls.kelasKapal || '',
+            PanjangMeter: panjang !== null ? panjang : '',
+            LebarMeter: lebar !== null ? lebar : '',
+            TinggiMeter: tinggi !== null ? tinggi : '',
+            SaratMeter: sarat !== null ? sarat : '',
+            KecepatanKnot: kecepatan !== null ? kecepatan : '',
+            Material: material,
+            LokasiPembangunan: lokasiPembangunan,
+            TahunPembuatan: tahun !== null ? Math.round(tahun) : '',
+            KapasitasBBMLiter: kapBbmLiter !== null ? kapBbmLiter : '',
+            KapasitasBBMTeks: kapBbmTeks,
+            KonsumsiBBMLiterJam: konsBbm !== null ? konsBbm : '',
+            JumlahABK: jumlahAbk !== null ? Math.round(jumlahAbk) : '',
+            Akomodasi: akomodasi,
+            PeralatanNavigasi: navigasi,
+            PeralatanKomunikasi: komunikasi,
+            KendaliOperasi: kendali,
+            WilayahOperasiTeks: wilayahTeks,
+            ProfilUpdatedAt: nowStr
+          };
+          if (wppDefault) cells.WPPDefault = wppDefault;
+          if (pangkalan) cells.PangkalanHomebase = pangkalan;
+          if (!existingRow) {
+            cells.Homebase_UPT = kendali || pangkalan;
+            cells.StatusAktif = true;
+            cells.JenisKapal = 'KAPAL_PUSAT';
+          } else {
+            var curHome = headerMap['Homebase_UPT'] !== undefined ? _mdCleanSingleLine(existingRow[headerMap['Homebase_UPT']]) : '';
+            if (!curHome && (kendali || pangkalan)) cells.Homebase_UPT = kendali || pangkalan;
+          }
+          return cells;
+        });
+        kapalUpdated = kapalRes.updated;
+        kapalCreated = kapalRes.created;
+      }
+
+      // 2. Batch upsert Master_Kapal_Mesin
+      var mesinUpserted = 0;
+      if (mesinRows.length) {
+        var mesinSheet = openMasterSheet(SHEET_MASTER.KAPAL_MESIN);
+        var mesinRes = _mdBatchUpsertSheet(mesinSheet, 'KapalID', mesinRows, function (row) {
+          var rawName = _mdCleanSingleLine(_mdPickField(row, ['kapal_pengawas', 'nama_kapal', 'nama']));
+          if (!rawName) return null;
+          var kapalId = _mdCanonicalKapalId(rawName);
+          if (!kapalId) return null;
+
+          var pj = _mdNormalizePangkalanText(_mdPickField(row, ['penanggung_jawab', 'penanggungjawab']));
+          var jmlMesin = _mdParseArmadaNumber(_mdPickField(row, ['jumlah_mesin', 'jumlahmesin']));
+          var canonNama = shipNameById[kapalId] || ('KP. ' + rawName.replace(/^KP\.?\s*/i, '').trim());
+
+          if (masterRows.length && !masterIdSet[kapalId]) {
+            warnings.push(canonNama + ' (' + kapalId + ') ada di spesifikasi_mesin namun belum terdaftar di sheet master_kapal.');
+          }
+          if (masterKendaliById[kapalId] && pj && !_mdKendaliCompatible(masterKendaliById[kapalId], pj)) {
+            warnings.push('Perbedaan unit penanggung jawab pada ' + canonNama + ': master_kapal tercatat "' +
+              masterKendaliById[kapalId] + '", sedangkan spesifikasi_mesin tercatat "' + pj + '".');
+          }
+
+          return {
+            KapalID: kapalId,
+            NamaKapal: canonNama,
+            PenanggungJawab: pj,
+            JumlahMesin: jmlMesin !== null ? Math.round(jmlMesin) : '',
+            MerkMesinUtama: _mdCleanSingleLine(_mdPickField(row, ['merk_mesin_utama'])),
+            MerkMesinBantu: _mdCleanSingleLine(_mdPickField(row, ['merk_mesin_bantu'])),
+            MerkMesinHarbour: _mdCleanSingleLine(_mdPickField(row, ['merk_mesin_bantu_harbour'])),
+            MerkMesinEmergency: _mdCleanSingleLine(_mdPickField(row, ['merk_mesin_bantu_emergency'])),
+            UpdatedAt: nowStr,
+            UpdatedBy: session.userId
+          };
+        });
+        mesinUpserted = mesinRes.updated + mesinRes.created;
+      }
+
+      // 3. Batch upsert TX_Kapal_Overhaul
+      var overhaulUpserted = 0;
+      if (overhaulRows.length) {
+        var ohSheet = openMasterSheet(SHEET_MASTER.KAPAL_OVERHAUL);
+        var ohRes = _mdBatchUpsertSheet(ohSheet, 'KapalID', overhaulRows, function (row) {
+          var rawName = _mdCleanSingleLine(_mdPickField(row, ['kapal_pengawas', 'nama_kapal', 'nama']));
+          if (!rawName) return null;
+          var kapalId = _mdCanonicalKapalId(rawName);
+          if (!kapalId) return null;
+          var canonNama = shipNameById[kapalId] || ('KP. ' + rawName.replace(/^KP\.?\s*/i, '').trim());
+
+          if (masterRows.length && !masterIdSet[kapalId] && !mesinRows.length) {
+            warnings.push(canonNama + ' (' + kapalId + ') ada di data_overhaul namun belum terdaftar di sheet master_kapal.');
+          }
+
+          var rec = {
+            KapalID: kapalId,
+            NamaKapal: canonNama,
+            PenanggungJawab: _mdNormalizePangkalanText(_mdPickField(row, ['penanggung_jawab'])),
+            MerkMesinUtama: _mdCleanSingleLine(_mdPickField(row, ['merk_mesin_utama'])),
+            DayaMesinUtama: _mdCleanSingleLine(_mdPickField(row, ['daya_mesin_utama'])),
+            SeriUtamaKiri: _mdCleanSingleLine(_mdPickField(row, ['seri_mesin_utama_kiri'])),
+            JamKerjaUtamaKiri: _mdNumOrEmpty(_mdPickField(row, ['jam_kerja_mesin_utama_kiri'])),
+            OverhaulUtamaKiri: _mdNumOrEmpty(_mdPickField(row, ['overhaul_terakhir_mesin_utama_kiri'])),
+            SeriUtamaKanan: _mdCleanSingleLine(_mdPickField(row, ['seri_mesin_utama_kanan'])),
+            JamKerjaUtamaKanan: _mdNumOrEmpty(_mdPickField(row, ['jam_kerja_mesin_utama_kanan'])),
+            OverhaulUtamaKanan: _mdNumOrEmpty(_mdPickField(row, ['overhaul_terakhir_mesin_utama_kanan'])),
+            MerkMesinBantu: _mdCleanSingleLine(_mdPickField(row, ['merk_mesin_bantu'])),
+            DayaMesinBantu: _mdCleanSingleLine(_mdPickField(row, ['daya_mesin_bantu'])),
+            SeriBantuKiri: _mdCleanSingleLine(_mdPickField(row, ['seri_mesin_bantu_kiri'])),
+            JamKerjaBantuKiri: _mdNumOrEmpty(_mdPickField(row, ['jam_kerja_mesin_bantu_kiri'])),
+            OverhaulBantuKiri: _mdNumOrEmpty(_mdPickField(row, ['overhaul_terakhir_mesin_bantu_kiri'])),
+            SeriBantuKanan: _mdCleanSingleLine(_mdPickField(row, ['seri_mesin_bantu_kanan'])),
+            JamKerjaBantuKanan: _mdNumOrEmpty(_mdPickField(row, ['jam_kerja_mesin_bantu_kanan'])),
+            OverhaulBantuKanan: _mdNumOrEmpty(_mdPickField(row, ['overhaul_terakhir_mesin_bantu_kanan', 'overhaul_terakhri_mesin_bantu_kanan'])),
+            MerkMesinHarbour: _mdCleanSingleLine(_mdPickField(row, ['merk_mesin_bantu_harbour'])),
+            DayaMesinHarbour: _mdCleanSingleLine(_mdPickField(row, ['daya_mesin_bantu_harbour'])),
+            SeriHarbourTengah: _mdCleanSingleLine(_mdPickField(row, ['seri_mesin_bantu_tengah'])),
+            JamKerjaHarbourTengah: _mdNumOrEmpty(_mdPickField(row, ['jam_kerja_mesin_bantu_tengah'])),
+            OverhaulHarbourTengah: _mdNumOrEmpty(_mdPickField(row, ['overhaul_terakhir_mesin_bantu_tengah'])),
+            MerkMesinEmergency: _mdCleanSingleLine(_mdPickField(row, ['merk_mesin_bantu_emergency'])),
+            DayaMesinEmergency: _mdCleanSingleLine(_mdPickField(row, ['daya_mesin_bantu_emergency'])),
+            SeriEmergencyTengah: _mdCleanSingleLine(_mdPickField(row, ['seri_mesin_bantu_emergency_tengah'])),
+            JamKerjaEmergencyTengah: _mdNumOrEmpty(_mdPickField(row, ['jam_kerja_mesin_bantu_emergency_tengah'])),
+            OverhaulEmergencyTengah: _mdNumOrEmpty(_mdPickField(row, ['overhaul_terakhir_mesin_bantu_emergency_tengah'])),
+            MerkShaftGenerator: _mdCleanSingleLine(_mdPickField(row, ['merk_shaft_generator'])),
+            AnomaliCatatan: '',
+            UpdatedAt: nowStr,
+            UpdatedBy: session.userId
+          };
+
+          var rowAnom = _mdDetectOverhaulAnomalies(rec);
+          if (rowAnom.length) {
+            rec.AnomaliCatatan = rowAnom.join('; ');
+            anomalies.push(canonNama + ': ' + rowAnom.join('; '));
+          }
+          return rec;
+        });
+        overhaulUpserted = ohRes.updated + ohRes.created;
+      }
+
+      SpreadsheetApp.flush();
+      var totalAffected = kapalUpdated + kapalCreated + mesinUpserted + overhaulUpserted;
+      var msg = 'Impor profil armada selesai (' + totalAffected + ' catatan diproses: ' +
+        (kapalUpdated + kapalCreated) + ' profil kapal, ' + mesinUpserted + ' spek mesin, ' +
+        overhaulUpserted + ' data overhaul).';
+      _mdAuditLog(session.userId, 'IMPORT', SHEET_MASTER.KAPAL, _mdCleanSingleLine(p.fileName) || 'IMPORT_XLSX', msg);
+
+      return {
+        success: true,
+        message: msg,
+        summary: {
+          kapalUpdated: kapalUpdated,
+          kapalCreated: kapalCreated,
+          mesinUpserted: mesinUpserted,
+          overhaulUpserted: overhaulUpserted,
+          warnings: warnings,
+          anomalies: anomalies
+        }
+      };
+    });
+  } catch (e) {
+    Logger.log('[master_importProfilArmada] ' + e.message);
     return { success: false, error: e.message };
   }
 }
@@ -757,18 +1000,34 @@ function _normalizeKapal(row) {
   var cls = (typeof _dashResolveShipClass === 'function')
     ? _dashResolveShipClass(kelasKapalRaw, kelasRaw, panjangRaw)
     : { kelasKapal: kelasKapalRaw, kelasRomawi: '', kelasLabel: '', panjangMeter: panjangRaw };
+  var tahunRaw = _cleanNullableNumber(row['TahunPembuatan']);
+  var bbmLiter = _cleanNullableNumber(row['KapasitasBBMLiter']);
+  var bbmKons = _cleanNullableNumber(row['KonsumsiBBMLiterJam']);
+  var abk = _cleanNullableNumber(row['JumlahABK']);
+  var materialStr = _mdCleanSingleLine(row['Material']);
+  var updStr = _mdCleanSingleLine(row['ProfilUpdatedAt']);
   return {
-    kapalId:     String(row['KapalID']      === undefined || row['KapalID']      === null ? '' : row['KapalID']),
-    nama:        String(row['Nama']         === undefined || row['Nama']         === null ? '' : row['Nama']),
-    kelas:       kelasRaw,
-    kelasKapal:  cls.kelasKapal,
-    kelasRomawi: cls.kelasRomawi,
-    kelasLabel:  cls.kelasLabel,
-    panjangMeter:cls.panjangMeter,
-    homebaseUpt: String(row['Homebase_UPT'] === undefined || row['Homebase_UPT'] === null ? '' : row['Homebase_UPT']),
-    jenisKapal:  String(row['JenisKapal']   === undefined || row['JenisKapal']   === null ? '' : String(row['JenisKapal']).toUpperCase()),
-    statusAktif: row['StatusAktif'] === true || String(row['StatusAktif']) === 'true' ||
-                 String(row['StatusAktif']) === 'TRUE' || row['StatusAktif'] === 1
+    kapalId:             String(row['KapalID']      === undefined || row['KapalID']      === null ? '' : row['KapalID']),
+    nama:                String(row['Nama']         === undefined || row['Nama']         === null ? '' : row['Nama']),
+    kelas:               kelasRaw,
+    kelasKapal:          cls.kelasKapal,
+    kelasRomawi:         cls.kelasRomawi,
+    kelasLabel:          cls.kelasLabel,
+    panjangMeter:        cls.panjangMeter,
+    homebaseUpt:         String(row['Homebase_UPT'] === undefined || row['Homebase_UPT'] === null ? '' : row['Homebase_UPT']),
+    pangkalanHomebase:   _mdCleanSingleLine(row['PangkalanHomebase']),
+    wppDefault:          _mdCleanSingleLine(row['WPPDefault']),
+    tahunPembuatan:      tahunRaw,
+    kapasitasBbmLiter:   bbmLiter,
+    konsumsiBbmLiterJam: bbmKons,
+    jumlahAbk:           abk,
+    kendaliOperasi:      _mdCleanSingleLine(row['KendaliOperasi']),
+    wilayahOperasiTeks:  _mdCleanSingleLine(row['WilayahOperasiTeks']),
+    profilUpdatedAt:     updStr,
+    hasProfilLengkap:    Boolean(tahunRaw || bbmLiter || materialStr),
+    jenisKapal:          String(row['JenisKapal']   === undefined || row['JenisKapal']   === null ? '' : String(row['JenisKapal']).toUpperCase()),
+    statusAktif:         row['StatusAktif'] === true || String(row['StatusAktif']) === 'true' ||
+                         String(row['StatusAktif']) === 'TRUE' || row['StatusAktif'] === 1
   };
 }
 
@@ -826,6 +1085,200 @@ function _optNumber(val) {
   var n = parseFloat(val);
   if (isNaN(n)) throw new Error('Latitude/Longitude harus berupa angka.');
   return n;
+}
+
+// ===========================================================================
+// HELPER IMPOR & NORMALISASI PROFIL ARMADA
+// ===========================================================================
+
+function _mdCleanStr(val) {
+  if (val === null || val === undefined) return '';
+  return String(val)
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .split('\n')
+    .map(function (line) { return line.replace(/[ \t]+/g, ' ').trim(); })
+    .filter(function (line, idx, arr) { return line !== '' || (idx > 0 && idx < arr.length - 1); })
+    .join('\n')
+    .trim();
+}
+
+function _mdCleanSingleLine(val) {
+  return _mdCleanStr(val).replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function _mdPickField(obj, keys) {
+  if (!obj) return '';
+  for (var i = 0; i < keys.length; i++) {
+    if (obj[keys[i]] !== undefined && obj[keys[i]] !== null && String(obj[keys[i]]).trim() !== '') {
+      return obj[keys[i]];
+    }
+  }
+  return '';
+}
+
+function _mdParseArmadaNumber(raw) {
+  if (raw === null || raw === undefined || raw === '') return null;
+  if (typeof raw === 'number') return isNaN(raw) ? null : raw;
+  var lines = _mdCleanStr(raw).split('\n').filter(function (l) { return l !== ''; });
+  if (!lines.length) return null;
+  var m = lines[0].match(/\d[\d.,]*/);
+  if (!m) return null;
+  var tok = m[0];
+  var hasDot = tok.indexOf('.') !== -1;
+  var hasComma = tok.indexOf(',') !== -1;
+  if (hasDot && hasComma) {
+    tok = tok.replace(/\./g, '').replace(',', '.');
+  } else if (hasComma) {
+    tok = tok.replace(',', '.');
+  } else if (hasDot && /^\d{1,3}(\.\d{3})+$/.test(tok)) {
+    tok = tok.replace(/\./g, '');
+  }
+  var n = parseFloat(tok);
+  return isNaN(n) ? null : n;
+}
+
+function _mdNumOrEmpty(raw) {
+  var n = _mdParseArmadaNumber(raw);
+  return n === null ? '' : n;
+}
+
+function _mdCanonicalKapalId(rawName) {
+  var s = _mdCleanSingleLine(rawName).toUpperCase().replace(/^KP\.?\s*/, '').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  var pad2 = function (n) {
+    var num = parseInt(n, 10);
+    return (num < 10 ? '0' : '') + String(num);
+  };
+  var m;
+  if ((m = s.match(/^ORCA\s*0*(\d+)$/))) return 'KP-ORCA-' + pad2(m[1]);
+  if ((m = s.match(/^BARAKUDA\s*0*(\d+)$/))) return 'KP-BARAKUDA-' + pad2(m[1]);
+  if ((m = s.match(/^PAUS\s*0*(\d+)$/))) return 'KP-PAUS-' + pad2(m[1]);
+  if ((m = s.match(/^AKAR\s+BAHAR(?:\s*0*(\d+))?$/))) return 'KP-AKAR-BAHAR-' + pad2(m[1] || '1');
+  if ((m = s.match(/^(?:HIU\s+MACAN\s+TUTUL|H\.?\s*M\.?\s*TUTUL)\s*0*(\d+)$/))) return 'KP-HM-TUTUL-' + pad2(m[1]);
+  if ((m = s.match(/^HIU\s+MACAN\s*0*(\d+)$/))) return 'KP-HIU-MACAN-' + pad2(m[1]);
+  if ((m = s.match(/^HIU\s*0*(\d+)$/))) return 'KP-HIU-' + pad2(m[1]);
+  return 'KP-' + s.replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+function _mdInferSeriesFromId(kapalId) {
+  if (kapalId.indexOf('KP-ORCA-') === 0) return 'ORCA';
+  if (kapalId.indexOf('KP-BARAKUDA-') === 0) return 'BARAKUDA';
+  if (kapalId.indexOf('KP-PAUS-') === 0) return 'PAUS';
+  if (kapalId.indexOf('KP-HM-TUTUL-') === 0) return 'TUTUL';
+  if (kapalId.indexOf('KP-HIU-MACAN-') === 0) return 'HIU_MACAN';
+  if (kapalId.indexOf('KP-HIU-') === 0) return 'HIU';
+  if (kapalId.indexOf('KP-AKAR-BAHAR-') === 0) return 'AKAR_BAHAR';
+  return '';
+}
+
+function _mdExtractFirstWpp(raw) {
+  var m = _mdCleanSingleLine(raw).match(/\b(57[1-3]|71[1-8])\b/);
+  return m ? m[1] : '';
+}
+
+function _mdNormalizePangkalanText(raw) {
+  var cleaned = _mdCleanSingleLine(raw);
+  if (!cleaned) return '';
+  return (typeof utils_normPangkalanLabel === 'function')
+    ? utils_normPangkalanLabel(cleaned)
+    : cleaned;
+}
+
+function _mdKendaliCompatible(kendali, pj) {
+  var a = String(kendali || '').toLowerCase();
+  var b = String(pj || '').toLowerCase();
+  if (!a || !b) return true;
+  if (a.indexOf('direktorat pengendalian operasi') !== -1 || b.indexOf('dit. poa') !== -1 || b.indexOf('dit poa') !== -1) {
+    return (a.indexOf('direktorat') !== -1 && (b.indexOf('dit') !== -1 || b.indexOf('direktorat') !== -1));
+  }
+  var uA = (typeof utils_findUptPangkalan === 'function') ? utils_findUptPangkalan(a) : null;
+  var uB = (typeof utils_findUptPangkalan === 'function') ? utils_findUptPangkalan(b) : null;
+  if (uA && uB) return uA.id === uB.id;
+  return a === b;
+}
+
+function _mdDetectOverhaulAnomalies(rec) {
+  var slots = [
+    { label: 'Mesin Utama Kiri',   jk: rec.JamKerjaUtamaKiri,       oh: rec.OverhaulUtamaKiri },
+    { label: 'Mesin Utama Kanan',  jk: rec.JamKerjaUtamaKanan,      oh: rec.OverhaulUtamaKanan },
+    { label: 'Mesin Bantu Kiri',   jk: rec.JamKerjaBantuKiri,       oh: rec.OverhaulBantuKiri },
+    { label: 'Mesin Bantu Kanan',  jk: rec.JamKerjaBantuKanan,      oh: rec.OverhaulBantuKanan },
+    { label: 'Harbour Generator',  jk: rec.JamKerjaHarbourTengah,   oh: rec.OverhaulHarbourTengah },
+    { label: 'Emergency Generator',jk: rec.JamKerjaEmergencyTengah, oh: rec.OverhaulEmergencyTengah }
+  ];
+  var notes = [];
+  for (var i = 0; i < slots.length; i++) {
+    var s = slots[i];
+    var jk = typeof s.jk === 'number' ? s.jk : null;
+    var oh = typeof s.oh === 'number' ? s.oh : null;
+    if (oh !== null && jk !== null && oh > 0 && jk > 0 && oh > jk) {
+      notes.push(s.label + ': overhaul terakhir (' + oh + ') melebihi jam kerja (' + jk + ')');
+    }
+    if (jk !== null && jk >= 100000) {
+      notes.push(s.label + ': jam kerja outlier (' + jk + ' jam)');
+    }
+  }
+  return notes;
+}
+
+function _mdBatchUpsertSheet(sheet, keyCol, rawRows, rowBuilderFn) {
+  var lastRow = sheet.getLastRow();
+  var lastCol = sheet.getLastColumn();
+  if (lastCol < 1) return { updated: 0, created: 0 };
+  var matrix = lastRow >= 1 ? sheet.getRange(1, 1, lastRow, lastCol).getValues() : [];
+  if (!matrix.length) return { updated: 0, created: 0 };
+
+  var headers = matrix[0].map(function (h) { return String(h || '').trim(); });
+  var headerMap = {};
+  for (var c = 0; c < headers.length; c++) {
+    headerMap[headers[c]] = c;
+  }
+  var keyIdx = headerMap[keyCol];
+  if (keyIdx === undefined) throw new Error('Kolom kunci "' + keyCol + '" tidak ditemukan di sheet.');
+
+  var rowIdxByKey = {};
+  for (var r = 1; r < matrix.length; r++) {
+    while (matrix[r].length < headers.length) matrix[r].push('');
+    var k = String(matrix[r][keyIdx] || '').trim();
+    if (k) rowIdxByKey[k] = r;
+  }
+
+  var updated = 0;
+  var created = 0;
+  for (var i = 0; i < rawRows.length; i++) {
+    var src = rawRows[i];
+    if (!src || typeof src !== 'object') continue;
+    var provisionalId = _mdCanonicalKapalId(_mdPickField(src, ['nama_kapal', 'kapal_pengawas', 'nama']));
+    var existingIdx = provisionalId && rowIdxByKey[provisionalId] !== undefined ? rowIdxByKey[provisionalId] : -1;
+    var existingRow = existingIdx !== -1 ? matrix[existingIdx] : null;
+    var obj = rowBuilderFn(src, existingRow, headerMap);
+    if (!obj || !obj[keyCol]) continue;
+
+    var idVal = String(obj[keyCol]).trim();
+    var targetIdx = rowIdxByKey[idVal] !== undefined ? rowIdxByKey[idVal] : -1;
+    if (targetIdx !== -1) {
+      var targetRow = matrix[targetIdx];
+      Object.keys(obj).forEach(function (colName) {
+        if (headerMap[colName] !== undefined) {
+          targetRow[headerMap[colName]] = obj[colName];
+        }
+      });
+      updated++;
+    } else {
+      var newRow = headers.map(function (colName) {
+        return obj[colName] !== undefined ? obj[colName] : '';
+      });
+      rowIdxByKey[idVal] = matrix.length;
+      matrix.push(newRow);
+      created++;
+    }
+  }
+
+  if (matrix.length > 1) {
+    sheet.getRange(1, 1, matrix.length, headers.length).setValues(matrix);
+  }
+  return { updated: updated, created: created };
 }
 
 // ===========================================================================
