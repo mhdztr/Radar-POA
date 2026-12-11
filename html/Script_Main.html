@@ -1569,7 +1569,7 @@
       ? '<button type="button" class="btn-outline nd-print-btn" data-no-ico onclick="NDPrint.open(\'overview\')">Cetak Laporan</button>'
       : '';
     var tvBtnHtml = (viewId === 'overview')
-      ? '<button type="button" class="btn-outline" id="btn-enter-tv-mode" data-no-ico onclick="_routeTo(\'tv\')">Mode TV</button>'
+      ? '<button type="button" class="btn-outline" id="btn-enter-tv-mode" data-no-ico onclick="_routeTo(\'tv\')">Present</button>'
       : '';
 
     document.getElementById('page-header').innerHTML =
@@ -2476,7 +2476,7 @@
           var stTok = u.statusOverhaul || 'NORMAL';
           var stLbl = stTok === 'PERLU_VERIFIKASI' ? 'Perlu Verifikasi Data'
             : (stTok === 'JADWAL_OVERHAUL' ? 'Jadwal Overhaul'
-            : (stTok === 'MENDEKATI_OVERHAUL' ? 'Mendekati Overhaul' : 'Normal'));
+              : (stTok === 'MENDEKATI_OVERHAUL' ? 'Mendekati Overhaul' : 'Normal'));
           var stCls = stTok === 'NORMAL' ? 'badge-ok'
             : (stTok === 'JADWAL_OVERHAUL' ? 'badge-danger' : 'badge-warn');
           var merkDaya = (u.merk || '\u2014') + (u.daya ? (' (' + u.daya + ')') : '');
@@ -9010,19 +9010,19 @@
 
       sumEl.innerHTML =
         '<div class="iku-bm-cell">' +
-          '<div class="iku-bm-label">Rata-rata Capaian</div>' +
-          '<div class="iku-bm-val">' + _esc(avgMain) + '</div>' +
-          '<div class="iku-bm-sub">' + _esc(avgSub) + '</div>' +
-          (terisi > 0 ? '<div class="iku-prog-track"><i class="iku-prog-fill is-' + _esc(avgTone) + '" style="width:' + avgBarW + '%;"></i></div>' : '') +
+        '<div class="iku-bm-label">Rata-rata Capaian</div>' +
+        '<div class="iku-bm-val">' + _esc(avgMain) + '</div>' +
+        '<div class="iku-bm-sub">' + _esc(avgSub) + '</div>' +
+        (terisi > 0 ? '<div class="iku-prog-track"><i class="iku-prog-fill is-' + _esc(avgTone) + '" style="width:' + avgBarW + '%;"></i></div>' : '') +
         '</div>' +
         '<div class="iku-bm-cell">' +
-          '<div class="iku-bm-label">Target ' + _esc(iku.triwulanShort || iku.triwulanAktif || '') + '</div>' +
-          '<div class="iku-bm-val">' + _idNum(ditargetkan) + ' / ' + _idNum(allItems.length) + ' IKU</div>' +
-          '<div class="iku-bm-sub">Cut-off ' + _esc(iku.tanggalCutOffLabel || iku.triwulanShort || '') + '</div>' +
+        '<div class="iku-bm-label">Target ' + _esc(iku.triwulanShort || iku.triwulanAktif || '') + '</div>' +
+        '<div class="iku-bm-val">' + _idNum(ditargetkan) + ' / ' + _idNum(allItems.length) + ' IKU</div>' +
+        '<div class="iku-bm-sub">Cut-off ' + _esc(iku.tanggalCutOffLabel || iku.triwulanShort || '') + '</div>' +
         '</div>' +
         '<div class="iku-bm-cell">' +
-          '<div class="iku-bm-label">Status Indikator</div>' +
-          '<div class="iku-bm-dots">' + dotParts.join('') + '</div>' +
+        '<div class="iku-bm-label">Status Indikator</div>' +
+        '<div class="iku-bm-dots">' + dotParts.join('') + '</div>' +
         '</div>';
     }
 
@@ -9046,14 +9046,14 @@
           var kodeEsc = _esc(it.kodeIku || '');
           return '<button type="button" class="iku-card iku-brief-item' + (!hasTgt && !it.hasRealisasi ? ' is-na' : '') + '" data-kode="' + kodeEsc + '" onclick="_ikuOpenDetailModal(\'' + kodeEsc + '\')">' +
             '<div class="iku-brief-row">' +
-              '<div class="iku-brief-main">' +
-                '<span class="iku-kode">' + kodeEsc + '</span>' +
-                '<span class="iku-brief-name" title="' + _esc(it.namaIku || '') + '">' + _esc(it.namaIku || '') + '</span>' +
-              '</div>' +
-              '<div class="iku-brief-side">' +
-                '<span class="iku-brief-val">' + _esc(valTxt) + '</span>' +
-                '<span class="iku-pct-pill is-' + _esc(tone) + '">' + _esc(pillText) + '</span>' +
-              '</div>' +
+            '<div class="iku-brief-main">' +
+            '<span class="iku-kode">' + kodeEsc + '</span>' +
+            '<span class="iku-brief-name" title="' + _esc(it.namaIku || '') + '">' + _esc(it.namaIku || '') + '</span>' +
+            '</div>' +
+            '<div class="iku-brief-side">' +
+            '<span class="iku-brief-val">' + _esc(valTxt) + '</span>' +
+            '<span class="iku-pct-pill is-' + _esc(tone) + '">' + _esc(pillText) + '</span>' +
+            '</div>' +
             '</div>' +
             (it.hasRealisasi ? '<div class="iku-prog-track"><i class="iku-prog-fill is-' + _esc(tone) + '" style="width:' + barW + '%;"></i></div>' : '') +
             '</button>';
@@ -9068,15 +9068,15 @@
         (isRo ? (' \u00b7 Sumber: ' + srcLbl) : (' \u00b7 ' + (iku.triwulanLabel || '')));
       var roHtml = isRo
         ? ('<span id="ov-iku-ro-actions" class="iku-ro-actions">' +
-            '<button type="button" class="iku-link-btn" id="btn-ov-iku-refresh" data-no-ico onclick="_ovRefreshIku()">Segarkan</button>' +
-            '<a class="iku-link-btn iku-src-link" id="lnk-ov-iku-source" href="' + _esc(iku.sourceUrl || '#') + '" target="_blank" rel="noopener">Buka Sumber</a>' +
-            '</span>')
+          '<button type="button" class="iku-link-btn" id="btn-ov-iku-refresh" data-no-ico onclick="_ovRefreshIku()">Segarkan</button>' +
+          '<a class="iku-link-btn iku-src-link" id="lnk-ov-iku-source" href="' + _esc(iku.sourceUrl || '#') + '" target="_blank" rel="noopener">Buka Sumber</a>' +
+          '</span>')
         : '';
       footEl.innerHTML =
         '<div class="iku-brief-foot-info">' + _esc(footInfo) + '</div>' +
         '<div class="iku-brief-foot-acts ctl-row ctl-sm">' +
-          roHtml +
-          '<button type="button" class="iku-link-btn is-primary" data-no-ico onclick="_ikuOpenDetailModal()">Rincian Lengkap</button>' +
+        roHtml +
+        '<button type="button" class="iku-link-btn is-primary" data-no-ico onclick="_ikuOpenDetailModal()">Rincian Lengkap</button>' +
         '</div>';
     }
 
@@ -9290,8 +9290,8 @@
             '<td class="table-num' + (twActive === 'TW4' ? ' is-active-tw' : '') + '">' + _esc(_ikuFmtNum(it.targetTw4)) + '</td>' +
             '<td class="table-num">' + realHtml + '</td>' +
             '<td>' +
-              '<span class="iku-pct-pill is-' + _esc(tone) + '">' + _esc(pillText) + '</span>' +
-              (it.hasRealisasi ? '<div class="iku-prog-track mt-xs"><i class="iku-prog-fill is-' + _esc(tone) + '" style="width:' + barW + '%;"></i></div>' : '') +
+            '<span class="iku-pct-pill is-' + _esc(tone) + '">' + _esc(pillText) + '</span>' +
+            (it.hasRealisasi ? '<div class="iku-prog-track mt-xs"><i class="iku-prog-fill is-' + _esc(tone) + '" style="width:' + barW + '%;"></i></div>' : '') +
             '</td>' +
             '</tr>';
         }).join('');
@@ -9377,7 +9377,7 @@
       if (isLocked) {
         lockActs.innerHTML = canUnlock
           ? ('<input type="text" id="iku-m-unlock-reason" class="n-input" style="max-width:340px;" placeholder="Alasan pembukaan kunci (min. 5 karakter)">' +
-             '<button type="button" class="btn-outline" id="btn-iku-unlock" onclick="_ikuToggleLock(false)">Buka Kunci TW</button>')
+            '<button type="button" class="btn-outline" id="btn-iku-unlock" onclick="_ikuToggleLock(false)">Buka Kunci TW</button>')
           : '<span class="td-sub">Hanya Direktur atau Superadmin yang dapat membuka kunci cut-off final.</span>';
       } else {
         lockActs.innerHTML = (canLock && d.terisiCount > 0)
@@ -9609,7 +9609,7 @@
         '<div class="tv-top-right">' +
         '<span class="tv-sync-badge" id="tv-sync-badge">Memuat sinkronisasi\u2026</span>' +
         '<span class="tv-clock" id="tv-clock-wib">--:--:-- WIB</span>' +
-        '<button type="button" class="tv-exit-btn" id="btn-exit-tv-mode" data-no-ico onclick="_exitTvMode()">Keluar Mode TV</button>' +
+        '<button type="button" class="tv-exit-btn" id="btn-exit-tv-mode" data-no-ico onclick="_exitTvMode()">Keluar Present</button>' +
         '</div>' +
         '</div>' +
         '<div class="tv-kpi-row" id="tv-kpi-row">' +
