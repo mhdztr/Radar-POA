@@ -50,6 +50,7 @@ var SHEET_TX = SHEET_PUSAT;
 // ===========================================================================
 var SHEET_SIKAP = {
   TATA_USAHA:        'TX_TataUsaha',
+  ANGGARAN_RO:       'TX_Anggaran_RO',
   PAKET_PROGRES:     'TX_Paket_Progres',
   PEGAWAI:           'TX_TU_Pegawai',
   PEGAWAI_MASTER:    'Master_Pegawai_POA',

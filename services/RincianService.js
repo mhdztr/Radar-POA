@@ -665,7 +665,96 @@ function _rcAnggaran(ctx) {
 
   var sp2dPct = _rcPct(sp2dYtd, paguTotal, 1);
   var akrualPct = _rcPct(akrYtd, paguTotal, 1);
+  var sisaSp2d = paguTotal - sp2dYtd;
+  var ketersediaanDana = paguTotal - akrYtd;
   var belumCair = Math.max(0, akrYtd - sp2dYtd);
+
+  // Rincian RO / Output / Komponen (TX_Anggaran_RO)
+  var roRes = { rows: [] };
+  try {
+    if (typeof SHEET_SIKAP !== 'undefined' && SHEET_SIKAP.ANGGARAN_RO) {
+      roRes = _rcReadSatCached(keys, SHEET_SIKAP.ANGGARAN_RO, true) || { rows: [] };
+    }
+  } catch (eRo) {
+    roRes = { rows: [] };
+  }
+  var roAll = roRes.rows || [];
+  var endYm = (ctx.months && ctx.months.length)
+    ? ctx.months[ctx.months.length - 1]
+    : _rcYmd(ctx.range.endDate).substring(0, 7);
+  var roMonthsMap = {};
+  roAll.forEach(function (r) {
+    var b = String(r['Bulan'] || '').trim();
+    if (/^\d{4}-\d{2}$/.test(b)) roMonthsMap[b] = true;
+  });
+  var roMonths = Object.keys(roMonthsMap).sort();
+  var roMonthsLeq = roMonths.filter(function (m) { return !endYm || m <= endYm; });
+  var targetRoBulan = roMonthsLeq.length ? roMonthsLeq[roMonthsLeq.length - 1] : '';
+
+  var roSectionRows = [];
+  var roOutputTop = [];
+  var sumberLabels = { REGULER: 'Reguler', ABT: 'ABT', MIXED: 'Reguler & ABT' };
+  var kegLabels = {
+    '2350': '2350 \u00B7 Pengendalian Operasi',
+    '2352': '2352 \u00B7 Pemantauan SDKP',
+    '2355': '2355 \u00B7 Dukungan Manajemen'
+  };
+
+  if (targetRoBulan) {
+    roAll.forEach(function (r, idx) {
+      if (String(r['Bulan'] || '').trim() !== targetRoBulan) return;
+      var keg = String(r['KodeKegiatan'] || '').trim() || 'Lainnya';
+      var kodeRO = String(r['KodeRO'] || '').trim();
+      var level = String(r['Level'] || 'OUTPUT').toUpperCase().trim();
+      var nama = String(r['NamaUraian'] || '').trim();
+      var sumberRaw = String(r['SumberDana'] || 'REGULER').toUpperCase().trim();
+      var sumberLabel = sumberLabels[sumberRaw] || 'Reguler';
+      var paguR = _rcNum(r['PaguAnggaran']);
+      var sp2dR = _rcNum(r['RealisasiSP2D']);
+      var akruR = _rcNum(r['RealisasiAkrual']);
+      var keterR = (r['KetersediaanDana'] !== '' && r['KetersediaanDana'] !== undefined && r['KetersediaanDana'] !== null)
+        ? _rcNum(r['KetersediaanDana'])
+        : (paguR - akruR);
+      var pctS = _rcPct(sp2dR, paguR, 2);
+      var pctA = _rcPct(akruR, paguR, 2);
+      var kegDisp = kegLabels[keg] || keg;
+      var uraianDisp = level === 'KOMPONEN' ? ('\u00B7 ' + nama) : nama;
+
+      roSectionRows.push({
+        _id: String(r['RowID'] || (targetRoBulan + '-' + kodeRO + '-' + idx)),
+        _sortIdx: idx,
+        kode: kodeRO,
+        uraian: uraianDisp,
+        kegiatan: kegDisp,
+        sumber: sumberLabel,
+        pagu: paguR,
+        sp2d: sp2dR,
+        pctSp2d: pctS,
+        akrual: akruR,
+        pctAkrual: pctA,
+        ketersediaan: keterR,
+        _detail: [
+          ['Bulan Cut-Off', _rcMonthLabel(targetRoBulan)],
+          ['Kode Kegiatan', kegDisp],
+          ['Kode Output / Komponen', kodeRO],
+          ['Uraian', nama],
+          ['Level', level === 'KOMPONEN' ? 'Sub-Komponen' : 'Rincian Output'],
+          ['Sumber Dana', sumberLabel],
+          ['Pagu Anggaran', _rcFmtRp(paguR)],
+          ['Realisasi SP2D', _rcFmtRp(sp2dR) + ' (' + _dashFmtDecId(pctS, 2) + '%)'],
+          ['Realisasi Akrual', _rcFmtRp(akruR) + ' (' + _dashFmtDecId(pctA, 2) + '%)'],
+          ['Ketersediaan Dana', _rcFmtRp(keterR)]
+        ]
+      });
+
+      if (level === 'OUTPUT') {
+        roOutputTop.push({ kode: kodeRO, nama: nama, pagu: paguR, sp2d: sp2dR, akrual: akruR });
+      }
+    });
+  }
+
+  roOutputTop.sort(function (a, b) { return b.pagu - a.pagu; });
+  var top8Outputs = roOutputTop.slice(0, 8);
 
   var endMonthCount = Math.max(1, ctx.range.endDate.getMonth() + 1);
   var rataBulan = sp2dYtd / endMonthCount;
@@ -758,43 +847,91 @@ function _rcAnggaran(ctx) {
   var mingguanLim = _rcLimitRows(weeklyRows, function (a, b) { return b.dikirim.localeCompare(a.dikirim); });
   var revisiLim = _rcLimitRows(revisiRows, function (a, b) { return b.tanggal.localeCompare(a.tanggal); });
 
-  return {
-    title: 'Rincian Anggaran',
-    source: { label: 'SIKAP', tone: 'sikap', connected: true, note: '' },
-    summary: [
-      { label: 'Pagu Total', value: paguTotal, fmt: 'rp', sub: 'Reguler Rp ' + _dashCompact(paguReg) + ' \u00B7 ABT Rp ' + _dashCompact(paguAbt), tone: 'sikap' },
-      { label: 'Realisasi SP2D', value: sp2dPct, fmt: 'pct', sub: 'Rp ' + _dashCompact(sp2dYtd) + ' s.d. bulan ini', tone: 'sikap' },
-      { label: 'Realisasi Akrual', value: akrualPct, fmt: 'pct', sub: 'Rp ' + _dashCompact(akrYtd) + ' s.d. bulan ini', tone: 'info' },
-      { label: 'Tagihan Belum Cair', value: belumCair, fmt: 'rp', sub: 'Selisih Akrual dan SP2D', tone: gapPoin > RC_THRESHOLD.GAP_AKRUAL_POIN ? 'warn' : 'neut' },
-      { label: 'Proyeksi Akhir Tahun', value: proyeksiPct, fmt: 'pct', sub: 'Laju rata-rata ' + endMonthCount + ' bulan', tone: proyeksiPct < RC_THRESHOLD.PROYEKSI_MIN_PCT ? 'warn' : 'ok' }
-    ],
-    findings: _rcSortFindings(findings),
-    charts: [
-      {
-        id: 'ang-kum',
-        title: 'Kumulatif Realisasi vs Pagu',
-        type: 'line',
-        fmt: 'rp',
-        labels: monthLabels,
-        datasets: [
-          { label: 'SP2D Kumulatif', data: kumSp2dSeries, tone: 'sikap' },
-          { label: 'Akrual Kumulatif', data: kumAkrSeries, tone: 'primary', dashed: true },
-          { label: 'Pagu Total', data: paguSeries, tone: 'neut', dashed: true }
-        ]
-      },
-      {
-        id: 'ang-sumber',
-        title: 'SP2D per Sumber Dana',
-        type: 'stack',
-        fmt: 'rp',
-        labels: monthLabels,
-        datasets: [
-          { label: 'Reguler', data: sp2dRegSeries, tone: 'sikap' },
-          { label: 'ABT', data: sp2dAbtSeries, tone: 'brass' }
-        ]
-      }
-    ],
-    sections: [
+  var charts = [
+    {
+      id: 'ang-kum',
+      title: 'Kumulatif Realisasi vs Pagu',
+      type: 'line',
+      fmt: 'rp',
+      labels: monthLabels,
+      datasets: [
+        { label: 'SP2D Kumulatif', data: kumSp2dSeries, tone: 'sikap' },
+        { label: 'Akrual Kumulatif', data: kumAkrSeries, tone: 'primary', dashed: true },
+        { label: 'Pagu Total', data: paguSeries, tone: 'neut', dashed: true }
+      ]
+    },
+    {
+      id: 'ang-sumber',
+      title: 'SP2D per Sumber Dana',
+      type: 'stack',
+      fmt: 'rp',
+      labels: monthLabels,
+      datasets: [
+        { label: 'Reguler', data: sp2dRegSeries, tone: 'sikap' },
+        { label: 'ABT', data: sp2dAbtSeries, tone: 'brass' }
+      ]
+    }
+  ];
+  if (top8Outputs.length > 0) {
+    charts.push({
+      id: 'ang-output',
+      title: 'Serapan per Output Utama (' + _rcMonthLabel(targetRoBulan) + ')',
+      type: 'hbar',
+      fmt: 'rp',
+      labels: top8Outputs.map(function (o) {
+        var lbl = o.kode + ' ' + o.nama;
+        return lbl.length > 34 ? lbl.substring(0, 33) + '\u2026' : lbl;
+      }),
+      datasets: [
+        { label: 'Pagu', data: top8Outputs.map(function (o) { return o.pagu; }), tone: 'neut' },
+        { label: 'Realisasi SP2D', data: top8Outputs.map(function (o) { return o.sp2d; }), tone: 'sikap' },
+        { label: 'Realisasi Akrual', data: top8Outputs.map(function (o) { return o.akrual; }), tone: 'brass' }
+      ]
+    });
+  }
+
+  var sections = [];
+  if (roSectionRows.length > 0) {
+    var kegOptions = [];
+    var kegSeen = {};
+    roSectionRows.forEach(function (r) {
+      if (!kegSeen[r.kegiatan]) { kegSeen[r.kegiatan] = true; kegOptions.push(r.kegiatan); }
+    });
+    var sumberOptions = [];
+    var sSeen = {};
+    roSectionRows.forEach(function (r) {
+      if (!sSeen[r.sumber]) { sSeen[r.sumber] = true; sumberOptions.push(r.sumber); }
+    });
+    sections.push({
+      id: 'rincian_ro',
+      title: 'Rincian per Kegiatan, Output & Komponen (' + _rcMonthLabel(targetRoBulan) + ')',
+      desc: 'Rincian pagu, realisasi SP2D, akrual, dan ketersediaan dana per kegiatan dan output',
+      columns: [
+        { key: 'kode', label: 'Kode', type: 'text', align: 'left' },
+        { key: 'uraian', label: 'Kegiatan / Output / Komponen', type: 'text', align: 'left' },
+        { key: 'kegiatan', label: 'Kegiatan', type: 'text', align: 'left' },
+        { key: 'sumber', label: 'Sumber Dana', type: 'badge', align: 'center' },
+        { key: 'pagu', label: 'Pagu Anggaran', type: 'rp', align: 'right' },
+        { key: 'sp2d', label: 'Realisasi SP2D', type: 'rp', align: 'right' },
+        { key: 'pctSp2d', label: '% SP2D', type: 'pct', align: 'right' },
+        { key: 'akrual', label: 'Realisasi Akrual', type: 'rp', align: 'right' },
+        { key: 'pctAkrual', label: '% Akrual', type: 'pct', align: 'right' },
+        { key: 'ketersediaan', label: 'Ketersediaan Dana', type: 'rp', align: 'right' }
+      ],
+      rows: roSectionRows,
+      filters: [
+        { key: 'kegiatan', label: 'Kegiatan', options: kegOptions },
+        { key: 'sumber', label: 'Sumber Dana', options: sumberOptions }
+      ],
+      defaultSort: { key: '_sortIdx', dir: 'asc' },
+      searchKeys: ['kode', 'uraian', 'kegiatan'],
+      exportName: 'rincian-anggaran-ro-' + targetRoBulan,
+      truncated: false,
+      totalRows: roSectionRows.length
+    });
+  }
+
+  sections.push(
       {
         id: 'bulanan',
         title: 'Rekap Bulanan',
@@ -859,7 +996,22 @@ function _rcAnggaran(ctx) {
         truncated: revisiLim.truncated,
         totalRows: revisiLim.totalRows
       }
+  );
+
+  return {
+    title: 'Rincian Anggaran',
+    source: { label: 'SIKAP', tone: 'sikap', connected: true, note: '' },
+    summary: [
+      { label: 'Pagu Total', value: paguTotal, fmt: 'rp', sub: 'Reguler Rp ' + _dashCompact(paguReg) + ' \u00B7 ABT Rp ' + _dashCompact(paguAbt), tone: 'sikap' },
+      { label: 'Realisasi SP2D', value: sp2dPct, fmt: 'pct', sub: 'Rp ' + _dashCompact(sp2dYtd) + ' \u00B7 Sisa Rp ' + _dashCompact(sisaSp2d), tone: 'sikap' },
+      { label: 'Realisasi Akrual', value: akrualPct, fmt: 'pct', sub: 'Rp ' + _dashCompact(akrYtd) + ' s.d. bulan ini', tone: 'info' },
+      { label: 'Ketersediaan Dana', value: ketersediaanDana, fmt: 'rp', sub: 'Sisa pagu setelah komitmen akrual', tone: ketersediaanDana < 0 ? 'warn' : 'ok' },
+      { label: 'Tagihan Belum Cair', value: belumCair, fmt: 'rp', sub: 'Selisih Akrual dan SP2D', tone: gapPoin > RC_THRESHOLD.GAP_AKRUAL_POIN ? 'warn' : 'neut' },
+      { label: 'Proyeksi Akhir Tahun', value: proyeksiPct, fmt: 'pct', sub: 'Laju rata-rata ' + endMonthCount + ' bulan', tone: proyeksiPct < RC_THRESHOLD.PROYEKSI_MIN_PCT ? 'warn' : 'ok' }
     ],
+    findings: _rcSortFindings(findings),
+    charts: charts,
+    sections: sections,
     matrix: null
   };
 }

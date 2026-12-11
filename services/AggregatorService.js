@@ -400,7 +400,11 @@ function _aggIngestSikap(range, ytdRange, weekRange, months) {
   }
 
   var tuRows = tuRes.rows || [];
-  var latestTu = _aggLatestByTimestamp(tuRows);
+  var tuUpToEnd = tuRows.filter(function (r) {
+    var ts = new Date(r['Timestamp']);
+    return !isNaN(ts.getTime()) && ts <= ytdRange.endDate;
+  });
+  var latestTu = _aggLatestByTimestamp(tuUpToEnd.length > 0 ? tuUpToEnd : tuRows);
   var paguReguler = latestTu ? _aggNum(latestTu['PaguReguler']) : 0;
   var paguABT     = latestTu ? _aggNum(latestTu['PaguABT'])     : 0;
   var paguTotal   = paguReguler + paguABT;
@@ -418,14 +422,14 @@ function _aggIngestSikap(range, ytdRange, weekRange, months) {
       var lSp2d = _aggNum(r['RealisasiSP2D_Minggu']);
       var lAkru = _aggNum(r['RealisasiAkrual_Minggu']);
 
-      if (sReg > 0 || sAbt > 0) {
+      if (sReg !== 0 || sAbt !== 0) {
         sp2dReg += sReg;
         sp2dAbt += sAbt;
       } else {
         sp2dReg += lSp2d;
       }
 
-      if (aReg > 0 || aAbt > 0) {
+      if (aReg !== 0 || aAbt !== 0) {
         akruReg += aReg;
         akruAbt += aAbt;
       } else {
@@ -444,7 +448,9 @@ function _aggIngestSikap(range, ytdRange, weekRange, months) {
     return tuRows.reduce(function (acc, r) {
       var mk = _aggMonthKey(r['Timestamp']) || (String(r['Periode'] || '').length >= 7 ? String(r['Periode']).substring(0, 7) : '');
       if (mk !== m) return acc;
-      var val = (_aggNum(r['RealisasiSP2D_Reguler_Minggu']) + _aggNum(r['RealisasiSP2D_ABT_Minggu'])) || _aggNum(r['RealisasiSP2D_Minggu']);
+      var sReg = _aggNum(r['RealisasiSP2D_Reguler_Minggu']);
+      var sAbt = _aggNum(r['RealisasiSP2D_ABT_Minggu']);
+      var val = (sReg !== 0 || sAbt !== 0) ? (sReg + sAbt) : _aggNum(r['RealisasiSP2D_Minggu']);
       return acc + val;
     }, 0);
   });
@@ -452,9 +458,61 @@ function _aggIngestSikap(range, ytdRange, weekRange, months) {
     return tuRows.reduce(function (acc, r) {
       var mk = _aggMonthKey(r['Timestamp']) || (String(r['Periode'] || '').length >= 7 ? String(r['Periode']).substring(0, 7) : '');
       if (mk !== m) return acc;
-      var val = (_aggNum(r['RealisasiAkrual_Reguler_Minggu']) + _aggNum(r['RealisasiAkrual_ABT_Minggu'])) || _aggNum(r['RealisasiAkrual_Minggu']);
+      var aReg = _aggNum(r['RealisasiAkrual_Reguler_Minggu']);
+      var aAbt = _aggNum(r['RealisasiAkrual_ABT_Minggu']);
+      var val = (aReg !== 0 || aAbt !== 0) ? (aReg + aAbt) : _aggNum(r['RealisasiAkrual_Minggu']);
       return acc + val;
     }, 0);
+  });
+
+  // ── Rincian RO / Output per Kegiatan (TX_Anggaran_RO) ──
+  var roRes = (typeof SHEET_SIKAP !== 'undefined' && SHEET_SIKAP.ANGGARAN_RO)
+    ? readSatelliteRows(keys, SHEET_SIKAP.ANGGARAN_RO, true)
+    : { rows: [] };
+  var roRowsAll = roRes.rows || [];
+  var endYm = _aggMonthKey(ytdRange.endDate) || (months.length ? months[months.length - 1] : '');
+  var roMonthsSet = {};
+  roRowsAll.forEach(function (r) {
+    var b = String(r['Bulan'] || '').trim();
+    if (/^\d{4}-\d{2}$/.test(b)) roMonthsSet[b] = true;
+  });
+  var roMonths = Object.keys(roMonthsSet).sort();
+  var roMonthsLeq = roMonths.filter(function (m) { return !endYm || m <= endYm; });
+  var roLatestBulan = roMonthsLeq.length ? roMonthsLeq[roMonthsLeq.length - 1] : '';
+
+  var kegNames = {
+    '2350': 'Pengendalian Operasi Armada Pengawasan',
+    '2352': 'Pemantauan Sumber Daya Kelautan dan Perikanan',
+    '2355': 'Dukungan Manajemen Direktorat POA'
+  };
+  var kegBuckets = {};
+  var kegOrder = [];
+  if (roLatestBulan) {
+    roRowsAll.forEach(function (r) {
+      if (String(r['Bulan'] || '').trim() !== roLatestBulan) return;
+      if (String(r['Level'] || 'OUTPUT').toUpperCase().trim() !== 'OUTPUT') return;
+      var keg = String(r['KodeKegiatan'] || '').trim() || 'LAINNYA';
+      if (!kegBuckets[keg]) {
+        kegBuckets[keg] = { kode: keg, nama: kegNames[keg] || ('Kegiatan ' + keg), pagu: 0, sp2d: 0, akrual: 0 };
+        kegOrder.push(keg);
+      }
+      kegBuckets[keg].pagu += _aggNum(r['PaguAnggaran']);
+      kegBuckets[keg].sp2d += _aggNum(r['RealisasiSP2D']);
+      kegBuckets[keg].akrual += _aggNum(r['RealisasiAkrual']);
+    });
+  }
+  var kegiatanSummary = kegOrder.map(function (keg) {
+    var b = kegBuckets[keg];
+    return {
+      kode: b.kode,
+      nama: b.nama,
+      pagu: b.pagu,
+      sp2d: b.sp2d,
+      akrual: b.akrual,
+      sp2dPct: b.pagu > 0 ? _aggRound(b.sp2d / b.pagu * 100, 2) : 0,
+      akrualPct: b.pagu > 0 ? _aggRound(b.akrual / b.pagu * 100, 2) : 0,
+      ketersediaanDana: b.pagu - b.akrual
+    };
   });
 
   // ── Paket Pengadaan ──
@@ -547,10 +605,13 @@ function _aggIngestSikap(range, ytdRange, weekRange, months) {
       realisasiAkrual: realAkrual,
       sisaSP2D: paguTotal - realSP2D,
       sisaAkrual: paguTotal - realAkrual,
+      ketersediaanDana: paguTotal - realAkrual,
       sp2dPct: sp2dPct,
       akrualPct: akrualPct,
       sp2dMonthly: sp2dMonthly,
-      akrualMonthly: akrualMonthly
+      akrualMonthly: akrualMonthly,
+      roLatestBulan: roLatestBulan,
+      kegiatanSummary: kegiatanSummary
     },
     paket: {
       totalPaket: pktRows.length,
@@ -583,8 +644,9 @@ function _aggEmptyAnggaran(months) {
     paguReguler: 0, paguABT: 0, paguTotal: 0,
     realisasiSP2D_Reguler: 0, realisasiSP2D_ABT: 0, realisasiSP2D: 0,
     realisasiAkrual_Reguler: 0, realisasiAkrual_ABT: 0, realisasiAkrual: 0,
-    sisaSP2D: 0, sisaAkrual: 0, sp2dPct: 0, akrualPct: 0,
-    sp2dMonthly: zeros, akrualMonthly: zeros
+    sisaSP2D: 0, sisaAkrual: 0, ketersediaanDana: 0, sp2dPct: 0, akrualPct: 0,
+    sp2dMonthly: zeros, akrualMonthly: zeros,
+    roLatestBulan: '', kegiatanSummary: []
   };
 }
 
