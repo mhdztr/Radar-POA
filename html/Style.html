@@ -7876,10 +7876,10 @@
   }
 
   /* =========================================================
-     MODUL IKU CUT-OFF TRIWULAN (FASE 2 R-1)
+     MODUL IKU CUT-OFF TRIWULAN (FASE 2 R-1 — BRIEF + DETAIL)
      ========================================================= */
   .iku-panel-card {
-    padding: 18px 20px;
+    padding: 14px 18px;
   }
 
   .iku-panel-hd {
@@ -7888,7 +7888,7 @@
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
   }
 
   .iku-panel-title-wrap {
@@ -7899,7 +7899,7 @@
   }
 
   .iku-panel-actions {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
@@ -7909,23 +7909,23 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 4px 10px;
+    padding: 3px 10px;
     border-radius: 999px;
     font-size: 12px;
-    font-weight: 600;
-    background: #E8F5F1;
-    color: #0F766E;
-    border: 1px solid #BFE3D8;
+    font-weight: 500;
+    background: var(--sem-pos-bg, #DCFCE7);
+    color: var(--sem-pos-ink, #052E16);
+    border: 1px solid rgba(21, 128, 61, 0.22);
   }
 
   .iku-badge-draft {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 4px 10px;
+    padding: 3px 10px;
     border-radius: 999px;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 500;
     background: #FEF3C7;
     color: #92400E;
     border: 1px solid #FDE68A;
@@ -7934,8 +7934,8 @@
   .iku-tw-tabs {
     display: inline-flex;
     align-items: center;
-    background: var(--n-surface-2, #F1F5F9);
-    border: 1px solid var(--n-border, #E2E8F0);
+    background: var(--bg-raised, #E6EDF2);
+    border: 1px solid var(--border-card, rgba(14, 23, 34, 0.09));
     border-radius: 8px;
     padding: 2px;
     gap: 2px;
@@ -7949,7 +7949,7 @@
     padding: 0 10px;
     border-radius: 6px;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 500;
     cursor: pointer;
     font-variant-numeric: tabular-nums;
   }
@@ -7957,98 +7957,233 @@
   .iku-tw-btn.is-active {
     background: #FFFFFF;
     color: #0E1722;
+    font-weight: 600;
     box-shadow: 0 1px 2px rgba(14, 23, 34, 0.08);
   }
 
-  .iku-summary-bar {
-    display: flex;
+  .iku-open-detail-btn {
+    display: inline-flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    padding: 10px 14px;
-    border-radius: 8px;
-    background: #F8FAFC;
-    border: 1px solid var(--n-border, #E2E8F0);
-    margin-bottom: 14px;
-    font-size: 12px;
-    color: var(--n-text-muted, #475569);
+    gap: 5px;
+    font-weight: 500;
   }
 
-  .iku-summary-bar strong {
-    color: #0E1722;
+  /* Strip metrik ringkas di atas grid highlight (clickable -> detail) */
+  .iku-brief-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    background: rgba(14, 23, 34, 0.024);
+    border: 1px solid var(--border-card, rgba(14, 23, 34, 0.09));
+    border-radius: 10px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+
+  @media (hover: hover) {
+    .iku-brief-metrics:hover {
+      border-color: var(--border-ctl, rgba(14, 23, 34, 0.2));
+    }
+  }
+
+  .iku-bm-cell {
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .iku-bm-cell+.iku-bm-cell {
+    border-left: 1px solid var(--border-rule, rgba(14, 23, 34, 0.08));
+  }
+
+  .iku-bm-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-muted, #535D68);
+  }
+
+  .iku-bm-val {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ink-primary, #14191F);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+  }
+
+  .iku-bm-sub {
+    font-size: 12px;
+    color: var(--ink-muted, #535D68);
     font-variant-numeric: tabular-nums;
   }
 
-  .iku-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-    gap: 12px;
+  .iku-bm-dots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--ink-secondary, #3E4752);
+    font-variant-numeric: tabular-nums;
   }
 
-  .iku-card {
+  .iku-bm-dot-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+
+  .iku-bm-dot-item strong {
+    font-weight: 600;
+    color: var(--ink-primary, #14191F);
+  }
+
+  .iku-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .iku-dot.is-ok {
+    background: var(--sem-pos, #15803D);
+  }
+
+  .iku-dot.is-warn {
+    background: var(--sem-warn, #B45309);
+  }
+
+  .iku-dot.is-crit {
+    background: var(--sem-crit, #B91C1C);
+  }
+
+  .iku-dot.is-neutral {
+    background: var(--bg-raised, #E6EDF2);
+  }
+
+  .iku-dot.is-muted {
+    background: var(--bg-raised, #E6EDF2);
+  }
+
+  /* Grid ringkas maksimal 4 indikator representatif (2x2 di desktop) */
+  .iku-brief-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 10px;
+  }
+
+  .iku-card.iku-brief-item {
+    width: 100%;
+    text-align: left;
+    font-family: inherit;
     background: #FFFFFF;
-    border: 1px solid var(--n-border, #E2E8F0);
+    border: 1px solid var(--border-card, rgba(14, 23, 34, 0.09));
     border-radius: 10px;
-    padding: 12px 14px;
+    padding: 10px 12px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease;
   }
 
-  .iku-card-top {
-    display: flex;
+  @media (hover: hover) {
+    .iku-card.iku-brief-item:hover {
+      background: rgba(14, 23, 34, 0.024);
+      border-color: var(--border-ctl, rgba(14, 23, 34, 0.22));
+    }
+  }
+
+  .iku-card.iku-brief-item.is-na {
+    opacity: 0.72;
+    background: rgba(14, 23, 34, 0.024);
+  }
+
+  .iku-brief-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    gap: 12px;
+    width: 100%;
+  }
+
+  .iku-brief-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
   }
 
   .iku-kode {
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
     color: #0B4F6C;
     font-variant-numeric: tabular-nums;
   }
 
+  .iku-brief-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-primary, #14191F);
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .iku-brief-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .iku-brief-val {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-secondary, #3E4752);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
   .iku-pct-pill {
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
     padding: 2px 8px;
     border-radius: 999px;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
-  .iku-pct-pill.is-ok { background: #ECFDF5; color: #047857; }
-  .iku-pct-pill.is-warn { background: #FFFBEB; color: #B45309; }
-  .iku-pct-pill.is-crit { background: #FEF2F2; color: #B91C1C; }
-  .iku-pct-pill.is-neutral { background: #F1F5F9; color: #475569; }
-
-  .iku-nama {
-    font-size: 13px;
-    font-weight: 600;
-    color: #0E1722;
-    line-height: 1.35;
+  .iku-pct-pill.is-ok {
+    background: var(--sem-pos-bg, #DCFCE7);
+    color: var(--sem-pos-ink, #052E16);
   }
 
-  .iku-meta-row {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 12px;
-    color: var(--n-text-muted, #64748B);
-    font-variant-numeric: tabular-nums;
+  .iku-pct-pill.is-warn {
+    background: var(--sem-warn-bg, #FEF3C7);
+    color: var(--sem-warn-ink, #78350F);
   }
 
-  .iku-meta-row strong {
-    font-size: 15px;
-    color: #0E1722;
+  .iku-pct-pill.is-crit {
+    background: var(--sem-crit-bg, #FEE2E2);
+    color: var(--sem-crit-ink, #7F1D1D);
+  }
+
+  .iku-pct-pill.is-neutral {
+    background: var(--bg-raised, #E6EDF2);
+    color: var(--ink-secondary, #3E4752);
   }
 
   .iku-prog-track {
     width: 100%;
-    height: 6px;
-    background: #E2E8F0;
+    height: 4px;
+    background: var(--bg-raised, #E6EDF2);
     border-radius: 999px;
     overflow: hidden;
   }
@@ -8057,22 +8192,81 @@
     display: block;
     height: 100%;
     border-radius: 999px;
-    background: #0F766E;
+    background: var(--sem-pos, #15803D);
   }
 
-  .iku-prog-fill.is-warn { background: #D97706; }
-  .iku-prog-fill.is-crit { background: #DC2626; }
-  .iku-prog-fill.is-neutral { background: #94A3B8; }
+  .iku-prog-fill.is-warn {
+    background: var(--sem-warn, #B45309);
+  }
 
-  .iku-card.is-na {
-    opacity: 0.72;
-    background: var(--bg-subtle, #F8FAFC);
+  .iku-prog-fill.is-crit {
+    background: var(--sem-crit, #B91C1C);
+  }
+
+  .iku-prog-fill.is-neutral {
+    background: var(--bg-raised, #E6EDF2);
+  }
+
+  /* Footer brief + aksi sumber/detail */
+  .iku-brief-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-rule, rgba(14, 23, 34, 0.08));
+    font-size: 12px;
+    color: var(--ink-muted, #535D68);
+  }
+
+  .iku-brief-foot-info {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .iku-brief-foot-acts {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .iku-link-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--ctl-h-sm);
+    padding: 0 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-card, #E2E8F0);
+    background: #FFFFFF;
+    color: var(--ink-secondary, #3E4752);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+  }
+
+  .iku-link-btn.is-primary {
+    color: #0B4F6C;
+    font-weight: 600;
+  }
+
+  @media (hover: hover) {
+    .iku-link-btn:hover {
+      background: rgba(14, 23, 34, 0.024);
+      border-color: var(--border-ctl, rgba(14, 23, 34, 0.22));
+      color: var(--ink-primary, #14191F);
+    }
   }
 
   .iku-ro-actions {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
   }
 
   .iku-src-link {
@@ -8085,8 +8279,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 12px;
+    gap: 6px;
   }
 
   .iku-filter-chip {
@@ -8094,10 +8287,12 @@
     background: var(--bg-surface, #FFFFFF);
     color: var(--ink-secondary, #475569);
     border-radius: 999px;
-    padding: 4px 12px;
-    font-size: var(--fs-sm);
+    height: var(--ctl-h-sm);
+    padding: 0 12px;
+    font-size: 12px;
     font-weight: 500;
     cursor: pointer;
+    font-variant-numeric: tabular-nums;
   }
 
   .iku-filter-chip.is-active {
@@ -8107,10 +8302,129 @@
     font-weight: 600;
   }
 
-  .iku-note {
+  /* =========================================================
+     MODAL DETAIL IKU LENGKAP (#modal-iku-detail)
+     ========================================================= */
+  .iku-detail-modal {
+    max-width: 1080px;
+    width: min(1080px, calc(100vw - 32px));
+  }
+
+  .iku-d-head-acts .n-iconbtn-x {
+    width: var(--ctl-h-sm);
+    height: var(--ctl-h-sm);
+    padding: 0;
+  }
+
+  .iku-d-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .iku-d-kpi {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #F8FAFC;
+    border: 1px solid var(--border-card, #E2E8F0);
+  }
+
+  .iku-d-kpi-lbl {
     font-size: 12px;
-    color: #475569;
+    color: var(--ink-muted, #535D68);
+    margin-bottom: 2px;
+  }
+
+  .iku-d-kpi-val {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ink-primary, #14191F);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .iku-d-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+
+  .iku-d-search {
+    max-width: 240px;
+    height: var(--ctl-h-sm);
+    font-size: 12px;
+    padding: 0 10px;
+  }
+
+  .iku-d-count {
+    font-size: 12px;
+    color: var(--ink-muted, #535D68);
+    margin-bottom: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .iku-d-table th.is-active-tw,
+  .iku-d-table td.is-active-tw {
+    background: var(--accent-radar-soft, #E1EFF5);
+    color: #0B4F6C;
+    font-weight: 600;
+  }
+
+  .iku-d-table tr.is-na {
+    opacity: 0.68;
+  }
+
+  .iku-d-table tr.is-highlighted td {
+    background: var(--accent-radar-soft, #E1EFF5);
+  }
+
+  .iku-d-name {
+    font-weight: 500;
+    color: var(--ink-primary, #14191F);
     line-height: 1.35;
+    min-width: 220px;
+  }
+
+  .mt-xs {
+    margin-top: 4px;
+  }
+
+  .iku-d-foot {
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .iku-d-foot-meta {
+    font-size: 12px;
+    color: var(--ink-muted, #535D68);
+  }
+
+  @media (max-width: 768px) {
+    .iku-brief-metrics {
+      grid-template-columns: 1fr;
+    }
+
+    .iku-bm-cell+.iku-bm-cell {
+      border-left: none;
+      border-top: 1px solid var(--border-rule, rgba(14, 23, 34, 0.08));
+    }
+
+    .iku-brief-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .iku-d-kpi-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .iku-d-search {
+      max-width: none;
+      width: 100%;
+    }
   }
 
   .iku-m-controls {
@@ -8549,6 +8863,7 @@
   }
 
   @media (max-width: 720px) {
+
     .pk-kv-grid,
     .md-import-stats {
       grid-template-columns: 1fr;

@@ -423,21 +423,41 @@ test('5. Playwright E2E: #overview 17 IKU (TW1/TW4 switcher + tombol read-only) 
     await page.goto(`http://127.0.0.1:${port}/#overview`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#ov-iku-grid .iku-card', { timeout: 10000 });
 
-    // Default TW4 -> all 17 IKU visible, Kelola button hidden, Read-Only buttons visible
-    assert.equal(await page.locator('#ov-iku-grid .iku-card').count(), 17);
+    // Default TW4 -> brief view shows 4 representative IKU cards, Detail button shows all 17
+    assert.equal(await page.locator('#ov-iku-grid .iku-card').count(), 4);
+    assert.equal(await page.locator('#btn-ov-iku-detail').isVisible(), true);
+    assert.match(await page.textContent('#btn-ov-iku-detail'), /Lihat Semua \(17\)/);
     assert.equal(await page.locator('#btn-ov-iku-manage').isVisible(), false);
     assert.equal(await page.locator('#btn-ov-iku-refresh').isVisible(), true);
     assert.equal(await page.locator('#lnk-ov-iku-source').isVisible(), true);
     assert.match(await page.textContent('#ov-iku-status-badge'), /Read-Only/i);
-    assert.match(await page.textContent('#ov-iku-summary'), /Capaian Kinerja 2026\.xlsx/);
+    assert.match(await page.textContent('#ov-iku-foot'), /Capaian Kinerja 2026\.xlsx/);
 
-    // Switch to TW1 -> defaults to 7 targeted IKU, filter chip allows viewing all 17
-    await page.click('#ov-iku-tw-tabs button[data-tw="TW1"]');
+    // Click "Lihat Semua (17)" -> open detail modal with all 17 rows & TW targets
+    await page.click('#btn-ov-iku-detail');
+    await page.waitForSelector('#modal-iku-detail:not(.n-hidden) #iku-d-tbody tr', { timeout: 5000 });
+    assert.equal(await page.locator('#iku-d-tbody tr').count(), 17);
+
+    // Switch to TW1 inside detail modal -> shows all 17 with >= 10 non-targeted rows, filter chip narrows to 7
+    await page.click('#iku-d-tw-tabs button[data-tw="TW1"]');
     await page.waitForTimeout(150);
-    assert.equal(await page.locator('#ov-iku-grid .iku-card').count(), 7);
-    await page.click('#ov-iku-filter-row button:has-text("Semua IKU (17)")');
-    assert.equal(await page.locator('#ov-iku-grid .iku-card').count(), 17);
-    assert.ok((await page.locator('#ov-iku-grid .iku-card.is-na').count()) >= 10);
+    assert.equal(await page.locator('#iku-d-tbody tr').count(), 17);
+    assert.ok((await page.locator('#iku-d-tbody tr.is-na').count()) >= 10);
+    await page.click('#iku-d-filter-row button:has-text("Ditargetkan TW I (7)")');
+    assert.equal(await page.locator('#iku-d-tbody tr').count(), 7);
+
+    // Search narrows down to IKU-04
+    await page.fill('#iku-d-search', 'pesawat');
+    assert.equal(await page.locator('#iku-d-tbody tr').count(), 1);
+    assert.match(await page.textContent('#iku-d-tbody'), /IKU-04/);
+
+    // Close modal, then click first brief IKU tile -> modal re-opens highlighting clicked indicator
+    await page.click('#modal-iku-detail .iku-d-foot button:has-text("Tutup")');
+    await page.waitForSelector('#modal-iku-detail.n-hidden', { state: 'attached', timeout: 3000 });
+    await page.click('#ov-iku-grid .iku-card >> nth=0');
+    await page.waitForSelector('#modal-iku-detail:not(.n-hidden) #iku-d-tbody tr.is-highlighted', { timeout: 5000 });
+    assert.equal(await page.locator('#iku-d-tbody tr.is-highlighted').count(), 1);
+    await page.click('#modal-iku-detail .iku-d-foot button:has-text("Tutup")');
 
     // Enter Mode TV at 1920x1080 & 1366x768 -> zero-scroll
     await page.setViewportSize({ width: 1920, height: 1080 });

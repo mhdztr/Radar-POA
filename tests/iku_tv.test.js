@@ -432,9 +432,15 @@ test('7. Playwright: Overview IKU Panel & #tv Mode Layar TV zero-scroll at 1920x
     await page.waitForSelector('#ov-iku-grid .iku-card', { timeout: 10000 });
 
     const ikuCardsCount = await page.locator('#ov-iku-grid .iku-card').count();
-    assert.equal(ikuCardsCount, 5);
+    assert.equal(ikuCardsCount, 4);
     const badgeText = await page.textContent('#ov-iku-status-badge');
     assert.match(badgeText, /TW III.*Terkunci/i);
+
+    // Click "Lihat Semua (5)" -> detail modal lists all 5 seeded indicators
+    await page.click('#btn-ov-iku-detail');
+    await page.waitForSelector('#modal-iku-detail:not(.n-hidden) #iku-d-tbody tr', { timeout: 5000 });
+    assert.equal(await page.locator('#iku-d-tbody tr').count(), 5);
+    await page.click('#modal-iku-detail .iku-d-foot button:has-text("Tutup")');
 
     // Switch TW III -> TW IV on Overview
     await page.click('#ov-iku-tw-tabs button[data-tw="TW4"]');

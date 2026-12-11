@@ -698,6 +698,65 @@
     </div>
   </div>
 
+  <!-- =========================================================
+     MODAL — Detail Capaian Indikator Kinerja Utama (IKU)
+     ========================================================= -->
+  <div class="n-overlay n-hidden" id="modal-iku-detail" onclick="if(event.target===this)_ikuCloseDetailModal()">
+    <div class="n-modal nd-modal iku-detail-modal" role="dialog" aria-modal="true" aria-labelledby="iku-d-title">
+      <div class="n-modal-hd-head">
+        <div>
+          <h2 id="iku-d-title">Detail Indikator Kinerja Utama (IKU)</h2>
+          <div id="iku-d-sub" class="nd-modal-sub">Direktorat Pengendalian Operasi Armada</div>
+        </div>
+        <div class="ctl-row ctl-sm iku-d-head-acts">
+          <span id="iku-d-ro-actions" class="iku-ro-actions n-hidden">
+            <button type="button" class="btn-outline" id="btn-iku-d-refresh" data-no-ico onclick="_ovRefreshIku()">Segarkan</button>
+            <a class="btn-outline iku-src-link" id="lnk-iku-d-source" href="#" target="_blank" rel="noopener">Buka Sumber</a>
+          </span>
+          <button type="button" class="btn-outline n-hidden" id="btn-iku-d-manage" data-no-ico onclick="_ikuCloseDetailModal(); _ikuOpenModal();">Kelola / Input</button>
+          <button type="button" class="n-iconbtn-x" data-ico="x" title="Tutup" aria-label="Tutup" onclick="_ikuCloseDetailModal()"></button>
+        </div>
+      </div>
+      <div class="n-modal-hd-scroll">
+        <div id="iku-d-kpis" class="iku-d-kpi-strip"></div>
+        <div class="iku-d-toolbar">
+          <div class="iku-tw-tabs" id="iku-d-tw-tabs" role="group" aria-label="Pilih Triwulan Detail IKU">
+            <button type="button" class="iku-tw-btn" data-tw="TW1" onclick="_ikuDetailSwitchTw('TW1')">TW I</button>
+            <button type="button" class="iku-tw-btn" data-tw="TW2" onclick="_ikuDetailSwitchTw('TW2')">TW II</button>
+            <button type="button" class="iku-tw-btn" data-tw="TW3" onclick="_ikuDetailSwitchTw('TW3')">TW III</button>
+            <button type="button" class="iku-tw-btn" data-tw="TW4" onclick="_ikuDetailSwitchTw('TW4')">TW IV</button>
+          </div>
+          <div id="iku-d-filter-row" class="iku-filter-row"></div>
+          <input type="search" id="iku-d-search" class="n-input iku-d-search" placeholder="Cari kode atau indikator..." aria-label="Cari indikator IKU" oninput="_ikuDetailSetSearch(this.value)">
+        </div>
+        <div id="iku-d-count" class="iku-d-count"></div>
+        <div class="n-table-wrap">
+          <table class="n-table n-table-full iku-d-table">
+            <thead>
+              <tr>
+                <th>Kode</th>
+                <th>Indikator Kinerja Utama</th>
+                <th class="table-num" data-col-tw="TW1">TW I</th>
+                <th class="table-num" data-col-tw="TW2">TW II</th>
+                <th class="table-num" data-col-tw="TW3">TW III</th>
+                <th class="table-num" data-col-tw="TW4">TW IV</th>
+                <th class="table-num">Realisasi</th>
+                <th>Capaian</th>
+              </tr>
+            </thead>
+            <tbody id="iku-d-tbody">
+              <tr><td colspan="8" class="n-pad-muted">Memuat detail IKU&hellip;</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="ctl-row ctl-md nd-modal-foot iku-d-foot">
+        <span id="iku-d-foot-meta" class="iku-d-foot-meta"></span>
+        <button type="button" class="btn-secondary" onclick="_ikuCloseDetailModal()">Tutup</button>
+      </div>
+    </div>
+  </div>
+
   <div id="n-toaster" aria-live="polite" aria-atomic="true"></div>
 
   <?!= html_include('html/WppGeoData'); ?>
