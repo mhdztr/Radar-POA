@@ -8,28 +8,28 @@
 // NAMA SPREADSHEET
 // ===========================================================================
 var SS_NAME = {
-  MASTER:      'RadarPOA_Master_DB',
-  PUSAT:       'RadarPOA_Pusat_DB',
+  MASTER: 'RadarPOA_Master_DB',
+  PUSAT: 'RadarPOA_Pusat_DB',
   LOOKER_MART: 'RadarPOA_Looker_Mart',
-  SIKAP:       'RadarPOA_SIKAP_DB',
-  NAKHODA:     'RadarPOA_Nakhoda_DB',
-  SISTIK:      'RadarPOA_Sistik_DB',
-  SIAGA:       'RadarPOA_Siaga_DB',
-  OPERASI:     'RadarPOA_Operasi_DB'
+  SIKAP: 'RadarPOA_SIKAP_DB',
+  NAKHODA: 'RadarPOA_Nakhoda_DB',
+  SISTIK: 'RadarPOA_Sistik_DB',
+  SIAGA: 'RadarPOA_Siaga_DB',
+  OPERASI: 'RadarPOA_Operasi_DB'
 };
 
 var DEFAULT_OPERASI_SS_ID = '1CNpDiiOxG-56Tf6hzU3LiOI-oSoOoDvgV4UW06ilApM';
-var DEFAULT_IKU_SS_ID = '1eC4pYxFfACznqNEsyGT9Br63SnrGrrYp';
+var DEFAULT_IKU_SS_ID = '1xftrRTAxTiWCPXMGKkYk-PMFhamoih9BV6Mued9Sf-o';
 var DEFAULT_IKU_SHEET_NAME = 'Level 2';
-var DEFAULT_IKU_GID = '1715168813';
+var DEFAULT_IKU_GID = '202602';
 
 var SHEET_OPERASI = {
-  DATA_KAPAL:      'DATA_KAPAL',
-  DATA_RUMPON:     'DATA_RUMPON',
-  JADWAL_OPERASI:  'JADWAL_OPERASI',
+  DATA_KAPAL: 'DATA_KAPAL',
+  DATA_RUMPON: 'DATA_RUMPON',
+  JADWAL_OPERASI: 'JADWAL_OPERASI',
   REF_PELANGGARAN: 'REF_PELANGGARAN',
-  QUALITY_KAPAL:   'QUALITY_KAPAL',
-  QUALITY_RUMPON:  'QUALITY_RUMPON'
+  QUALITY_KAPAL: 'QUALITY_KAPAL',
+  QUALITY_RUMPON: 'QUALITY_RUMPON'
 };
 
 // ===========================================================================
@@ -37,10 +37,10 @@ var SHEET_OPERASI = {
 // ===========================================================================
 var SHEET_PUSAT = {
   KEGIATAN_DIREKTORAT: 'TX_KegiatanDirektorat',
-  EVIDENCE:            'TX_Evidence',
-  CACHE_SNAPSHOT:      'Cache_Snapshot_Ikhtisar',
-  MASTER_IKU:          'Master_IKU',
-  IKU_CAPAIAN:         'TX_IKU_Capaian'
+  EVIDENCE: 'TX_Evidence',
+  CACHE_SNAPSHOT: 'Cache_Snapshot_Ikhtisar',
+  MASTER_IKU: 'Master_IKU',
+  IKU_CAPAIAN: 'TX_IKU_Capaian'
 };
 
 var SHEET_TX = SHEET_PUSAT;
@@ -49,48 +49,48 @@ var SHEET_TX = SHEET_PUSAT;
 // NAMA SHEET — SATELIT SIKAP (RadarPOA_SIKAP_DB) & NAKHODA (RadarPOA_Nakhoda_DB)
 // ===========================================================================
 var SHEET_SIKAP = {
-  TATA_USAHA:        'TX_TataUsaha',
-  ANGGARAN_RO:       'TX_Anggaran_RO',
-  PAKET_PROGRES:     'TX_Paket_Progres',
-  PEGAWAI:           'TX_TU_Pegawai',
-  PEGAWAI_MASTER:    'Master_Pegawai_POA',
+  TATA_USAHA: 'TX_TataUsaha',
+  ANGGARAN_RO: 'TX_Anggaran_RO',
+  PAKET_PROGRES: 'TX_Paket_Progres',
+  PEGAWAI: 'TX_TU_Pegawai',
+  PEGAWAI_MASTER: 'Master_Pegawai_POA',
   STANDAR_PELATIHAN: 'Master_Standar_Pelatihan',
   PELATIHAN_PEGAWAI: 'TX_TU_Pelatihan_Pegawai',
-  BMN_ASET:          'TX_BMN_Aset',
-  BMN_PENGHAPUSAN:   'TX_BMN_Penghapusan',
-  MASTER_PAKET:      'Master_Paket'
+  BMN_ASET: 'TX_BMN_Aset',
+  BMN_PENGHAPUSAN: 'TX_BMN_Penghapusan',
+  MASTER_PAKET: 'Master_Paket'
 };
 
 var SHEET_NAKHODA = {
-  PENGAWAKAN_AKN:           'TX_Pengawakan_AKN',
-  PENGAWAKAN_KEGIATAN:      'TX_Pengawakan_Kegiatan',
-  KEGIATAN_PESERTA:         'TX_Kegiatan_Peserta',
-  PELATIHAN_AWAK:           'TX_Pelatihan_Awak',
-  PENUGASAN_KAPAL:          'TX_Penugasan_Kapal',
-  KONFIRMASI_MINGGUAN:      'TX_Konfirmasi_Mingguan',
-  MASTER_AWAK:              'Master_Awak',
+  PENGAWAKAN_AKN: 'TX_Pengawakan_AKN',
+  PENGAWAKAN_KEGIATAN: 'TX_Pengawakan_Kegiatan',
+  KEGIATAN_PESERTA: 'TX_Kegiatan_Peserta',
+  PELATIHAN_AWAK: 'TX_Pelatihan_Awak',
+  PENUGASAN_KAPAL: 'TX_Penugasan_Kapal',
+  KONFIRMASI_MINGGUAN: 'TX_Konfirmasi_Mingguan',
+  MASTER_AWAK: 'Master_Awak',
   MASTER_STANDAR_PELATIHAN: 'Master_Standar_Pelatihan',
-  MASTER_SAFE_MANNING:      'Master_SafeManning'
+  MASTER_SAFE_MANNING: 'Master_SafeManning'
 };
 
 // ===========================================================================
 // NAMA SHEET — MASTER & LOG
 // ===========================================================================
 var SHEET_MASTER = {
-  KAPAL:              'Kapal',
-  KAPAL_MESIN:        'Master_Kapal_Mesin',
-  KAPAL_OVERHAUL:     'TX_Kapal_Overhaul',
+  KAPAL: 'Kapal',
+  KAPAL_MESIN: 'Master_Kapal_Mesin',
+  KAPAL_OVERHAUL: 'TX_Kapal_Overhaul',
   KAWASAN_KONSERVASI: 'Kawasan_Konservasi',
-  WPP:                'WPP',
-  DIVISI:             'Divisi',
-  USERS:              'Users',
-  OPSI:               'Opsi'
+  WPP: 'WPP',
+  DIVISI: 'Divisi',
+  USERS: 'Users',
+  OPSI: 'Opsi'
 };
 
 var SHEET_LOG = {
   APPROVAL_QUEUE: 'Approval_Queue',
-  AUDIT_LOG:      'Audit_Log',
-  NOTIFICATIONS:  'Notifications'
+  AUDIT_LOG: 'Audit_Log',
+  NOTIFICATIONS: 'Notifications'
 };
 
 var SHEET_MART = {
@@ -107,63 +107,63 @@ var STD_COLS = [
 
 var ROLE = {
   SUPERADMIN: 'SUPERADMIN',
-  DIREKTUR:   'DIREKTUR',
-  KADIV:      'KADIV',
-  STAF:       'STAF'
+  DIREKTUR: 'DIREKTUR',
+  KADIV: 'KADIV',
+  STAF: 'STAF'
 };
 
 var USER_STATUS = {
-  PENDING:  'PENDING',
+  PENDING: 'PENDING',
   APPROVED: 'APPROVED',
   REJECTED: 'REJECTED',
   NONAKTIF: 'NONAKTIF'
 };
 
 var ROW_STATUS = {
-  ACTIVE:     'ACTIVE',
+  ACTIVE: 'ACTIVE',
   SUPERSEDED: 'SUPERSEDED',
-  VOID:       'VOID'
+  VOID: 'VOID'
 };
 
 var DIVISI_ID = {
-  PUSAT:  'PUSAT',
-  TU:     'DIV-TU',
-  OPS:    'DIV-OPS',
-  INTEL:  'DIV-INTEL',
+  PUSAT: 'PUSAT',
+  TU: 'DIV-TU',
+  OPS: 'DIV-OPS',
+  INTEL: 'DIV-INTEL',
   PANTAU: 'DIV-PANTAU',
-  RAWAT:  'DIV-RAWAT',
-  LOG:    'DIV-LOG',
-  AWAK:   'DIV-AWAK'
+  RAWAT: 'DIV-RAWAT',
+  LOG: 'DIV-LOG',
+  AWAK: 'DIV-AWAK'
 };
 
 var AKN_KATEGORI_LIST = ['PNS', 'P3K', 'P3K_PARUH_WAKTU', 'PJLP'];
 
 var OPSI_KODE = {
-  AMUNISI:            'AMUNISI',
-  BBM:                'BBM',
-  KOM_PERSONIL:       'KOM_PERSONIL',
-  AWAK_KATEGORI:      'AWAK_KATEGORI',
-  AWAK_SCOPE:         'AWAK_SCOPE',
-  RAWAT_LOKASI:       'RAWAT_LOKASI',
-  RAWAT_TAHAP:        'RAWAT_TAHAP',
-  RAWAT_KATEGORI:     'RAWAT_KATEGORI',
+  AMUNISI: 'AMUNISI',
+  BBM: 'BBM',
+  KOM_PERSONIL: 'KOM_PERSONIL',
+  AWAK_KATEGORI: 'AWAK_KATEGORI',
+  AWAK_SCOPE: 'AWAK_SCOPE',
+  RAWAT_LOKASI: 'RAWAT_LOKASI',
+  RAWAT_TAHAP: 'RAWAT_TAHAP',
+  RAWAT_KATEGORI: 'RAWAT_KATEGORI',
   OPS_RIKSA_KATEGORI: 'OPS_RIKSA_KATEGORI',
-  OPS_HARI_KATEGORI:  'OPS_HARI_KATEGORI',
-  KAPAL_JENIS:        'KAPAL_JENIS'
+  OPS_HARI_KATEGORI: 'OPS_HARI_KATEGORI',
+  KAPAL_JENIS: 'KAPAL_JENIS'
 };
 
 var OPSI_GROUP_LABEL = {
-  AMUNISI:            'Jenis Amunisi',
-  BBM:                'Jenis BBM',
-  KOM_PERSONIL:       'Komponen Personil',
-  AWAK_KATEGORI:      'Kategori Pengawakan',
-  AWAK_SCOPE:         'Scope Pengawakan',
-  RAWAT_LOKASI:       'Lokasi Docking',
-  RAWAT_TAHAP:        'Tahap Docking',
-  RAWAT_KATEGORI:     'Kategori Pekerjaan',
+  AMUNISI: 'Jenis Amunisi',
+  BBM: 'Jenis BBM',
+  KOM_PERSONIL: 'Komponen Personil',
+  AWAK_KATEGORI: 'Kategori Pengawakan',
+  AWAK_SCOPE: 'Scope Pengawakan',
+  RAWAT_LOKASI: 'Lokasi Docking',
+  RAWAT_TAHAP: 'Tahap Docking',
+  RAWAT_KATEGORI: 'Kategori Pekerjaan',
   OPS_RIKSA_KATEGORI: 'Kategori Riksa',
-  OPS_HARI_KATEGORI:  'Kategori Hari Operasi',
-  KAPAL_JENIS:        'Jenis Kapal'
+  OPS_HARI_KATEGORI: 'Kategori Hari Operasi',
+  KAPAL_JENIS: 'Jenis Kapal'
 };
 
 // ===========================================================================
@@ -171,7 +171,7 @@ var OPSI_GROUP_LABEL = {
 // ===========================================================================
 var EVIDENCE_ROOT_FOLDER = 'POA_Evidence_Pusat';
 var EVIDENCE_LIMIT_BYTES = {
-  FILE:  15 * 1024 * 1024,
+  FILE: 15 * 1024 * 1024,
   VIDEO: 50 * 1024 * 1024
 };
 
@@ -222,8 +222,8 @@ function utils_normPangkalanLabel(raw) {
   var s = String(raw === null || raw === undefined ? '' : raw).replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (!s) return '';
   return s.replace(/\bStasiun\s+PSDKP\b/gi, 'Pangkalan PSDKP')
-          .replace(/^Stasiun\s+/i, 'Pangkalan ')
-          .replace(/\bCIlacap\b/g, 'Cilacap');
+    .replace(/^Stasiun\s+/i, 'Pangkalan ')
+    .replace(/\bCIlacap\b/g, 'Cilacap');
 }
 
 function utils_findUptPangkalan(rawText) {
@@ -248,27 +248,27 @@ function utils_findUptPangkalan(rawText) {
 // PROPERTI KEY — PropertiesService
 // ===========================================================================
 var PROP_KEY = {
-  MASTER_SS_ID:        'MASTER_SS_ID',
-  PUSAT_SS_ID:         'PUSAT_SS_ID',
-  LOG_SS_ID:           'LOG_SS_ID',
-  LOOKER_MART_SS_ID:    'LOOKER_MART_SS_ID',
-  LOOKER_TRIGGER_ID:    'LOOKER_TRIGGER_ID',
-  LOOKER_MART_LAST_SYNC:'LOOKER_MART_LAST_SYNC',
-  SIKAP_SS_ID:          'SIKAP_SS_ID',
-  TU_SS_ID:            'TU_SS_ID',
-  NAKHODA_SS_ID:       'NAKHODA_SS_ID',
-  AWAK_SS_ID:          'AWAK_SS_ID',
-  SISTIK_SS_ID:        'SISTIK_SS_ID',
-  SIAGA_SS_ID:         'SIAGA_SS_ID',
-  OPERASI_SS_ID:       'OPERASI_SS_ID',
-  IKU_SS_ID:           'IKU_SS_ID',
-  INTEL_SS_ID:         'INTEL_SS_ID',
-  PANTAU_SS_ID:        'PANTAU_SS_ID',
-  SETUP_COMPLETED:     'SETUP_COMPLETED',
-  CARTO_API_KEY:         'CARTO_API_KEY',
-  REMINDER_TRIGGER_ID:   'REMINDER_TRIGGER_ID',
+  MASTER_SS_ID: 'MASTER_SS_ID',
+  PUSAT_SS_ID: 'PUSAT_SS_ID',
+  LOG_SS_ID: 'LOG_SS_ID',
+  LOOKER_MART_SS_ID: 'LOOKER_MART_SS_ID',
+  LOOKER_TRIGGER_ID: 'LOOKER_TRIGGER_ID',
+  LOOKER_MART_LAST_SYNC: 'LOOKER_MART_LAST_SYNC',
+  SIKAP_SS_ID: 'SIKAP_SS_ID',
+  TU_SS_ID: 'TU_SS_ID',
+  NAKHODA_SS_ID: 'NAKHODA_SS_ID',
+  AWAK_SS_ID: 'AWAK_SS_ID',
+  SISTIK_SS_ID: 'SISTIK_SS_ID',
+  SIAGA_SS_ID: 'SIAGA_SS_ID',
+  OPERASI_SS_ID: 'OPERASI_SS_ID',
+  IKU_SS_ID: 'IKU_SS_ID',
+  INTEL_SS_ID: 'INTEL_SS_ID',
+  PANTAU_SS_ID: 'PANTAU_SS_ID',
+  SETUP_COMPLETED: 'SETUP_COMPLETED',
+  CARTO_API_KEY: 'CARTO_API_KEY',
+  REMINDER_TRIGGER_ID: 'REMINDER_TRIGGER_ID',
   WARM_CACHE_TRIGGER_ID: 'WARM_CACHE_TRIGGER_ID',
-  WARM_CACHE_LAST_RUN:   'WARM_CACHE_LAST_RUN'
+  WARM_CACHE_LAST_RUN: 'WARM_CACHE_LAST_RUN'
 };
 
 function getCartoApiKey() {
@@ -282,23 +282,23 @@ function utils_getCartoKey() {
 function getSpreadsheetIds() {
   var props = PropertiesService.getScriptProperties();
   var masterId = props.getProperty(PROP_KEY.MASTER_SS_ID);
-  var pusatId  = props.getProperty(PROP_KEY.PUSAT_SS_ID);
-  var logId    = props.getProperty(PROP_KEY.LOG_SS_ID);
+  var pusatId = props.getProperty(PROP_KEY.PUSAT_SS_ID);
+  var logId = props.getProperty(PROP_KEY.LOG_SS_ID);
   var resolvedMaster = masterId || pusatId || null;
-  var resolvedPusat  = pusatId || masterId || null;
+  var resolvedPusat = pusatId || masterId || null;
 
   return {
-    masterId:     resolvedMaster,
-    pusatId:      resolvedPusat,
-    transaksiId:  resolvedPusat,
-    logId:        logId || resolvedMaster || null,
+    masterId: resolvedMaster,
+    pusatId: resolvedPusat,
+    transaksiId: resolvedPusat,
+    logId: logId || resolvedMaster || null,
     lookerMartId: props.getProperty(PROP_KEY.LOOKER_MART_SS_ID) || null,
-    sikapId:      props.getProperty(PROP_KEY.SIKAP_SS_ID) || props.getProperty(PROP_KEY.TU_SS_ID) || null,
-    nakhodaId:    props.getProperty(PROP_KEY.NAKHODA_SS_ID) || props.getProperty(PROP_KEY.AWAK_SS_ID) || null,
-    sistikId:     props.getProperty(PROP_KEY.SISTIK_SS_ID) || null,
-    siagaId:      props.getProperty(PROP_KEY.SIAGA_SS_ID) || null,
-    operasiId:    props.getProperty(PROP_KEY.OPERASI_SS_ID) || null,
-    ikuId:        props.getProperty(PROP_KEY.IKU_SS_ID) || null
+    sikapId: props.getProperty(PROP_KEY.SIKAP_SS_ID) || props.getProperty(PROP_KEY.TU_SS_ID) || null,
+    nakhodaId: props.getProperty(PROP_KEY.NAKHODA_SS_ID) || props.getProperty(PROP_KEY.AWAK_SS_ID) || null,
+    sistikId: props.getProperty(PROP_KEY.SISTIK_SS_ID) || null,
+    siagaId: props.getProperty(PROP_KEY.SIAGA_SS_ID) || null,
+    operasiId: props.getProperty(PROP_KEY.OPERASI_SS_ID) || null,
+    ikuId: props.getProperty(PROP_KEY.IKU_SS_ID) || null
   };
 }
 
@@ -308,94 +308,94 @@ function getSpreadsheetIds() {
 var RC_DOMAINS = ['anggaran', 'pengadaan', 'bmn', 'awak', 'armada', 'operasi', 'kegiatan', 'kepatuhan'];
 
 var RC_THRESHOLD = {
-  DEVIASI_PAKET_POIN:  10,
-  GAP_AKRUAL_POIN:     5,
-  PROYEKSI_MIN_PCT:    95,
-  SERTIFIKAT_HARI:     90,
-  KONTRAK_HARI:        90,
-  VERIFIKASI_HARI:     365,
-  PAJAK_HARI:          30,
-  PAKET_TELAT_BULAN:   6,
-  PAKET_KRITIS_BULAN:  10,
-  PAKET_KRITIS_FISIK:  50,
-  PAKET_KRITIS_HARI:   14,
-  MAX_ROWS:            2000,
-  KEPATUHAN_MINGGU:    8
+  DEVIASI_PAKET_POIN: 10,
+  GAP_AKRUAL_POIN: 5,
+  PROYEKSI_MIN_PCT: 95,
+  SERTIFIKAT_HARI: 90,
+  KONTRAK_HARI: 90,
+  VERIFIKASI_HARI: 365,
+  PAJAK_HARI: 30,
+  PAKET_TELAT_BULAN: 6,
+  PAKET_KRITIS_BULAN: 10,
+  PAKET_KRITIS_FISIK: 50,
+  PAKET_KRITIS_HARI: 14,
+  MAX_ROWS: 2000,
+  KEPATUHAN_MINGGU: 8
 };
 
 var RC_LABEL = {
   TAHAP_PAKET: {
-    PERSIAPAN:   'Persiapan',
-    PEMILIHAN:   'Pemilihan Penyedia',
-    KONTRAK:     'Kontrak',
+    PERSIAPAN: 'Persiapan',
+    PEMILIHAN: 'Pemilihan Penyedia',
+    KONTRAK: 'Kontrak',
     PELAKSANAAN: 'Pelaksanaan',
-    BAST:        'Serah Terima',
-    SELESAI:     'Selesai'
+    BAST: 'Serah Terima',
+    SELESAI: 'Selesai'
   },
   JENIS_PENGADAAN: {
-    BARANG:       'Barang',
-    KONSTRUKSI:   'Konstruksi',
-    KONSULTANSI:  'Konsultansi',
+    BARANG: 'Barang',
+    KONSTRUKSI: 'Konstruksi',
+    KONSULTANSI: 'Konsultansi',
     JASA_LAINNYA: 'Jasa Lainnya'
   },
   KONDISI: {
-    BAIK:         'Baik',
+    BAIK: 'Baik',
     RUSAK_RINGAN: 'Rusak Ringan',
-    RUSAK_BERAT:  'Rusak Berat'
+    RUSAK_BERAT: 'Rusak Berat'
   },
   STATUS_ASET: {
-    AKTIF:             'Aktif',
+    AKTIF: 'Aktif',
     DALAM_PENGHAPUSAN: 'Dalam Penghapusan',
-    DIHAPUS:           'Dihapus'
+    DIHAPUS: 'Dihapus'
   },
   TAHAP_HAPUS: {
-    DRAFT_USULAN:         'Draf Usulan',
-    SURAT_USULAN:         'Surat Usulan',
+    DRAFT_USULAN: 'Draf Usulan',
+    SURAT_USULAN: 'Surat Usulan',
     PERSETUJUAN_KEMENKEU: 'Persetujuan Kemenkeu',
-    SK_PENGHAPUSAN:       'SK Penghapusan',
-    BAST_SELESAI:         'Selesai',
-    DITOLAK:              'Ditolak'
+    SK_PENGHAPUSAN: 'SK Penghapusan',
+    BAST_SELESAI: 'Selesai',
+    DITOLAK: 'Ditolak'
   },
   ALASAN_HAPUS: {
-    RUSAK_BERAT:      'Rusak Berat',
-    KADALUWARSA:      'Kedaluwarsa',
-    HILANG:           'Hilang',
-    HIBAH:            'Hibah',
+    RUSAK_BERAT: 'Rusak Berat',
+    KADALUWARSA: 'Kedaluwarsa',
+    HILANG: 'Hilang',
+    HIBAH: 'Hibah',
     PENJUALAN_LELANG: 'Penjualan Lelang'
   },
   KATEGORI_PEG: {
-    PNS:             'PNS',
-    P3K:             'PPPK',
+    PNS: 'PNS',
+    P3K: 'PPPK',
     P3K_PARUH_WAKTU: 'PPPK Paruh Waktu',
-    PJLP:            'PJLP',
-    MAGANG:          'Magang'
+    PJLP: 'PJLP',
+    MAGANG: 'Magang'
   },
   RUMPUN: {
-    DEK:       'Dek',
-    MESIN:     'Mesin',
+    DEK: 'Dek',
+    MESIN: 'Mesin',
     PENUNJANG: 'Penunjang'
   },
   PENEMPATAN: {
-    PUSAT_POA:         'Organik Pusat',
+    PUSAT_POA: 'Organik Pusat',
     DIPERBANTUKAN_UPT: 'Diperbantukan UPT'
   },
   STATUS_AKTIF: {
-    AKTIF:         'Aktif',
-    CUTI:          'Cuti',
+    AKTIF: 'Aktif',
+    CUTI: 'Cuti',
     TUGAS_BELAJAR: 'Tugas Belajar',
     MUTASI_KELUAR: 'Mutasi Keluar',
-    PENSIUN:       'Pensiun',
-    NONAKTIF:      'Nonaktif'
+    PENSIUN: 'Pensiun',
+    NONAKTIF: 'Nonaktif'
   },
   JENIS_KEG_AWAK: {
-    PELATIHAN_TEKNIS:   'Pelatihan Teknis',
-    SERTIFIKASI_LAUT:   'Sertifikasi Laut',
-    PENYEGARAN_TAKTIK:  'Penyegaran Taktik',
+    PELATIHAN_TEKNIS: 'Pelatihan Teknis',
+    SERTIFIKASI_LAUT: 'Sertifikasi Laut',
+    PENYEGARAN_TAKTIK: 'Penyegaran Taktik',
     PEMBINAAN_DISIPLIN: 'Pembinaan Disiplin'
   },
   STATUS_TAKTIS: {
-    OPERASIONAL:    'Operasional di Laut',
+    OPERASIONAL: 'Operasional di Laut',
     SIAP_PANGKALAN: 'Siap di Pangkalan',
-    GALANGAN:       'Pemeliharaan Galangan'
+    GALANGAN: 'Pemeliharaan Galangan'
   }
 };

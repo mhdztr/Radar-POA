@@ -290,7 +290,7 @@ function _ikuResolveExternalFileId() {
     var val = String(props.getProperty(propKey) || '').trim();
     if (val === '__DISABLED__') return '';
     if (val) return val;
-  } catch (e) {}
+  } catch (e) { }
   return (typeof DEFAULT_IKU_SS_ID !== 'undefined') ? String(DEFAULT_IKU_SS_ID || '').trim() : '';
 }
 
@@ -301,7 +301,7 @@ function _ikuReadExternalSource(fileId, forceRefresh) {
     try {
       var cached = CacheService.getScriptCache().get(cacheKey);
       if (cached) return JSON.parse(cached);
-    } catch (eCacheGet) {}
+    } catch (eCacheGet) { }
   }
 
   var prefSheet = (typeof DEFAULT_IKU_SHEET_NAME !== 'undefined' && DEFAULT_IKU_SHEET_NAME)
@@ -328,8 +328,9 @@ function _ikuReadExternalSource(fileId, forceRefresh) {
           var vals = sheet.getLastRow() > 0 ? sheet.getDataRange().getValues() : [];
           payload = {
             fileId: fileId,
-            fileName: typeof ss.getName === 'function' ? String(ss.getName() || '') : 'Spreadsheet IKU',
+            fileName: typeof ss.getName === 'function' ? String(ss.getName() || '') : 'RadarPOA — Capaian Kinerja IKU 2026',
             sheetName: sheet.getName(),
+            sheetGid: typeof sheet.getSheetId === 'function' ? String(sheet.getSheetId()) : '',
             sourceMode: 'GSHEET_READONLY',
             updatedAt: _ikuFmtIso(new Date()),
             rows: vals.map(function (r) {
@@ -347,7 +348,7 @@ function _ikuReadExternalSource(fileId, forceRefresh) {
 
   // Jalur 2: File Excel (.xlsx) di Google Drive via DriveApp + Utilities.unzip (100% read-only)
   if (!payload && typeof DriveApp !== 'undefined' && typeof DriveApp.getFileById === 'function' &&
-      typeof Utilities !== 'undefined' && typeof Utilities.unzip === 'function') {
+    typeof Utilities !== 'undefined' && typeof Utilities.unzip === 'function') {
     try {
       var file = DriveApp.getFileById(fileId);
       if (file) {
@@ -370,7 +371,7 @@ function _ikuReadExternalSource(fileId, forceRefresh) {
           var lu = typeof file.getLastUpdated === 'function' ? file.getLastUpdated() : null;
           payload = {
             fileId: fileId,
-            fileName: typeof file.getName === 'function' ? String(file.getName() || 'Capaian Kinerja 2026.xlsx') : 'Capaian Kinerja 2026.xlsx',
+            fileName: typeof file.getName === 'function' ? String(file.getName() || 'Capaian Kinerja IKU 2026') : 'Capaian Kinerja IKU 2026',
             sheetName: parsed.sheetName,
             sourceMode: 'XLSX_DRIVE_READONLY',
             updatedAt: lu ? _ikuFmtIso(lu) : _ikuFmtIso(new Date()),
@@ -386,7 +387,7 @@ function _ikuReadExternalSource(fileId, forceRefresh) {
   if (payload) {
     try {
       CacheService.getScriptCache().put(cacheKey, JSON.stringify(payload), 600);
-    } catch (eCachePut) {}
+    } catch (eCachePut) { }
   }
   return payload;
 }
@@ -399,24 +400,35 @@ function _ikuDetectExternalColumns(aoa) {
 
   for (var r = 0; r < Math.min(aoa.length, 15); r++) {
     var row = aoa[r] || [];
+    var foundNamaCol = -1;
+    var hasTw1 = false;
     for (var c = 0; c < row.length; c++) {
       var cell = _ikuCleanText(row[c]).toUpperCase();
-      if (cell.indexOf('INDIKATOR KINERJA') !== -1) {
-        hdrIdx = r;
-        colNama = c;
-        break;
+      if (foundNamaCol === -1 && cell.indexOf('INDIKATOR KINERJA') !== -1) {
+        foundNamaCol = c;
+      }
+      if (_ikuNormalizeTw(cell) === 'TW1') {
+        hasTw1 = true;
       }
     }
-    if (hdrIdx !== -1) break;
+    if (foundNamaCol !== -1 && hasTw1) {
+      hdrIdx = r;
+      colNama = foundNamaCol;
+      break;
+    }
   }
   if (hdrIdx === -1) return null;
 
   var hRow = aoa[hdrIdx] || [];
+  var colCatatan = -1;
+  var colTindakLanjut = -1;
   var twHits = { TW1: [], TW2: [], TW3: [], TW4: [] };
   for (var c2 = 0; c2 < hRow.length; c2++) {
     var lbl = _ikuCleanText(hRow[c2]).toUpperCase();
     if (lbl === 'NO') colNo = c2;
     else if (lbl === 'SATUAN') colSatuan = c2;
+    else if (lbl === 'CATATAN') colCatatan = c2;
+    else if (lbl === 'TINDAK LANJUT') colTindakLanjut = c2;
     var twTok = _ikuNormalizeTw(lbl);
     if (twTok) twHits[twTok].push(c2);
   }
@@ -431,7 +443,9 @@ function _ikuDetectExternalColumns(aoa) {
     colNama: colNama,
     colSatuan: colSatuan,
     targetCols: targetCols,
-    capCols: capCols
+    capCols: capCols,
+    colCatatan: colCatatan,
+    colTindakLanjut: colTindakLanjut
   };
 }
 
@@ -448,6 +462,7 @@ function _ikuBuildSummaryFromExternal(ext, tahun, requestedTw) {
     var nama = _ikuCleanText(row[cols.colNama]);
     if (!nama) continue;
     var noNum = _ikuParseNumberNullable(row[cols.colNo]);
+    if (noNum === null && /^(TOTAL|RINGKASAN|RATA-RATA|JUMLAH)\b/i.test(nama)) continue;
     var seq = noNum !== null ? Math.round(noNum) : (rawItems.length + 1);
     var padSeq = (seq < 10 ? '0' : '') + String(seq);
     var satuan = _ikuCleanText(row[cols.colSatuan]) || '%';
@@ -463,6 +478,8 @@ function _ikuBuildSummaryFromExternal(ext, tahun, requestedTw) {
       TW3: _ikuParseNumberNullable(row[cols.capCols.TW3]),
       TW4: _ikuParseNumberNullable(row[cols.capCols.TW4])
     };
+    var catatanRaw = cols.colCatatan >= 0 ? _ikuCleanText(row[cols.colCatatan]) : '';
+    var tindakLanjutRaw = cols.colTindakLanjut >= 0 ? _ikuCleanText(row[cols.colTindakLanjut]) : '';
     rawItems.push({
       ikuId: 'IKU-' + y + '-' + padSeq,
       kodeIku: 'IKU-' + padSeq,
@@ -470,6 +487,8 @@ function _ikuBuildSummaryFromExternal(ext, tahun, requestedTw) {
       satuan: satuan,
       targets: targets,
       caps: caps,
+      catatan: catatanRaw,
+      tindakLanjut: tindakLanjutRaw,
       urutan: seq
     });
   }
@@ -478,9 +497,15 @@ function _ikuBuildSummaryFromExternal(ext, tahun, requestedTw) {
   var availableTriwulan = _IKU_TW_LIST.map(function (tw) {
     var targetCnt = 0;
     var filledCnt = 0;
+    var tercapaiTwCnt = 0;
     for (var i = 0; i < rawItems.length; i++) {
-      if (rawItems[i].targets[tw] !== null) targetCnt++;
-      if (rawItems[i].caps[tw] !== null) filledCnt++;
+      var tgtV = rawItems[i].targets[tw];
+      var capV = rawItems[i].caps[tw];
+      if (tgtV !== null) targetCnt++;
+      if (capV !== null) filledCnt++;
+      if (capV !== null && tgtV !== null && tgtV > 0 && _ikuRound((capV / tgtV) * 100, 1) >= 95) {
+        tercapaiTwCnt++;
+      }
     }
     var st = filledCnt > 0 ? 'LIVE_READONLY' : 'MENUNGGU_CAPAIAN';
     return {
@@ -493,6 +518,7 @@ function _ikuBuildSummaryFromExternal(ext, tahun, requestedTw) {
       tanggalCutOffLabel: _ikuFmtDateId(_ikuDefaultCutOff(y, tw)),
       targetCount: targetCnt,
       count: filledCnt,
+      tercapaiCount: tercapaiTwCnt,
       lockedBy: '',
       lockedAt: ''
     };
@@ -556,9 +582,14 @@ function _ikuBuildSummaryFromExternal(ext, tahun, requestedTw) {
       }
     }
 
-    var catatan = '';
-    if (!hasTgt && !hasReal) catatan = 'Tidak ditargetkan pada ' + _ikuTwRoman(twAktif);
-    else if (hasTgt && !hasReal) catatan = 'Menunggu input capaian pada spreadsheet sumber';
+    var catatanParts = [];
+    if (it.catatan) catatanParts.push(it.catatan);
+    if (it.tindakLanjut) catatanParts.push('Tindak lanjut: ' + it.tindakLanjut);
+    var catatan = catatanParts.join(' \u00b7 ');
+    if (!catatan) {
+      if (!hasTgt && !hasReal) catatan = 'Tidak ditargetkan pada ' + _ikuTwRoman(twAktif);
+      else if (hasTgt && !hasReal) catatan = 'Menunggu input capaian pada spreadsheet sumber';
+    }
 
     return {
       ikuId: it.ikuId,
@@ -577,22 +608,23 @@ function _ikuBuildSummaryFromExternal(ext, tahun, requestedTw) {
       statusWarna: warna,
       statusCutOff: 'LIVE_READONLY',
       catatanAnalisis: catatan,
+      tindakLanjut: it.tindakLanjut || '',
       picDivisi: 'PUSAT',
-      sumberManual: ext.fileName || 'Capaian Kinerja 2026',
+      sumberManual: ext.fileName || 'Capaian Kinerja IKU 2026',
       urutan: it.urutan
     };
   });
 
   var rataPct = countPct > 0 ? _ikuRound(sumPct / countPct, 1) : 0;
   var cutOffIso = activeMeta.tanggalCutOff || _ikuDefaultCutOff(y, twAktif);
-  var gid = (typeof DEFAULT_IKU_GID !== 'undefined' && DEFAULT_IKU_GID) ? DEFAULT_IKU_GID : '1715168813';
+  var gid = ext.sheetGid || ((typeof DEFAULT_IKU_GID !== 'undefined' && DEFAULT_IKU_GID) ? DEFAULT_IKU_GID : '202602');
 
   return {
     tahun: y,
     isReadOnly: true,
     sourceMode: 'EXTERNAL_READONLY',
     sourceFileId: ext.fileId,
-    sourceFileName: ext.fileName || 'Capaian Kinerja 2026.xlsx',
+    sourceFileName: ext.fileName || 'Capaian Kinerja IKU 2026',
     sourceSheetName: ext.sheetName || 'Level 2',
     sourceUrl: 'https://docs.google.com/spreadsheets/d/' + ext.fileId + '/edit?gid=' + gid + '#gid=' + gid,
     sourceUpdatedAt: ext.updatedAt || '',
@@ -792,6 +824,19 @@ function _ikuComputeSummary(tahun, requestedTw, forceRefresh) {
       lockedBy = String(sample['LockedBy'] || '');
       lockedAt = String(sample['LockedAt'] || '');
     }
+    var tercapaiTw = 0;
+    var tgtField = 'Target' + tw;
+    mRows.forEach(function (m) {
+      var r = map[String(m['IkuID'] || '')];
+      if (!r) return;
+      var hasR = (r['Realisasi'] !== '' && r['Realisasi'] !== null && r['Realisasi'] !== undefined);
+      if (!hasR) return;
+      var tVal = _ikuNum(m[tgtField]);
+      var pVal = (r['PersenCapaian'] !== '' && r['PersenCapaian'] !== undefined)
+        ? _ikuRound(_ikuNum(r['PersenCapaian']), 1)
+        : (tVal > 0 ? _ikuRound((_ikuNum(r['Realisasi']) / tVal) * 100, 1) : 0);
+      if (pVal >= 95) tercapaiTw++;
+    });
     return {
       triwulan: tw,
       shortLabel: _ikuTwShort(tw),
@@ -800,7 +845,9 @@ function _ikuComputeSummary(tahun, requestedTw, forceRefresh) {
       statusLabel: _ikuStatusCutOffLabel(status),
       tanggalCutOff: tanggalCutOff,
       tanggalCutOffLabel: _ikuFmtDateId(tanggalCutOff),
+      targetCount: mRows.length,
       count: keys.length,
+      tercapaiCount: tercapaiTw,
       lockedBy: lockedBy,
       lockedAt: lockedAt
     };
@@ -843,8 +890,8 @@ function _ikuComputeSummary(tahun, requestedTw, forceRefresh) {
     var realisasi = hasReal ? _ikuNum(row['Realisasi']) : null;
     var pct = hasReal
       ? (row['PersenCapaian'] !== '' && row['PersenCapaian'] !== undefined
-          ? _ikuRound(_ikuNum(row['PersenCapaian']), 1)
-          : (targetTw > 0 ? _ikuRound((realisasi / targetTw) * 100, 1) : 0))
+        ? _ikuRound(_ikuNum(row['PersenCapaian']), 1)
+        : (targetTw > 0 ? _ikuRound((realisasi / targetTw) * 100, 1) : 0))
       : null;
 
     var warna = 'neutral';

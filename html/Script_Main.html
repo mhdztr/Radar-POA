@@ -1726,7 +1726,7 @@
       '<div class="n-card iku-panel-card">' +
       '<div class="iku-board">' +
       '<div id="ov-iku-summary" class="iku-board-lead">' +
-      '<div class="iku-lead-hd"><div class="iku-lead-title">Capaian IKU</div><span id="ov-iku-status-badge" class="iku-status-meta">Memuat cut-off\u2026</span></div>' +
+      '<div class="iku-lead-hd"><div class="iku-lead-title">Capaian IKU</div></div>' +
       '<div class="iku-lead-sub">Memuat data IKU Direktorat POA\u2026</div>' +
       '</div>' +
       '<div class="iku-board-main">' +
@@ -8981,22 +8981,23 @@
     var sumEl = document.getElementById('ov-iku-summary');
     if (sumEl) {
       var avgPct = Number(iku.rataCapaianPct) || 0;
-      var statusText = isRo
-        ? 'Sinkron otomatis'
-        : ('Cut-off ' + twShort + ' \u00b7 ' + (iku.statusCutOffLabel || (locked ? 'Terkunci' : 'Draf')));
-      var statusCls = 'iku-status-meta' + (!locked && !isRo ? ' is-draft' : '');
+      var tercapai = Number(iku.tercapaiCount) || 0;
+      var statusBadgeHtml = '';
+      if (!isRo) {
+        var statusText = 'Cut-off ' + twShort + ' \u00b7 ' + (iku.statusCutOffLabel || (locked ? 'Terkunci' : 'Draf'));
+        var statusCls = 'iku-status-meta' + (!locked ? ' is-draft' : '');
+        statusBadgeHtml = '<span id="ov-iku-status-badge" class="' + _esc(statusCls) + '">' + _esc(statusText) + '</span>';
+      }
 
-      var leadLbl = (terisi > 0 ? 'Rata-rata capaian ' : 'Target ') + twShort;
-      var heroHtml = terisi > 0
-        ? ('<div class="iku-hero-val">' + _esc(_ikuFmtPct(avgPct)) + '%</div>')
-        : ('<div class="iku-hero-val">' + _idNum(ditargetkan) + '<span class="iku-hero-unit"> / ' + _idNum(allItems.length) + ' IKU</span></div>');
+      var leadLbl = 'IKU tercapai ' + twShort;
+      var heroHtml = '<div class="iku-hero-val">' + _idNum(tercapai) + '<span class="iku-hero-unit"> / ' + _idNum(ditargetkan) + ' IKU</span></div>';
 
       var subMetaParts = [];
       if (terisi > 0) {
-        subMetaParts.push(_idNum(terisi) + '/' + _idNum(ditargetkan) + ' terisi');
-        if (Number(iku.tercapaiCount) > 0) subMetaParts.push(_idNum(iku.tercapaiCount) + ' tercapai');
+        subMetaParts.push('Rata-rata ' + _ikuFmtPct(avgPct) + '%');
         if (Number(iku.perhatianCount) > 0) subMetaParts.push(_idNum(iku.perhatianCount) + ' perhatian');
         if (Number(iku.kritisCount) > 0) subMetaParts.push(_idNum(iku.kritisCount) + ' kritis');
+        if (iku.tanggalCutOffLabel) subMetaParts.push('Cut-off ' + iku.tanggalCutOffLabel);
       } else {
         subMetaParts.push('Belum ada realisasi');
         if (iku.tanggalCutOffLabel) subMetaParts.push('Cut-off ' + iku.tanggalCutOffLabel);
@@ -9005,27 +9006,29 @@
       var qKeys = ['TW1', 'TW2', 'TW3', 'TW4'];
       var qCounts = qKeys.map(function (qk) {
         var qm = twMetaMap[qk];
-        if (qm && qm.targetCount !== undefined && qm.targetCount !== null) return Number(qm.targetCount) || 0;
+        if (qm && qm.tercapaiCount !== undefined && qm.tercapaiCount !== null) return Number(qm.tercapaiCount) || 0;
         if (qm && qm.count !== undefined && qm.count !== null) return Number(qm.count) || 0;
-        return ditargetkan;
+        return 0;
       });
       var maxQ = Math.max.apply(null, qCounts.concat([1]));
-      var qBarsHtml = '<div class="iku-qbars" role="group" aria-label="Sebaran target IKU per triwulan">' +
+      var qBarsHtml = '<div class="iku-qbars" role="group" aria-label="Sebaran IKU tercapai per triwulan">' +
         qKeys.map(function (qk, qi) {
           var qm = twMetaMap[qk] || {};
           var valCnt = qCounts[qi];
-          var hPct = Math.max(18, Math.round((valCnt / maxQ) * 100));
+          var tgtCnt = (qm.targetCount !== undefined && qm.targetCount !== null) ? Number(qm.targetCount) : ditargetkan;
+          var isZero = valCnt === 0;
+          var hPct = isZero ? 0 : Math.max(22, Math.round((valCnt / maxQ) * 100));
           var isAct = (qk === twActive);
           var isFilled = Number(qm.count) > 0;
-          return '<button type="button" class="iku-qbar-btn' + (isAct ? ' is-active' : '') + (isFilled ? ' is-filled' : '') + '" onclick="_ovSwitchIkuTw(\'' + qk + '\')" title="Tampilkan ' + _esc(twShortLabels[qk]) + ': ' + _idNum(valCnt) + ' indikator">' +
+          return '<button type="button" class="iku-qbar-btn' + (isAct ? ' is-active' : '') + (isFilled ? ' is-filled' : '') + (isZero ? ' is-zero' : '') + '" onclick="_ovSwitchIkuTw(\'' + qk + '\')" title="Tampilkan ' + _esc(twShortLabels[qk]) + ': ' + _idNum(valCnt) + ' tercapai dari ' + _idNum(tgtCnt) + ' target">' +
             '<span class="iku-qbar-num">' + _idNum(valCnt) + '</span>' +
-            '<span class="iku-qbar-stage"><span class="iku-qbar-fill" style="height:' + hPct + '%;"></span></span>' +
+            '<span class="iku-qbar-stage"><span class="iku-qbar-fill"' + (isZero ? '' : (' style="height:' + hPct + '%;"')) + '></span></span>' +
             '<span class="iku-qbar-lbl">' + _esc(twShortLabels[qk]) + '</span>' +
             '</button>';
         }).join('') +
         '</div>';
 
-      var srcShort = String(iku.sourceFileName || 'Capaian Kinerja').replace(/\.xlsx?$/i, '').trim();
+      var srcShort = String(iku.sourceFileName || 'Capaian Kinerja IKU 2026').replace(/^RadarPOA\s*[—–-]\s*/i, '').replace(/\.xlsx?$/i, '').trim();
       var utilHtml = '';
       if (isRo) {
         utilHtml = '<span id="ov-iku-ro-actions" class="iku-ro-inline">' +
@@ -9040,7 +9043,7 @@
       sumEl.innerHTML =
         '<div class="iku-lead-hd">' +
         '<div class="iku-lead-title">Capaian IKU ' + _esc(String(iku.tahun || '')) + '</div>' +
-        '<span id="ov-iku-status-badge" class="' + _esc(statusCls) + '"' + (isRo ? ' title="Tersambung baca-saja ke spreadsheet sumber"' : '') + '>' + _esc(statusText) + '</span>' +
+        statusBadgeHtml +
         '</div>' +
         '<div class="iku-lead-metric">' +
         '<div class="iku-lead-lbl">' + _esc(leadLbl) + '</div>' +
@@ -9211,7 +9214,7 @@
     var subEl = document.getElementById('iku-d-sub');
     if (subEl) {
       var srcInfo = isRo
-        ? ((iku.sourceFileName || 'Capaian Kinerja') + (iku.sourceSheetName ? (' \u00b7 Sheet ' + iku.sourceSheetName) : '') + ' \u00b7 Sinkron otomatis')
+        ? ((iku.sourceFileName || 'Capaian Kinerja IKU 2026') + (iku.sourceSheetName ? (' \u00b7 Sheet ' + iku.sourceSheetName) : ''))
         : (iku.triwulanLabel || '');
       subEl.textContent = 'Direktorat POA \u00b7 ' + srcInfo;
     }
@@ -9231,19 +9234,19 @@
       twTabs[i].classList.toggle('is-active', twTabs[i].getAttribute('data-tw') === twActive);
     }
 
+    var tercapaiCnt = allItems.filter(function (x) { return x.statusWarna === 'ok'; }).length;
+    var perhatianCnt = allItems.filter(function (x) { return x.statusWarna === 'warn'; }).length;
+    var kritisCnt = allItems.filter(function (x) { return x.statusWarna === 'crit'; }).length;
+    var belumCnt = allItems.filter(function (x) { return x.hasTarget !== false && !x.hasRealisasi; }).length;
+
     var kpiEl = document.getElementById('iku-d-kpis');
     if (kpiEl) {
       kpiEl.innerHTML =
         '<div class="iku-d-kpi"><div class="iku-d-kpi-lbl">Total Indikator</div><div class="iku-d-kpi-val">' + _idNum(allItems.length) + ' IKU</div></div>' +
         '<div class="iku-d-kpi"><div class="iku-d-kpi-lbl">Ditargetkan ' + _esc(twShort) + '</div><div class="iku-d-kpi-val">' + _idNum(ditargetkan) + ' / ' + _idNum(allItems.length) + '</div></div>' +
-        '<div class="iku-d-kpi"><div class="iku-d-kpi-lbl">Capaian Terisi</div><div class="iku-d-kpi-val">' + _idNum(terisi) + ' / ' + _idNum(ditargetkan) + '</div></div>' +
+        '<div class="iku-d-kpi"><div class="iku-d-kpi-lbl">Tercapai ' + _esc(twShort) + '</div><div class="iku-d-kpi-val">' + _idNum(tercapaiCnt) + ' / ' + _idNum(ditargetkan) + '</div></div>' +
         '<div class="iku-d-kpi"><div class="iku-d-kpi-lbl">Rata-rata Capaian</div><div class="iku-d-kpi-val">' + _esc(terisi > 0 ? (_ikuFmtPct(iku.rataCapaianPct) + '%') : '\u2014') + '</div></div>';
     }
-
-    var tercapaiCnt = allItems.filter(function (x) { return x.statusWarna === 'ok'; }).length;
-    var perhatianCnt = allItems.filter(function (x) { return x.statusWarna === 'warn'; }).length;
-    var kritisCnt = allItems.filter(function (x) { return x.statusWarna === 'crit'; }).length;
-    var belumCnt = allItems.filter(function (x) { return x.hasTarget !== false && !x.hasRealisasi; }).length;
 
     var curFilter = _IKU_DETAIL_STATE.filter || 'all';
     var filterRow = document.getElementById('iku-d-filter-row');
@@ -9350,7 +9353,7 @@
     var footMeta = document.getElementById('iku-d-foot-meta');
     if (footMeta) {
       footMeta.textContent = isRo
-        ? ('Sumber sinkronisasi: ' + (iku.sourceFileName || 'Capaian Kinerja 2026.xlsx') + ' (baca-saja)')
+        ? ('Sumber sinkronisasi: ' + (iku.sourceFileName || 'Capaian Kinerja IKU 2026') + ' (baca-saja)')
         : ('Status cut-off ' + twShort + ': ' + (iku.statusCutOffLabel || 'Draf'));
     }
   }
