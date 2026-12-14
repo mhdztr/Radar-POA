@@ -324,7 +324,7 @@ function _adnSatelliteDefs() {
     { key: PROP_KEY.SISTIK_SS_ID, fallbackKey: null, label: 'Sistik — Logistik & BBM', category: 'SATELLITE' },
     { key: PROP_KEY.SIAGA_SS_ID, fallbackKey: null, label: 'Siaga — Pemeliharaan & Galangan', category: 'SATELLITE' },
     { key: PROP_KEY.OPERASI_SS_ID, fallbackKey: null, label: 'Operasi & Pemantauan Armada', category: 'SATELLITE' },
-    { key: PROP_KEY.IKU_SS_ID, fallbackKey: null, label: 'Capaian Kinerja (IKU) — Read-Only', category: 'SATELLITE' },
+    { key: PROP_KEY.IKU_SS_ID, fallbackKey: null, label: 'Capaian Kinerja (IKU) — Level 2', category: 'SATELLITE' },
     { key: PROP_KEY.LOOKER_MART_SS_ID, fallbackKey: null, label: 'Looker Studio — Data Mart Nasional', category: 'MART' }
   ];
 }
@@ -348,8 +348,19 @@ function _adnBuildSatelliteStatus(props) {
     if (!ssId && def.key === PROP_KEY.OPERASI_SS_ID && !disabled && typeof resolveSatelliteSpreadsheetId === 'function') {
       ssId = resolveSatelliteSpreadsheetId([def.key]) || '';
     }
-    if (!ssId && def.key === PROP_KEY.IKU_SS_ID && !disabled && typeof DEFAULT_IKU_SS_ID !== 'undefined') {
-      ssId = DEFAULT_IKU_SS_ID || '';
+    if (def.key === PROP_KEY.IKU_SS_ID && !disabled && typeof DEFAULT_IKU_SS_ID !== 'undefined') {
+      var defIkuId = String(DEFAULT_IKU_SS_ID || '').trim();
+      var legacyIku = (typeof LEGACY_IKU_SS_IDS !== 'undefined' && Array.isArray(LEGACY_IKU_SS_IDS)) ? LEGACY_IKU_SS_IDS : [];
+      if (ssId && defIkuId && ssId !== defIkuId && legacyIku.indexOf(ssId) !== -1) {
+        try {
+          props.setProperty(def.key, defIkuId);
+          var scMig = CacheService.getScriptCache();
+          if (scMig && typeof scMig.remove === 'function') scMig.remove('IKU_EXT_V1_' + ssId);
+        } catch (eMig) { }
+        ssId = defIkuId;
+      } else if (!ssId) {
+        ssId = defIkuId;
+      }
     }
     var connected = false;
     var spreadsheetName = '';
@@ -492,14 +503,20 @@ function admin_saveSatelliteConfig(token, params) {
           }
         }
         if (def.key === PROP_KEY.IKU_SS_ID && updatedKeys.indexOf(def.key) !== -1) {
-          try {
-            var sc = CacheService.getScriptCache();
-            if (sc && typeof sc.remove === 'function') {
-              if (prev && prev !== '__DISABLED__') sc.remove('IKU_EXT_V1_' + prev);
-              if (typeof DEFAULT_IKU_SS_ID !== 'undefined' && DEFAULT_IKU_SS_ID) sc.remove('IKU_EXT_V1_' + DEFAULT_IKU_SS_ID);
-              if (normalized) sc.remove('IKU_EXT_V1_' + normalized);
-            }
-          } catch (eCache) {}
+          if (typeof _ikuInvalidateExtCache === 'function') {
+            if (prev && prev !== '__DISABLED__') _ikuInvalidateExtCache(prev);
+            if (typeof DEFAULT_IKU_SS_ID !== 'undefined' && DEFAULT_IKU_SS_ID) _ikuInvalidateExtCache(DEFAULT_IKU_SS_ID);
+            if (normalized) _ikuInvalidateExtCache(normalized);
+          } else {
+            try {
+              var sc = CacheService.getScriptCache();
+              if (sc && typeof sc.remove === 'function') {
+                if (prev && prev !== '__DISABLED__') sc.remove('IKU_EXT_V1_' + prev);
+                if (typeof DEFAULT_IKU_SS_ID !== 'undefined' && DEFAULT_IKU_SS_ID) sc.remove('IKU_EXT_V1_' + DEFAULT_IKU_SS_ID);
+                if (normalized) sc.remove('IKU_EXT_V1_' + normalized);
+              }
+            } catch (eCache) {}
+          }
         }
       }
 

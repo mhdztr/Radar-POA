@@ -3782,34 +3782,46 @@
   .ov-ops-pill {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 2px 8px;
-    border-radius: var(--r-md);
+    gap: 6px;
+    padding: 3px 8px;
+    border-radius: var(--r-sm);
     font-size: var(--fs-sm);
     font-weight: 500;
     background-color: var(--bg-raised);
     color: var(--ink-secondary);
   }
 
-  .ov-ops-pill.is-kii {
-    background-color: var(--accent-radar-soft);
-    color: var(--accent-radar-ink);
+  .ov-ops-pill strong {
+    color: var(--ink-primary);
+    font-weight: 600;
   }
 
-  .ov-ops-pill.is-kia {
-    background-color: var(--bg-raised);
-    box-shadow: inset 0 0 0 1px rgba(185, 28, 28, 0.28);
-    color: var(--sem-crit-ink);
+  .ov-ops-pill.is-kii::before,
+  .ov-ops-pill.is-kia::before {
+    content: '';
+    width: 10px;
+    height: 3px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .ov-ops-pill.is-kii::before {
+    background-color: var(--action-primary);
+  }
+
+  .ov-ops-pill.is-kia::before {
+    background-color: var(--sem-crit);
   }
 
   .ov-ops-pill.is-rump {
-    background-color: var(--sem-warn-bg);
-    color: var(--sem-warn-ink);
+    background-color: var(--bg-raised);
+    color: var(--ink-secondary);
   }
 
   .ov-ops-ratio-bar {
     display: flex;
-    height: 7px;
+    gap: 2px;
+    height: 6px;
     border-radius: var(--r-pill);
     background-color: var(--bg-raised);
     overflow: hidden;
@@ -3817,11 +3829,13 @@
 
   .ov-ops-ratio-kii {
     background-color: var(--action-primary);
+    border-radius: var(--r-pill);
     height: 100%;
   }
 
   .ov-ops-ratio-kia {
     background-color: var(--sem-crit);
+    border-radius: var(--r-pill);
     height: 100%;
   }
 
@@ -3922,7 +3936,7 @@
     display: block;
     height: 100%;
     border-radius: var(--r-pill);
-    background-color: var(--sem-warn);
+    background-color: var(--action-primary);
   }
 
   .ov-mini-track.is-primary i {
@@ -3931,10 +3945,9 @@
 
   .ov-kia-tag {
     display: inline-block;
-    padding: 0 5px;
+    padding: 1px 6px;
     border-radius: var(--r-sm);
-    background-color: var(--bg-raised);
-    box-shadow: inset 0 0 0 1px rgba(185, 28, 28, 0.28);
+    background-color: rgba(185, 28, 28, 0.08);
     color: var(--sem-crit-ink);
     font-size: var(--fs-sm);
     font-weight: 600;
@@ -7852,11 +7865,11 @@
   .iku-board-lead {
     background: var(--action-primary, #0B4F6C);
     color: #FFFFFF;
-    padding: 18px 20px;
+    padding: 20px 24px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 14px;
+    gap: 16px;
     min-width: 0;
   }
 
@@ -7896,10 +7909,10 @@
   }
 
   .iku-hero-val {
-    font-size: 28px;
-    font-weight: 600;
-    line-height: 1.1;
-    letter-spacing: -0.02em;
+    font-size: 32px;
+    font-weight: 500;
+    line-height: 1.05;
+    letter-spacing: 0;
     color: #FFFFFF;
     font-variant-numeric: tabular-nums;
   }
@@ -7921,8 +7934,8 @@
   .iku-qbars {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
-    padding-top: 10px;
+    gap: 8px;
+    padding-top: 12px;
     border-top: 1px solid rgba(255, 255, 255, 0.16);
   }
 
@@ -7937,7 +7950,7 @@
     align-items: center;
     gap: 4px;
     font-family: inherit;
-    transition: background-color 120ms ease;
+    transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   @media (hover: hover) {
@@ -7949,14 +7962,25 @@
   .iku-qbar-num {
     font-size: 12px;
     font-weight: 500;
-    color: rgba(255, 255, 255, 0.78);
+    color: rgba(255, 255, 255, 0.85);
     font-variant-numeric: tabular-nums;
     line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .iku-qbar-den {
+    font-size: 12px;
+    font-weight: 400;
+    color: rgba(255, 255, 255, 0.62);
   }
 
   .iku-qbar-btn.is-active .iku-qbar-num {
     color: #FFFFFF;
     font-weight: 600;
+  }
+
+  .iku-qbar-btn.is-active .iku-qbar-den {
+    color: rgba(255, 255, 255, 0.8);
   }
 
   .iku-qbar-stage {
@@ -7972,7 +7996,7 @@
     width: 24px;
     border-radius: 3px 3px 1px 1px;
     background: rgba(255, 255, 255, 0.24);
-    transition: background-color 120ms ease;
+    transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .iku-qbar-btn.is-active .iku-qbar-fill {
@@ -8022,7 +8046,7 @@
     align-items: center;
     justify-content: space-between;
     cursor: pointer;
-    transition: background-color 120ms ease;
+    transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   @media (hover: hover) {
@@ -8034,7 +8058,7 @@
   .iku-lead-utils {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     flex-wrap: wrap;
     font-size: 12px;
     color: rgba(255, 255, 255, 0.78);
@@ -8043,7 +8067,7 @@
   .iku-ro-inline {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     flex-wrap: wrap;
   }
 
@@ -8064,7 +8088,7 @@
     font-weight: 500;
     text-decoration: none;
     cursor: pointer;
-    transition: color 120ms ease;
+    transition: color 140ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   @media (hover: hover) {
@@ -8087,7 +8111,7 @@
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
-    padding: 14px 18px;
+    padding: 16px 20px;
     border-bottom: 1px solid var(--border-rule, rgba(14, 23, 34, 0.065));
   }
 
@@ -8101,7 +8125,7 @@
     font-size: 12px;
     font-weight: 400;
     color: var(--ink-muted, #535D68);
-    margin-left: 6px;
+    margin-left: 8px;
     font-variant-numeric: tabular-nums;
   }
 
@@ -8120,13 +8144,13 @@
     background: transparent;
     color: var(--ink-secondary, #3E4752);
     height: var(--ctl-h-sm);
-    padding: 0 10px;
+    padding: 0 12px;
     border-radius: 4px;
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
     font-variant-numeric: tabular-nums;
-    transition: background-color 120ms ease, color 120ms ease;
+    transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .iku-tw-btn.is-active {
@@ -8169,12 +8193,12 @@
 
   .iku-mini-table th:first-child,
   .iku-mini-table td:first-child {
-    padding-left: 18px;
+    padding-left: 20px;
   }
 
   .iku-mini-table th:last-child,
   .iku-mini-table td:last-child {
-    padding-right: 18px;
+    padding-right: 20px;
   }
 
   .iku-mini-table th.is-active-tw {
@@ -8191,7 +8215,7 @@
 
   .iku-mini-table tbody tr.iku-row {
     cursor: pointer;
-    transition: background-color 120ms ease;
+    transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   @media (hover: hover) {
@@ -8201,7 +8225,7 @@
   }
 
   .iku-mini-table td {
-    padding: 10px 12px;
+    padding: 12px;
     border-bottom: 1px solid var(--border-rule, rgba(14, 23, 34, 0.065));
     color: var(--ink-secondary, #3E4752);
     font-variant-numeric: tabular-nums;
@@ -8253,19 +8277,19 @@
 
   .iku-row.iku-row-more {
     width: 100%;
-    min-height: 40px;
+    min-height: 44px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 8px 18px;
+    padding: 12px 20px;
     border: none;
     background: transparent;
     text-align: left;
     font-family: inherit;
     color: var(--ink-muted, #535D68);
     cursor: pointer;
-    transition: background-color 120ms ease;
+    transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   @media (hover: hover) {
@@ -8405,9 +8429,18 @@
     width: min(1080px, calc(100vw - 32px));
   }
 
+  .iku-d-head-acts .n-iconbtn-x,
+  .iku-d-head-acts .btn-outline {
+    height: var(--ctl-h-sm);
+    font-size: 12px;
+  }
+
+  .iku-d-head-acts .btn-outline {
+    padding: 0 12px;
+  }
+
   .iku-d-head-acts .n-iconbtn-x {
     width: var(--ctl-h-sm);
-    height: var(--ctl-h-sm);
     padding: 0;
   }
 
@@ -8420,7 +8453,7 @@
   }
 
   .iku-d-kpi {
-    padding: 10px 14px;
+    padding: 12px 16px;
     background: transparent;
   }
 
@@ -8431,7 +8464,7 @@
   .iku-d-kpi-lbl {
     font-size: 12px;
     color: var(--ink-muted, #535D68);
-    margin-bottom: 2px;
+    margin-bottom: 4px;
   }
 
   .iku-d-kpi-val {
@@ -8445,23 +8478,36 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
     flex-wrap: wrap;
-    margin-bottom: 8px;
+    margin-bottom: 12px;
   }
 
   .iku-d-search {
     max-width: 220px;
     height: var(--ctl-h-sm);
     font-size: 12px;
-    padding: 0 10px;
+    padding: 0 12px;
   }
 
   .iku-d-count {
     font-size: 12px;
     color: var(--ink-muted, #535D68);
-    margin-bottom: 8px;
+    margin-bottom: 12px;
     font-variant-numeric: tabular-nums;
+  }
+
+  .iku-d-real-val {
+    font-weight: 500;
+    color: var(--ink-primary, #14191F);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .iku-d-unit {
+    font-size: 12px;
+    color: var(--ink-muted, #535D68);
+    white-space: nowrap;
   }
 
   .iku-d-table th.is-active-tw,
@@ -8551,18 +8597,85 @@
     }
   }
 
+  .iku-manage-modal {
+    max-width: 1020px;
+    width: min(1020px, calc(100vw - 32px));
+  }
+
   .iku-m-controls {
     display: grid;
-    grid-template-columns: 110px 1fr 170px;
-    gap: 10px;
+    grid-template-columns: 112px 1fr 172px;
+    gap: 12px;
     margin-bottom: 12px;
+  }
+
+  .iku-m-controls.is-gsheet {
+    grid-template-columns: 120px minmax(0, 1fr);
+  }
+
+  .iku-d-year-sel {
+    width: 88px;
+    height: var(--ctl-h-sm);
+    padding: 0 8px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .iku-m-code {
+    white-space: nowrap;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--action-primary, #0B4F6C);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .iku-in-real {
+    width: 92px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .iku-in-note {
+    min-width: 210px;
+    width: 100%;
+  }
+
+  .iku-m-row.is-untargeted {
+    opacity: 0.62;
+  }
+
+  .iku-m-edit-btn {
+    height: var(--ctl-h-sm);
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--action-primary, #0B4F6C);
+    cursor: pointer;
+    transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @media (hover: hover) {
+    .iku-m-edit-btn:hover {
+      background: var(--accent-radar-soft, #E1EFF5);
+    }
+  }
+
+  .iku-m-add-note {
+    font-size: 12px;
+    color: var(--ink-muted, #535D68);
+    margin-bottom: 12px;
+    line-height: 1.45;
   }
 
   .iku-m-targets-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
   }
 
   .iku-m-lock-banner {
