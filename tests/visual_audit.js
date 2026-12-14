@@ -748,7 +748,7 @@ async function inspectPage(page, name) {
     const brokenImgs = imgs.filter((i) => !i.complete || i.naturalWidth === 0).map((i) => i.alt || i.src.slice(0, 40));
     const finding = document.getElementById('page-finding');
     const brokenControlRows = [];
-    document.querySelectorAll('.page-header, .topbar-actions, .filter-box, .n-tabs, .hist-actions, .ctl-row, .kt-page-toolbar, .kt-filter-group, .sec-hd-bar, .ntf-toolbar, .md-opsi-add-row, .adn-rem-row').forEach((box) => {
+    document.querySelectorAll('.page-header, .topbar-actions, .filter-box, .n-tabs, .hist-actions, .ctl-row, .kt-page-toolbar, .kt-filter-group, .sec-hd-bar, .ntf-toolbar, .adn-rem-row').forEach((box) => {
       if (box.offsetParent === null) return;
       const ctls = Array.from(box.querySelectorAll('button, select, input')).filter((c) => c.offsetParent !== null);
       const hs = [...new Set(ctls.map((c) => Math.round(c.getBoundingClientRect().height)))];
@@ -1313,9 +1313,7 @@ async function inspectPage(page, name) {
     await page.waitForTimeout(250);
     const adminAuditText = await page.evaluate(() => (document.getElementById('adn-audit-wrap') || {}).textContent || '');
     reports['admin-audit'] = await inspectPage(page, 'admin-audit');
-    await page.click('#adn-tab-reminder');
-    await page.waitForTimeout(250);
-    const reminderStatusText = await page.evaluate(() => (document.getElementById('adn-reminder-status') || {}).textContent || '');
+    const hasReminderTab = await page.evaluate(() => !!document.querySelector('#adn-tab-reminder'));
     await page.click('#adn-tab-satelit');
     await page.waitForSelector('#adn-sat-wrap .n-table', { timeout: 10000 });
     await page.waitForTimeout(250);
@@ -1328,7 +1326,7 @@ async function inspectPage(page, name) {
       window.__auditSetUser({ role: 'DIREKTUR' });
       APP.user.role = 'DIREKTUR';
     });
-    console.log('[AUDIT] admin-state:', JSON.stringify(Object.assign({}, adminState, { hasAuditRows: !adminAuditText.includes('USR-'), reminderStatusText, satMsgText })));
+    console.log('[AUDIT] admin-state:', JSON.stringify(Object.assign({}, adminState, { hasAuditRows: !adminAuditText.includes('USR-'), hasReminderTab, satMsgText })));
 
     // ── 10. Master Data (Desktop — Kapal Classes + Kawasan + WPP + Opsi) ──
     await page.evaluate(() => _routeTo('master-data'));
@@ -1348,12 +1346,8 @@ async function inspectPage(page, name) {
     });
     reports['master-data-desktop'] = await inspectPage(page, 'master-data-desktop');
     await page.screenshot({ path: path.join(OUT_DIR, '10-master-data-desktop.png'), fullPage: true });
-    await page.click('#md-tabs [data-md-tab="opsi"]');
-    await page.waitForSelector('#md-opsi-wrap .md-opsi-add-row', { timeout: 10000 });
-    await page.waitForTimeout(250);
-    const mdOpsiHasTypo = await page.evaluate(() => /\bnasab\b/i.test((document.getElementById('md-opsi-wrap') || {}).textContent || ''));
-    reports['master-opsi'] = await inspectPage(page, 'master-opsi');
-    console.log('[AUDIT] master-data-state:', JSON.stringify(Object.assign({}, mdState, { mdOpsiHasTypo })));
+    const hasOpsiTab = await page.evaluate(() => !!document.querySelector('#md-tabs [data-md-tab="opsi"]'));
+    console.log('[AUDIT] master-data-state:', JSON.stringify(Object.assign({}, mdState, { hasOpsiTab })));
 
     // ── 11. Riwayat Transaksi Terfederasi (Desktop) ──
     await page.evaluate(() => _routeTo('riwayat'));

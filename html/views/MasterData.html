@@ -1,5 +1,5 @@
 <!-- html/views/MasterData.html
-     Template Master Data — Kapal Pengawas, Kawasan Konservasi, WPP, Opsi Daftar.
+     Template Master Data — Kapal Pengawas, Kawasan Konservasi, WPP.
      Konten dirender oleh _renderMasterData() di Script_Main.html. -->
 <div id="view-tpl-master-data" hidden>
 
@@ -8,7 +8,6 @@
     <button type="button" class="n-tab active" data-md-tab="kapal" onclick="_mdSetTab('kapal')">Kapal</button>
     <button type="button" class="n-tab" data-md-tab="kawasan" onclick="_mdSetTab('kawasan')">Kawasan Konservasi</button>
     <button type="button" class="n-tab" data-md-tab="wpp" onclick="_mdSetTab('wpp')">WPP</button>
-    <button type="button" class="n-tab" data-md-tab="opsi" onclick="_mdSetTab('opsi')">Opsi Daftar</button>
   </div>
 
   <!-- ════════════════ KAPAL ═══════════════════════ -->
@@ -60,19 +59,6 @@
     <div id="md-wpp-msg" class="n-msg"></div>
     <div id="md-wpp-source-note"></div>
     <div class="sec-table-card" id="md-wpp-wrap"></div>
-  </div>
-
-  <!-- ════════════════ OPSI DAFTAR ═══════════════════ -->
-  <div class="content-section n-hidden" id="md-pane-opsi">
-    <div class="sec-hd-bar">
-      <div>
-        <div class="content-section-hd sec-hd-flush">Kelola Opsi Daftar</div>
-        <div class="sec-sub">Pilihan daftar untuk komponen logistik, pengawakan, dan klasifikasi armada. Data historis tetap terjaga saat label tampilan diperbarui.</div>
-      </div>
-    </div>
-
-    <div id="md-opsi-msg" class="n-msg"></div>
-    <div id="md-opsi-wrap"></div>
   </div>
 
   <!-- ── MODAL KAPAL (tambah/edit) ────────────────── -->

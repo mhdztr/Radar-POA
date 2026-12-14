@@ -1,7 +1,7 @@
 <!-- html/views/Admin.html -->
 <!--
-  Admin Panel: Persetujuan Registrasi, Manajemen Pengguna, Jejak Audit, Pengingat Mingguan.
-  Tab Pengguna, Audit, dan Pengingat hanya tampil untuk Super Administrator.
+  Admin Panel: Persetujuan Registrasi, Manajemen Pengguna, Jejak Audit, Sumber Data Unit.
+  Tab Pengguna, Audit, dan Sumber Data Unit hanya tampil untuk Super Administrator.
 -->
 <div id="view-tpl-kelola-akun" hidden>
 
@@ -9,7 +9,6 @@
     <button type="button" class="n-tab active" data-tab="persetujuan" onclick="_adnSwitch('persetujuan')">Persetujuan Registrasi</button>
     <button type="button" class="n-tab" data-tab="pengguna" id="adn-tab-pengguna" onclick="_adnSwitch('pengguna')" hidden>Pengguna</button>
     <button type="button" class="n-tab" data-tab="audit" id="adn-tab-audit" onclick="_adnSwitch('audit')" hidden>Jejak Audit</button>
-    <button type="button" class="n-tab" data-tab="reminder" id="adn-tab-reminder" onclick="_adnSwitch('reminder')" hidden>Pengingat Mingguan</button>
     <button type="button" class="n-tab" data-tab="satelit" id="adn-tab-satelit" onclick="_adnSwitch('satelit')" hidden>Sumber Data Unit</button>
   </div>
 
@@ -61,33 +60,7 @@
     </div>
   </div>
 
-  <!-- TAB 4 — PENGINGAT MINGGUAN -->
-  <div id="adn-panel-reminder" hidden>
-    <div class="content-section">
-      <div class="sec-hd-bar">
-        <div class="content-section-hd sec-hd-flush">Pengingat Laporan Mingguan</div>
-      </div>
-      <div class="n-info-static adn-info-mb">
-        Sesuai jadwal, sistem mengirim email pengingat dan notifikasi aplikasi kepada pejabat unit kerja yang belum melaporkan capaian pada minggu berjalan.
-      </div>
-      <div id="adn-reminder-msg" class="n-msg"></div>
-      <div class="n-card">
-        <div class="adn-rem-row">
-          <div>
-            <div class="adn-rem-title">Status Pengiriman Otomatis</div>
-            <div id="adn-reminder-status" class="adn-rem-sub">Memuat&hellip;</div>
-          </div>
-          <div class="ctl-row ctl-md">
-            <button type="button" class="btn-primary" id="btn-adn-reminder-send" onclick="_adnSendReminderNow()">Kirim Sekarang</button>
-            <button type="button" class="btn-outline" id="btn-adn-reminder-toggle" onclick="_adnToggleReminder()">Aktifkan</button>
-          </div>
-        </div>
-      </div>
-      <div id="adn-reminder-result" class="adn-rem-result"></div>
-    </div>
-  </div>
-
-  <!-- TAB 5 — KONEKTOR SATELIT & DATA MART -->
+  <!-- TAB 4 — KONEKTOR SATELIT & DATA MART -->
   <div id="adn-panel-satelit" hidden>
     <div class="content-section">
       <div class="sec-hd-bar">

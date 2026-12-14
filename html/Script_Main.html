@@ -4797,7 +4797,6 @@
     if (btnSync && APP.user && APP.user.role !== 'SUPERADMIN') btnSync.style.display = 'none';
 
     _MD.tab = 'kapal';
-    _MD.data.opsi = null;
     _mdSyncTabState();
     _mdLoadAll();
   }
@@ -4816,7 +4815,6 @@
     var isSA = (APP.user && APP.user.role === 'SUPERADMIN');
     var tabPengguna = document.getElementById('adn-tab-pengguna');
     var tabAudit = document.getElementById('adn-tab-audit');
-    var tabReminder = document.getElementById('adn-tab-reminder');
     var tabSatelit = document.getElementById('adn-tab-satelit');
     if (tabPengguna) {
       if (isSA) tabPengguna.removeAttribute('hidden'); else tabPengguna.setAttribute('hidden', '');
@@ -4824,16 +4822,14 @@
     if (tabAudit) {
       if (isSA) tabAudit.removeAttribute('hidden'); else tabAudit.setAttribute('hidden', '');
     }
-    if (tabReminder) {
-      if (isSA) tabReminder.removeAttribute('hidden'); else tabReminder.setAttribute('hidden', '');
-    }
     if (tabSatelit) {
       if (isSA) tabSatelit.removeAttribute('hidden'); else tabSatelit.setAttribute('hidden', '');
     }
 
+    var allowedTabs = ['persetujuan', 'pengguna', 'audit', 'satelit'];
     var initTab = _ADN.initialTab;
     _ADN.initialTab = null;
-    _ADN.tab = (initTab && (initTab === 'persetujuan' || isSA)) ? initTab : 'persetujuan';
+    _ADN.tab = (initTab && allowedTabs.indexOf(initTab) !== -1 && (initTab === 'persetujuan' || isSA)) ? initTab : 'persetujuan';
     _ADN.users = [];
     _ADN.audit = [];
     _ADN.userFormId = null;
@@ -4841,7 +4837,6 @@
     _renderApprovalsInto('ka');
     if (_ADN.tab === 'pengguna') { _adnLoadUsers(); _adnLoadDivisi(); }
     if (_ADN.tab === 'audit') _adnLoadAudit();
-    if (_ADN.tab === 'reminder') _adnLoadReminder();
     if (_ADN.tab === 'satelit') _adnLoadSatellites();
   }
 
@@ -4854,7 +4849,6 @@
       persetujuan: 'adn-panel-persetujuan',
       pengguna: 'adn-panel-pengguna',
       audit: 'adn-panel-audit',
-      reminder: 'adn-panel-reminder',
       satelit: 'adn-panel-satelit'
     };
     Object.keys(panels).forEach(function (k) {
@@ -4865,12 +4859,13 @@
 
   function _adnSwitch(tab) {
     // Guard client-side; server tetap menolak role non-SUPERADMIN (assertScope).
+    var allowedTabs = ['persetujuan', 'pengguna', 'audit', 'satelit'];
+    if (allowedTabs.indexOf(tab) === -1) tab = 'persetujuan';
     if (tab !== 'persetujuan' && !(APP.user && APP.user.role === 'SUPERADMIN')) return;
     _ADN.tab = tab;
     _adnSyncTabs();
     if (tab === 'pengguna') { _adnLoadUsers(); _adnLoadDivisi(); }
     if (tab === 'audit') _adnLoadAudit();
-    if (tab === 'reminder') _adnLoadReminder();
     if (tab === 'satelit') _adnLoadSatellites();
   }
 
@@ -5362,123 +5357,6 @@
       .radar_setWarmCacheTrigger(APP.token, next);
   }
 
-  // ── TAB PENGINGAT MINGGUAN (SUPERADMIN) ───────────────────
-  function _adnLoadReminder() {
-    var statusEl = document.getElementById('adn-reminder-status');
-    if (statusEl) statusEl.textContent = 'Memuat…';
-    _msg('adn-reminder-msg', null);
-    _asyncArm('adn-reminder', statusEl, '_adnLoadReminder()');
-
-    google.script.run
-      .withSuccessHandler(function (res) {
-        _asyncDisarm('adn-reminder');
-        if (_asyncResErr(res)) {
-          if (statusEl) statusEl.textContent = _asyncResErr(res);
-          return;
-        }
-        try {
-          _adnRenderReminder(res.data);
-        } catch (e) {
-          _asyncDisarm('adn-reminder');
-          if (window.console && console.error) console.error('[radar-poa] render gagal: reminder', e);
-          if (statusEl) statusEl.textContent = 'Gagal menampilkan status: ' +
-            (e && e.message ? e.message : String(e));
-        }
-      })
-      .withFailureHandler(function (err) {
-        _asyncDisarm('adn-reminder');
-        if (statusEl) statusEl.textContent = _failOrLogout(err) || 'Koneksi terputus.';
-      })
-      .notifikasi_getReminderSettings(APP.token);
-  }
-
-  function _adnRenderReminder(data) {
-    var statusEl = document.getElementById('adn-reminder-status');
-    var btn = document.getElementById('btn-adn-reminder-toggle');
-    if (statusEl) {
-      statusEl.textContent = (data && data.aktif)
-        ? 'Aktif — dikirim otomatis setiap ' + data.jadwal
-        : 'Nonaktif — belum ada pengiriman otomatis. Jadwal: ' + (data ? data.jadwal : 'Jumat 16:00');
-    }
-    if (btn) {
-      btn.textContent = (data && data.aktif) ? 'Matikan Otomatis' : 'Aktifkan Otomatis';
-      btn._aktif = !!(data && data.aktif);
-    }
-  }
-
-  function _adnToggleReminder() {
-    var btn = document.getElementById('btn-adn-reminder-toggle');
-    var next = !(btn && btn._aktif);
-    _setLoading(btn, true);
-    google.script.run
-      .withSuccessHandler(function (res) {
-        _setLoading(btn, false);
-        if (!res.success) { _msg('adn-reminder-msg', 'error', res.error); return; }
-        _adnRenderReminder(res.data);
-        _msg('adn-reminder-msg', 'success', next ? 'Pengiriman otomatis diaktifkan.' : 'Pengiriman otomatis dimatikan.');
-      })
-      .withFailureHandler(function (err) {
-        _setLoading(btn, false);
-        _msg('adn-reminder-msg', 'error', _failOrLogout(err) || 'Terjadi kesalahan. Coba lagi.');
-      })
-      .notifikasi_setReminderAktif(APP.token, next);
-  }
-
-  function _adnSendReminderNow() {
-    if (!confirm('Kirim pengingat sekarang ke divisi yang belum melapor?')) return;
-    var btn = document.getElementById('btn-adn-reminder-send');
-    _setLoading(btn, true);
-    _msg('adn-reminder-msg', null);
-    var box = document.getElementById('adn-reminder-result');
-    if (box) box.innerHTML = '';
-
-    google.script.run
-      .withSuccessHandler(function (res) {
-        _setLoading(btn, false);
-        if (!res.success) { _msg('adn-reminder-msg', 'error', res.error); return; }
-        _msg('adn-reminder-msg', 'success', 'Pengingat dikirim.');
-        if (box) box.innerHTML = _adnReminderResult(res.data);
-      })
-      .withFailureHandler(function (err) {
-        _setLoading(btn, false);
-        _msg('adn-reminder-msg', 'error', _failOrLogout(err) || 'Terjadi kesalahan. Coba lagi.');
-      })
-      .notifikasi_generateReminderMingguan(APP.token);
-  }
-
-  function _adnReminderResult(d) {
-    if (!d) return '';
-    var divisions = _asArray(d.divisions);
-    if (divisions.length === 0) {
-      return '<div class="sec-table-card">' + _renderEmptyState(
-        'Seluruh unit kerja sudah melapor',
-        'Tidak ada pengingat yang perlu dikirim untuk periode ' + (d.periode || 'berjalan') + '.'
-      ) + '</div>';
-    }
-    var rows = divisions.map(function (x) {
-      return '<tr><td>' + _esc(x.label) + '</td><td class="text-right table-num">' + _idNum(x.targetCount) + '</td></tr>';
-    }).join('');
-    // Kegagalan email tidak boleh terlihat seperti "tidak ada yang perlu dikirim".
-    var errList = _asArray(d.emailErrors);
-    var errBlock = '';
-    if (errList.length) {
-      var errRows = errList.map(function (e) {
-        return '<tr><td>' + _esc(e.email || '\u2014') + '</td><td>' + _esc(e.reason || 'Gagal mengirim email.') + '</td></tr>';
-      }).join('');
-      errBlock = '<div class="mt-md">' +
-        '<div class="n-msg error show">' +
-        errList.length + ' email gagal terkirim. Notifikasi dalam aplikasi tetap masuk.</div>' +
-        '<div class="n-table-wrap"><table class="n-table n-table-full"><thead><tr><th>Penerima</th><th>Penyebab</th></tr></thead>' +
-        '<tbody>' + errRows + '</tbody></table></div></div>';
-    }
-    return '<div class="sec-table-card">' +
-      '<div class="pk-table-hd"><div class="pk-table-title">Ringkasan Periode ' + _esc(d.periode || '') + '</div></div>' +
-      '<div class="n-table-wrap"><table class="n-table n-table-full"><thead><tr><th>Unit Kerja Belum Melapor</th><th class="text-right">Penerima</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      '<div class="n-pad-muted">Email terkirim: ' + _idNum(d.sentEmails) + ' \u00b7 notifikasi aplikasi: ' + _idNum(d.notified) + '</div>' +
-      errBlock +
-      '</div>';
-  }
-
   // Render antrean ke salah satu grup APPROVAL_WRAPS (ka/dr).
   // Satu sumber kebenaran: parametrik, id di APPROVAL_WRAPS.
   function _renderApprovalsInto(grp) {
@@ -5514,7 +5392,7 @@
 
   var _MD = {
     tab: 'kapal',
-    data: { kapal: null, kawasan: null, wpp: null, opsi: null },
+    data: { kapal: null, kawasan: null, wpp: null },
     wppFromFallback: false,
     editingKapalId: null,   // null = mode tambah
     editingKawasanId: null    // null = mode tambah
@@ -5525,16 +5403,15 @@
     tabs.forEach(function (t) {
       t.classList.toggle('active', t.getAttribute('data-md-tab') === _MD.tab);
     });
-    ['kapal', 'kawasan', 'wpp', 'opsi'].forEach(function (pane) {
+    ['kapal', 'kawasan', 'wpp'].forEach(function (pane) {
       var el = document.getElementById('md-pane-' + pane);
       if (el) el.classList.toggle('n-hidden', pane !== _MD.tab);
     });
   }
 
   function _mdSetTab(name) {
-    _MD.tab = name;
+    _MD.tab = ['kapal', 'kawasan', 'wpp'].indexOf(name) !== -1 ? name : 'kapal';
     _mdSyncTabState();
-    if (name === 'opsi') _mdLoadOpsi();
   }
 
   function _mdLoadAll() {
@@ -6270,132 +6147,6 @@
     el.textContent = text;
   }
 
-  // ── OPSI DAFTAR (Fase 10 revisi) ──────────────────────────
-
-  function _mdOpsiCanWrite() {
-    return !!(APP.user && (APP.user.role === 'SUPERADMIN' || APP.user.role === 'DIREKTUR'));
-  }
-
-  function _mdLoadOpsi() {
-    var wrap = document.getElementById('md-opsi-wrap');
-    if (wrap) wrap.innerHTML = _loadingInline('Memuat opsi daftar\u2026');
-    _mdMsg('md-opsi-msg', null);
-
-    google.script.run
-      .withSuccessHandler(function (res) {
-        if (!res.success) { _mdMsg('md-opsi-msg', 'error', res.error); return; }
-        _MD.data.opsi = res.data;
-        _mdRenderOpsi(res.data);
-      })
-      .withFailureHandler(function () { _mdMsg('md-opsi-msg', 'error', 'Gagal memuat opsi daftar.'); })
-      .master_getOpsiJenis(APP.token);
-  }
-
-  function _mdRenderOpsi(d) {
-    var wrap = document.getElementById('md-opsi-wrap');
-    if (!wrap) return;
-    var canWrite = _mdOpsiCanWrite();
-
-    var html = '';
-    var kodeList = _asArray(d && d.kodeList);
-    for (var g = 0; g < kodeList.length; g++) {
-      var kode = kodeList[g];
-      var judul = (d.labels && d.labels[kode]) || kode;
-      var items = _asArray(d.groups && d.groups[kode]);
-
-      html += '<div class="n-card mb-md">' +
-        '<div class="content-section-hd sec-hd-flush mb-sm">' + _esc(judul) + '</div>' +
-        '<div class="attach-list mb-md">';
-
-      for (var i = 0; i < items.length; i++) {
-        var it = items[i];
-        var tampil = it.labelTampil || it.label;
-        html += '<div class="attach-chip md-opsi-chip">' +
-          '<i class="md-chip-dot' + (it.aktif ? ' is-on' : '') + '" aria-hidden="true"></i>' +
-          '<span class="md-chip-txt">' + _esc(tampil) + '</span>' +
-          (canWrite
-            ? '<button type="button" class="md-chip-act" ' +
-            'onclick="_mdOpsiEditLabel(\'' + kode + '\',\'' + _escJs(it.label) + '\',\'' + _escJs(tampil) + '\')">' +
-            'Ubah</button>' +
-            '<button type="button" class="md-chip-act' + (it.aktif ? ' is-off' : '') + '" ' +
-            'onclick="_mdOpsiToggle(\'' + kode + '\',\'' + _escJs(it.label) + '\',' + (it.aktif ? 'false' : 'true') + ')">' +
-            (it.aktif ? 'Nonaktifkan' : 'Aktifkan') + '</button>'
-            : '') +
-          '</div>';
-      }
-      html += '</div>';
-
-      if (canWrite) {
-        html += '<div class="md-opsi-add-row ctl-row ctl-md">' +
-          '<input type="text" id="md-opsi-add-' + kode + '" maxlength="40" class="md-opsi-input" ' +
-          'placeholder="Nama ' + _esc(judul).toLowerCase() + ' baru" onkeydown="if(event.key===\'Enter\'){_mdOpsiAdd(\'' + kode + '\')}">' +
-          '<button type="button" class="btn-primary" onclick="_mdOpsiAdd(\'' + kode + '\')">Tambah</button>' +
-          '</div>';
-      }
-      html += '</div>';
-    }
-
-    wrap.innerHTML = html || _renderEmptyState('Belum ada grup opsi daftar', 'Opsi dropdown lintas unit kerja akan tampil di sini setelah dikonfigurasi.');
-  }
-
-  function _escJs(str) {
-    return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, '\\\'');
-  }
-
-  function _mdOpsiAdd(kode) {
-    if (!_mdOpsiCanWrite()) { _mdMsg('md-opsi-msg', 'error', 'Tidak punya hak untuk mengubah opsi.'); return; }
-    var inp = document.getElementById('md-opsi-add-' + kode);
-    var label = (inp && inp.value || '').trim();
-    if (!label) { _mdMsg('md-opsi-msg', 'error', 'Nama opsi wajib diisi.'); return; }
-    _mdMsg('md-opsi-msg', null);
-
-    google.script.run
-      .withSuccessHandler(function (res) {
-        if (!res.success) { _mdMsg('md-opsi-msg', 'error', res.error); return; }
-        if (inp) inp.value = '';
-        _mdMsg('md-opsi-msg', 'success', res.message);
-        _MD.data.opsi = null;
-        _mdLoadOpsi();
-      })
-      .withFailureHandler(function () { _mdMsg('md-opsi-msg', 'error', 'Terjadi kesalahan koneksi.'); })
-      .master_addOpsiJenis(APP.token, { kode: kode, label: label });
-  }
-
-  // Ubah kolom `LabelTampil` (teks yang tampil di dropdown) tanpa mengganti
-  // token nasab, sehingga data transaksi lama tetap terbaca.
-  function _mdOpsiEditLabel(kode, label, tampilSaatIni) {
-    if (!_mdOpsiCanWrite()) { _mdMsg('md-opsi-msg', 'error', 'Tidak punya hak untuk mengubah opsi.'); return; }
-    var v = window.prompt('Teks yang tampil di dropdown untuk "' + label + '":', tampilSaatIni || label);
-    if (v === null) return;
-    v = String(v).trim();
-    if (!v) { _mdMsg('md-opsi-msg', 'error', 'Tampil sebagai wajib diisi.'); return; }
-    if (v.length > 80) { _mdMsg('md-opsi-msg', 'error', 'Tampil sebagai maksimal 80 karakter.'); return; }
-    _mdMsg('md-opsi-msg', null);
-    google.script.run
-      .withSuccessHandler(function (res) {
-        if (!res.success) { _mdMsg('md-opsi-msg', 'error', res.error); return; }
-        _mdMsg('md-opsi-msg', 'success', res.message);
-        _mdLoadOpsi();
-      })
-      .withFailureHandler(function () { _mdMsg('md-opsi-msg', 'error', 'Terjadi kesalahan koneksi.'); })
-      .master_setOpsiLabelTampil(APP.token, { kode: kode, label: label, labelTampil: v });
-  }
-
-  function _mdOpsiToggle(kode, label, aktif) {
-    if (!_mdOpsiCanWrite()) { _mdMsg('md-opsi-msg', 'error', 'Tidak punya hak untuk mengubah opsi.'); return; }
-    _mdMsg('md-opsi-msg', null);
-
-    google.script.run
-      .withSuccessHandler(function (res) {
-        if (!res.success) { _mdMsg('md-opsi-msg', 'error', res.error); return; }
-        _mdMsg('md-opsi-msg', 'success', res.message);
-        _MD.data.opsi = null;
-        _mdLoadOpsi();
-      })
-      .withFailureHandler(function () { _mdMsg('md-opsi-msg', 'error', 'Terjadi kesalahan koneksi.'); })
-      .master_setOpsiJenisAktif(APP.token, { kode: kode, label: label, aktif: aktif });
-  }
-
   // ── Halaman Riwayat Laporan (PRD §7.5) ──────────────
   var _RIW = { rows: [], statusTab: 'ALL' };
 
@@ -6616,7 +6367,7 @@
     if (itemsList.length === 0) {
       listEl.innerHTML = _renderEmptyState(
         'Belum ada notifikasi',
-        'Pemberitahuan persetujuan akun, pembatalan entri, dan pengingat mingguan akan muncul di sini.'
+        'Pemberitahuan persetujuan akun dan pembatalan entri akan muncul di sini.'
       );
       return;
     }
@@ -6667,14 +6418,18 @@
       .notifikasi_markAllRead(APP.token);
   }
 
-  // ── SHELL — badge unread & strip "divisi belum melapor" ───
+  // ── SHELL — badge unread notifikasi ───────────────────────
   function _applyShellStatus() {
     if (!APP.token || !APP.user) return;
     google.script.run
       .withSuccessHandler(function (res) {
-        if (!res || !res.success) return; // silent: badge/strip bukan fitur kritis, jangan crash
+        if (!res || !res.success) return; // silent: badge bukan fitur kritis, jangan crash
         _renderNotifBadge((res.data && res.data.unreadCount) || 0);
-        _renderReminderStrip(res.data ? res.data.divisiBelumMelapor : null);
+        var strip = document.getElementById('reminder-strip');
+        if (strip) {
+          strip.classList.add('n-hidden');
+          strip.innerHTML = '';
+        }
       })
       .withFailureHandler(function (err) { _failOrLogout(err); /* shell status: paksa logout bila sesi mati */ })
       .notifikasi_getRingkasan(APP.token);
@@ -6695,19 +6450,6 @@
       }
     });
     _syncDockPill(true);
-  }
-
-  function _renderReminderStrip(info) {
-    var strip = document.getElementById('reminder-strip');
-    if (!strip) return;
-    if (!info) {
-      strip.classList.add('n-hidden');
-      strip.innerHTML = '';
-      return;
-    }
-    strip.innerHTML = '<strong>' + _esc(info.label) + '</strong> belum melapor untuk minggu ini. ' +
-      'Lengkapi laporan mingguan Anda sebelum akhir pekan.';
-    strip.classList.remove('n-hidden');
   }
 
   // ── APP HEARTBEAT & LIVE-SYNC ENGINE (Fase 15a & 15b) ──────
@@ -6770,8 +6512,6 @@
       if (typeof _adnLoadUsers === 'function') _adnLoadUsers();
     } else if (_ADN.tab === 'audit') {
       if (typeof _adnLoadAudit === 'function') _adnLoadAudit();
-    } else if (_ADN.tab === 'reminder') {
-      if (typeof _adnLoadReminder === 'function') _adnLoadReminder();
     }
   }
 
@@ -6783,8 +6523,6 @@
       if (typeof _mdLoadKawasan === 'function') _mdLoadKawasan();
     } else if (_MD.tab === 'wpp') {
       if (typeof _mdLoadWpp === 'function') _mdLoadWpp();
-    } else if (_MD.tab === 'opsi') {
-      if (typeof _mdLoadOpsi === 'function') _mdLoadOpsi();
     } else {
       if (typeof _mdLoadAll === 'function') _mdLoadAll();
     }
