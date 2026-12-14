@@ -8171,7 +8171,20 @@
   .iku-mini-table {
     width: 100%;
     border-collapse: collapse;
+    table-layout: fixed;
     font-size: 13px;
+  }
+
+  .iku-mt-col-name {
+    width: auto;
+  }
+
+  .iku-mt-col-num {
+    width: 112px;
+  }
+
+  .iku-mt-col-cap {
+    width: 96px;
   }
 
   .iku-mini-table th {
@@ -8201,25 +8214,13 @@
     padding-right: 20px;
   }
 
-  .iku-mini-table th.is-active-tw {
-    background: var(--accent-radar-soft, #E1EFF5);
-    color: var(--action-primary, #0B4F6C);
-    font-weight: 600;
-  }
-
-  .iku-mini-table td.is-active-tw {
-    background: var(--accent-radar-soft, #E1EFF5);
-    color: var(--action-primary, #0B4F6C);
-    font-weight: 600;
-  }
-
   .iku-mini-table tbody tr.iku-row {
     cursor: pointer;
     transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   @media (hover: hover) {
-    .iku-mini-table tbody tr.iku-row:hover td:not(.is-active-tw) {
+    .iku-mini-table tbody tr.iku-row:hover td {
       background: rgba(14, 23, 34, 0.024);
     }
   }
@@ -8236,7 +8237,12 @@
   }
 
   .iku-mt-name {
-    max-width: 340px;
+    max-width: none;
+  }
+
+  .iku-mt-tgt {
+    color: var(--ink-primary, #14191F);
+    font-weight: 500;
   }
 
   .iku-row-name {
@@ -8508,13 +8514,6 @@
     font-size: 12px;
     color: var(--ink-muted, #535D68);
     white-space: nowrap;
-  }
-
-  .iku-d-table th.is-active-tw,
-  .iku-d-table td.is-active-tw {
-    background: var(--accent-radar-soft, #E1EFF5);
-    color: var(--action-primary, #0B4F6C);
-    font-weight: 600;
   }
 
   .iku-d-table tr.is-na {

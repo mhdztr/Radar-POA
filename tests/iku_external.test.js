@@ -605,13 +605,32 @@ test('5. Playwright E2E: Kelola IKU 2027 (tambah IKU + input realisasi + pratinj
     assert.match(await page.textContent('#ov-iku-summary .iku-hero-val'), /7\s*\/\s*7 IKU/);
     const qBarNums = await page.locator('#ov-iku-summary .iku-qbars .iku-qbar-num').allTextContents();
     assert.deepEqual(qBarNums.map((s) => s.trim()), ['7/7', '10/10', '7/7', '0/17']);
+    assert.deepEqual(
+      (await page.locator('#ov-iku-grid .iku-mini-table thead th').allTextContents()).map((s) => s.trim()),
+      ['Indikator', 'Target TW III', 'Realisasi', 'Capaian']
+    );
     assert.equal(await page.locator('#btn-ov-iku-manage').isVisible(), true);
     assert.match(await page.textContent('#lnk-ov-iku-source'), /^Spreadsheet$/);
 
-    // Click TW IV bar -> "0 / 17 IKU"
+    // Verify Detail Modal at TW III defaults to 7 targeted indicators and 5-col table
+    await page.click('#btn-ov-iku-detail');
+    await page.waitForSelector('#modal-iku-detail:not(.n-hidden) #iku-d-tbody tr', { timeout: 5000 });
+    assert.deepEqual(
+      (await page.locator('.iku-d-table thead th').allTextContents()).map((s) => s.trim()),
+      ['Kode', 'Indikator', 'Target TW III', 'Realisasi', 'Capaian']
+    );
+    assert.equal(await page.locator('#iku-d-tbody tr').count(), 7);
+    await page.click('#modal-iku-detail .iku-d-foot button:has-text("Tutup")');
+    await page.waitForSelector('#modal-iku-detail.n-hidden', { state: 'attached', timeout: 3000 });
+
+    // Click TW IV bar -> "0 / 17 IKU" and table switches to single Target TW IV column
     await page.click('#ov-iku-summary .iku-qbars .iku-qbar-btn >> nth=3');
     await page.waitForTimeout(150);
     assert.match(await page.textContent('#ov-iku-summary .iku-hero-val'), /0\s*\/\s*17 IKU/);
+    assert.deepEqual(
+      (await page.locator('#ov-iku-grid .iku-mini-table thead th').allTextContents()).map((s) => s.trim()),
+      ['Indikator', 'Target TW IV', 'Realisasi', 'Capaian']
+    );
 
     // Open Kelola / Input IKU modal -> switch to 2027 -> auto-opens Add IKU form -> create IKU 2027
     await page.click('#btn-ov-iku-manage');

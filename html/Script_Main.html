@@ -8888,6 +8888,18 @@
     return numStr;
   }
 
+  function _ikuGetActiveTarget(it, twActive) {
+    if (!it) return null;
+    if (it.targetTw !== null && it.targetTw !== undefined && it.targetTw !== '') {
+      return it.targetTw;
+    }
+    if (twActive === 'TW1') return it.targetTw1;
+    if (twActive === 'TW2') return it.targetTw2;
+    if (twActive === 'TW3') return it.targetTw3;
+    if (twActive === 'TW4') return it.targetTw4;
+    return null;
+  }
+
   function _ikuIsBoilerplateNote(note) {
     if (!note) return true;
     var txt = String(note).trim();
@@ -9064,19 +9076,33 @@
         '</div>';
     }
 
-    var briefItems = _ikuPickBriefItems(allItems, 4);
+    var targetedItems = allItems.filter(function (x) { return x.hasTarget !== false || x.hasRealisasi; });
+    var briefItems = _ikuPickBriefItems(targetedItems, 4);
     var subCountEl = document.getElementById('ov-iku-subcount');
     if (subCountEl) {
-      subCountEl.textContent = allItems.length ? ('\u00b7 ' + _idNum(briefItems.length) + ' dari ' + _idNum(allItems.length)) : '';
+      if (targetedItems.length > 0) {
+        subCountEl.textContent = '\u00b7 ' + _idNum(briefItems.length) + ' dari ' + _idNum(targetedItems.length) + ' target ' + twShort;
+      } else if (allItems.length > 0) {
+        subCountEl.textContent = '\u00b7 0 target ' + twShort;
+      } else {
+        subCountEl.textContent = '';
+      }
     }
 
     var gridEl = document.getElementById('ov-iku-grid');
     if (gridEl) {
       if (!briefItems.length) {
-        var emptyCta = (canEdit && canManage)
-          ? ('<div class="mt-xs"><button type="button" class="btn-outline" onclick="_ikuOpenModal(' + Number(iku.tahun || 0) + ', { focusAdd: true })">Tambah IKU ' + _esc(String(iku.tahun || '')) + '</button></div>')
-          : '';
-        gridEl.innerHTML = '<div class="chart-empty">Belum ada daftar IKU pada tahun ' + _esc(String(iku.tahun || '')) + '.' + emptyCta + '</div>';
+        if (allItems.length > 0) {
+          gridEl.innerHTML =
+            '<div class="chart-empty">Tidak ada indikator yang ditargetkan pada ' + _esc(twShort) + '.' +
+            '<div class="mt-xs"><button type="button" class="btn-outline" onclick="_ikuOpenDetailModal()">Buka semua indikator</button></div>' +
+            '</div>';
+        } else {
+          var emptyCta = (canEdit && canManage)
+            ? ('<div class="mt-xs"><button type="button" class="btn-outline" onclick="_ikuOpenModal(' + Number(iku.tahun || 0) + ', { focusAdd: true })">Tambah IKU ' + _esc(String(iku.tahun || '')) + '</button></div>')
+            : '';
+          gridEl.innerHTML = '<div class="chart-empty">Belum ada daftar IKU pada tahun ' + _esc(String(iku.tahun || '')) + '.' + emptyCta + '</div>';
+        }
       } else {
         var rowsHtml = briefItems.map(function (it) {
           var hasTgt = (it.hasTarget !== undefined) ? Boolean(it.hasTarget) : (it.targetTw !== null && it.targetTw !== undefined);
@@ -9085,6 +9111,11 @@
           var kodeEsc = _esc(it.kodeIku || '');
           var briefName = _ikuCleanBriefTitle(it.namaIku || '');
           var sat = it.satuan || '%';
+          var activeTarget = _ikuGetActiveTarget(it, twActive);
+
+          var realHtml = it.hasRealisasi
+            ? _esc(_ikuFormatTargetBrief(it.realisasi, sat))
+            : '<span class="iku-mt-dash">\u2014</span>';
 
           var capHtml = '';
           if (it.hasRealisasi) {
@@ -9097,18 +9128,16 @@
 
           return '<tr class="iku-row' + (!hasTgt && !it.hasRealisasi ? ' is-na' : '') + '" data-kode="' + kodeEsc + '" tabindex="0" role="button" onclick="_ikuOpenDetailModal(\'' + kodeEsc + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();_ikuOpenDetailModal(\'' + kodeEsc + '\');}">' +
             '<td class="iku-mt-name"><span class="iku-row-name" title="' + _esc(it.namaIku || '') + '">' + _esc(briefName) + '</span></td>' +
-            '<td class="table-num' + (twActive === 'TW1' ? ' is-active-tw' : '') + '">' + _esc(_ikuFormatTargetBrief(it.targetTw1, sat)) + '</td>' +
-            '<td class="table-num' + (twActive === 'TW2' ? ' is-active-tw' : '') + '">' + _esc(_ikuFormatTargetBrief(it.targetTw2, sat)) + '</td>' +
-            '<td class="table-num' + (twActive === 'TW3' ? ' is-active-tw' : '') + '">' + _esc(_ikuFormatTargetBrief(it.targetTw3, sat)) + '</td>' +
-            '<td class="table-num' + (twActive === 'TW4' ? ' is-active-tw' : '') + '">' + _esc(_ikuFormatTargetBrief(it.targetTw4, sat)) + '</td>' +
+            '<td class="table-num iku-mt-tgt">' + _esc(_ikuFormatTargetBrief(activeTarget, sat)) + '</td>' +
+            '<td class="table-num">' + realHtml + '</td>' +
             '<td class="table-num iku-mt-cap">' + capHtml + '</td>' +
             '</tr>';
         }).join('');
 
-        var remainCount = allItems.length - briefItems.length;
+        var remainCount = targetedItems.length - briefItems.length;
         var moreBtnHtml = remainCount > 0
           ? ('<button type="button" class="iku-row iku-row-more" onclick="_ikuOpenDetailModal()">' +
-            '<span class="iku-row-more-txt">+' + _idNum(remainCount) + ' indikator lainnya</span>' +
+            '<span class="iku-row-more-txt">+' + _idNum(remainCount) + ' target ' + _esc(twShort) + ' lainnya</span>' +
             '<span class="iku-row-more-cta"><span>Buka tabel lengkap</span>' + _IKU_CHEVRON_SVG + '</span>' +
             '</button>')
           : '';
@@ -9116,12 +9145,10 @@
         gridEl.innerHTML =
           '<table class="iku-mini-table">' +
           '<thead><tr>' +
-          '<th>Indikator</th>' +
-          '<th class="table-num' + (twActive === 'TW1' ? ' is-active-tw' : '') + '">TW I</th>' +
-          '<th class="table-num' + (twActive === 'TW2' ? ' is-active-tw' : '') + '">TW II</th>' +
-          '<th class="table-num' + (twActive === 'TW3' ? ' is-active-tw' : '') + '">TW III</th>' +
-          '<th class="table-num' + (twActive === 'TW4' ? ' is-active-tw' : '') + '">TW IV</th>' +
-          '<th class="table-num">Capaian</th>' +
+          '<th class="iku-mt-col-name">Indikator</th>' +
+          '<th class="table-num iku-mt-col-num">Target ' + _esc(twShort) + '</th>' +
+          '<th class="table-num iku-mt-col-num">Realisasi</th>' +
+          '<th class="table-num iku-mt-col-cap">Capaian</th>' +
           '</tr></thead>' +
           '<tbody>' + rowsHtml + '</tbody>' +
           '</table>' +
@@ -9152,7 +9179,7 @@
 
   function _ikuOpenDetailModal(focusKode) {
     _IKU_DETAIL_STATE.focusKode = focusKode ? String(focusKode) : '';
-    _IKU_DETAIL_STATE.filter = 'all';
+    _IKU_DETAIL_STATE.filter = 'targeted';
     _IKU_DETAIL_STATE.search = '';
     var searchEl = document.getElementById('iku-d-search');
     if (searchEl) searchEl.value = '';
@@ -9193,8 +9220,9 @@
 
   function _ikuDetailSwitchTw(tw) {
     _IKU_DETAIL_STATE.focusKode = '';
+    _IKU_DETAIL_STATE.filter = 'targeted';
     var tbody = document.getElementById('iku-d-tbody');
-    if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="n-pad-muted">Memuat rincian ' + _esc(tw) + '\u2026</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="n-pad-muted">Memuat rincian ' + _esc(tw) + '\u2026</td></tr>';
     var dCur = _IKU_DETAIL_STATE.data || APP_OV.ikuData || {};
     var yr = Number(dCur.tahun) || (APP.filter && APP.filter.year) || new Date().getFullYear();
     var ovYr = (APP_OV.ikuData && APP_OV.ikuData.tahun) ? Number(APP_OV.ikuData.tahun) : yr;
@@ -9215,7 +9243,7 @@
     _IKU_DETAIL_STATE.focusKode = '';
     var yr = Number(yearVal) || new Date().getFullYear();
     var tbody = document.getElementById('iku-d-tbody');
-    if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="n-pad-muted">Memuat data tahun ' + _esc(String(yr)) + '\u2026</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="n-pad-muted">Memuat data tahun ' + _esc(String(yr)) + '\u2026</td></tr>';
     google.script.run
       .withSuccessHandler(function (res) {
         if (res && res.success && res.data) {
@@ -9314,23 +9342,30 @@
         '<div class="iku-d-kpi"><div class="iku-d-kpi-lbl">Rata-rata Capaian</div><div class="iku-d-kpi-val">' + _esc(terisi > 0 ? (_ikuFmtPct(iku.rataCapaianPct) + '%') : '\u2014') + '</div></div>';
     }
 
-    var curFilter = _IKU_DETAIL_STATE.filter || 'all';
+    var curFilter = _IKU_DETAIL_STATE.filter || 'targeted';
     var filterRow = document.getElementById('iku-d-filter-row');
     if (filterRow) {
-      var chips = [
-        { key: 'all', label: 'Semua (' + _idNum(allItems.length) + ')' }
-      ];
+      var chips = [];
       if (ditargetkan < allItems.length) {
-        chips.push({ key: 'targeted', label: 'Ditargetkan ' + twShort + ' (' + _idNum(ditargetkan) + ')' });
+        chips.push({ key: 'targeted', label: 'Target ' + twShort + ' (' + _idNum(ditargetkan) + ')' });
       }
       if (tercapaiCnt > 0) chips.push({ key: 'ok', label: 'Tercapai (' + _idNum(tercapaiCnt) + ')' });
       if (perhatianCnt > 0) chips.push({ key: 'warn', label: 'Perhatian (' + _idNum(perhatianCnt) + ')' });
       if (kritisCnt > 0) chips.push({ key: 'crit', label: 'Kritis (' + _idNum(kritisCnt) + ')' });
       if (belumCnt > 0 && terisi > 0) chips.push({ key: 'unfilled', label: 'Belum Diisi (' + _idNum(belumCnt) + ')' });
+      chips.push({ key: 'all', label: 'Semua (' + _idNum(allItems.length) + ')' });
+
+      if (_IKU_DETAIL_STATE.focusKode) {
+        var focusedItem = allItems.find(function (x) { return x.kodeIku === _IKU_DETAIL_STATE.focusKode; });
+        if (focusedItem && focusedItem.hasTarget === false && !focusedItem.hasRealisasi && curFilter === 'targeted') {
+          curFilter = 'all';
+          _IKU_DETAIL_STATE.filter = 'all';
+        }
+      }
 
       if (chips.some(function (c) { return c.key === curFilter; }) === false) {
-        curFilter = 'all';
-        _IKU_DETAIL_STATE.filter = 'all';
+        curFilter = (ditargetkan < allItems.length) ? 'targeted' : 'all';
+        _IKU_DETAIL_STATE.filter = curFilter;
       }
 
       if (chips.length <= 1) {
@@ -9364,26 +9399,23 @@
       countEl.textContent = 'Menampilkan ' + _idNum(filtered.length) + ' dari ' + _idNum(allItems.length) + ' indikator untuk ' + twShort + ' (Cut-off ' + (iku.tanggalCutOffLabel || '') + ')';
     }
 
-    var colHeads = document.querySelectorAll('.iku-d-table thead th[data-col-tw]');
-    for (var h = 0; h < colHeads.length; h++) {
-      colHeads[h].classList.toggle('is-active-tw', colHeads[h].getAttribute('data-col-tw') === twActive);
+    var thTarget = document.getElementById('iku-d-th-target');
+    if (thTarget) {
+      thTarget.textContent = 'Target ' + twShort;
     }
 
     var tbody = document.getElementById('iku-d-tbody');
     if (tbody) {
       if (!allItems.length) {
-        tbody.innerHTML = '<tr><td colspan="8" class="n-pad-muted">Belum ada indikator IKU untuk tahun ' + _esc(String(iku.tahun || '')) + '. Gunakan tombol Kelola / Input untuk menambah IKU baru.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="n-pad-muted">Belum ada indikator IKU untuk tahun ' + _esc(String(iku.tahun || '')) + '. Gunakan tombol Kelola / Input untuk menambah IKU baru.</td></tr>';
       } else if (!filtered.length) {
-        tbody.innerHTML = '<tr><td colspan="8" class="n-pad-muted">Tidak ada indikator IKU yang cocok dengan filter pencarian.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="n-pad-muted">Tidak ada indikator IKU yang cocok dengan filter pencarian.</td></tr>';
       } else {
         tbody.innerHTML = filtered.map(function (it) {
           var hasTgt = (it.hasTarget !== undefined) ? Boolean(it.hasTarget) : (it.targetTw !== null && it.targetTw !== undefined);
           var pctNum = (it.hasRealisasi && it.persenCapaian !== null && it.persenCapaian !== undefined) ? (Number(it.persenCapaian) || 0) : 0;
           var barW = Math.min(100, Math.max(0, pctNum));
           var tone = it.statusWarna || 'neutral';
-          var pillText = !hasTgt && !it.hasRealisasi
-            ? 'Tidak ditargetkan'
-            : (it.hasRealisasi ? (it.persenCapaian !== null ? (_ikuFmtPct(pctNum) + '%') : 'Tercatat') : 'Belum diisi');
           var noteHtml = !_ikuIsBoilerplateNote(it.catatanAnalisis)
             ? '<div class="td-sub">' + _esc(it.catatanAnalisis) + '</div>'
             : '';
@@ -9391,8 +9423,10 @@
           if (!hasTgt && !it.hasRealisasi) rowCls.push('is-na');
           if (_IKU_DETAIL_STATE.focusKode && it.kodeIku === _IKU_DETAIL_STATE.focusKode) rowCls.push('is-highlighted');
           var cleanTitle = _ikuCleanBriefTitle(it.namaIku || '');
+          var sat = it.satuan || '%';
+          var activeTarget = _ikuGetActiveTarget(it, twActive);
           var realHtml = it.hasRealisasi
-            ? ('<span class="iku-d-real-val">' + _esc(_ikuFmtNum(it.realisasi)) + '</span>')
+            ? ('<span class="iku-d-real-val">' + _esc(_ikuFormatTargetBrief(it.realisasi, sat)) + '</span>')
             : '\u2014';
 
           var statusHtml = '';
@@ -9411,11 +9445,8 @@
 
           return '<tr data-iku-kode="' + _esc(it.kodeIku || '') + '"' + (rowCls.length ? (' class="' + rowCls.join(' ') + '"') : '') + '>' +
             '<td><span class="iku-kode">' + _esc(it.kodeIku || '') + '</span></td>' +
-            '<td><div class="iku-d-name" title="' + _esc(it.namaIku || '') + '">' + _esc(cleanTitle) + '</div><div class="td-sub">' + _esc(it.satuan || '%') + '</div>' + noteHtml + '</td>' +
-            '<td class="table-num' + (twActive === 'TW1' ? ' is-active-tw' : '') + '">' + _esc(_ikuFmtNum(it.targetTw1)) + '</td>' +
-            '<td class="table-num' + (twActive === 'TW2' ? ' is-active-tw' : '') + '">' + _esc(_ikuFmtNum(it.targetTw2)) + '</td>' +
-            '<td class="table-num' + (twActive === 'TW3' ? ' is-active-tw' : '') + '">' + _esc(_ikuFmtNum(it.targetTw3)) + '</td>' +
-            '<td class="table-num' + (twActive === 'TW4' ? ' is-active-tw' : '') + '">' + _esc(_ikuFmtNum(it.targetTw4)) + '</td>' +
+            '<td><div class="iku-d-name" title="' + _esc(it.namaIku || '') + '">' + _esc(cleanTitle) + '</div><div class="td-sub">' + _esc(sat) + '</div>' + noteHtml + '</td>' +
+            '<td class="table-num">' + _esc(_ikuFormatTargetBrief(activeTarget, sat)) + '</td>' +
             '<td class="table-num">' + realHtml + '</td>' +
             '<td class="table-num">' + statusHtml + '</td>' +
             '</tr>';
