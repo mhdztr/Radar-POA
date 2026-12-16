@@ -41,9 +41,11 @@ test('1. Kop resmi memuat identitas lengkap KKP, Ditjen PSDKP, Dit. POA, dan ala
   assert.ok(html.includes('KEMENTERIAN KELAUTAN DAN PERIKANAN'));
   assert.ok(html.includes('DIREKTORAT JENDERAL PENGAWASAN'));
   assert.ok(html.includes('SUMBER DAYA KELAUTAN DAN PERIKANAN'));
-  assert.ok(html.includes('DIREKTORAT PENGENDALIAN OPERASI ARMADA'));
-  assert.ok(html.includes('Gedung Mina Bahari IV Lantai 11, Jalan Medan Merdeka Timur Nomor 16, Jakarta 10110'));
-  assert.ok(html.includes('Telepon (021) 3519070, Faksimile (021) 3520346, Laman kkp.go.id'));
+  assert.ok(html.includes('JALAN MEDAN MERDEKA TIMUR NOMOR 16'));
+  assert.ok(html.includes('JAKARTA 10110 KOTAK POS 4130 JKP 10041'));
+  assert.ok(html.includes('TELEPON (021) 3519070 (LACAK), FAKSIMILE (021) 3520346'));
+  assert.ok(html.includes('www.kkp.go.id'));
+  assert.ok(html.includes('ditjenpsdkp@kkp.go.id'));
   assert.ok(html.includes('class="nd-kop-logo"'));
 
   const noLogoHtml = NDPrint.buildHtml({ summaryRows: [] }, { withLogo: false, tanggal: '2026-06-14' });
@@ -189,7 +191,7 @@ test('5. Tabel lebar >= 7 kolom otomatis dipisah menjadi LAMPIRAN I lanskap deng
   assert.ok(html.includes('class="nd-appendix is-land"'));
   assert.ok(html.includes('LAMPIRAN I LAPORAN'));
   assert.ok(!html.includes('NOTA DINAS'));
-  assert.ok(!html.includes('NOMOR'));
+  assert.ok(!html.includes('NOMOR :'));
   assert.ok(html.includes('>1 (satu) berkas<'));
   assert.ok(html.includes('<th class="nd-col-no">No.</th>'));
   assert.ok(html.includes('45,2%'));
@@ -341,4 +343,33 @@ test('9. Kepatuhan Tata Naskah Dinas (Permen KP 13/2025 & ANRI 5/2021): A4/F4, m
   assert.ok(lamHtml.includes('1 (satu) berkas'), 'Lampiran tidak boleh tertulis "-" ketika terdapat lampiran');
   assert.ok(lamHtml.includes('<colgroup>'), 'Tabel cetak harus memiliki <colgroup> eksplisit');
   assert.ok(lamHtml.includes('class="nd-tbl is-dense"'), 'Lampiran lanskap >= 8 kolom harus memakai class is-dense');
+});
+
+test('10. Dukungan delegasi penandatangan (a.n. / u.b.), kota surat, dan kustomisasi kop surat', () => {
+  const anHtml = NDPrint.buildHtml({}, {
+    docType: 'laporan',
+    tanggal: '2026-11-30',
+    delegasiMode: 'AN',
+    kotaSurat: 'Bitung',
+    ttdJabatan: 'Direktur Pengendalian Operasi Armada',
+    ttdNama: 'Haryo Prakoso',
+    ttdNip: '197501012000031001'
+  });
+  assert.ok(anHtml.includes('a.n.'));
+  assert.ok(anHtml.includes('Direktur Jenderal Pengawasan'));
+  assert.ok(anHtml.includes('Bitung, 30 November 2026'));
+  assert.ok(anHtml.includes('NIP 197501012000031001'));
+
+  const ubHtml = NDPrint.buildHtml({}, {
+    docType: 'laporan_ringkas',
+    tanggal: '2026-11-30',
+    delegasiMode: 'UB',
+    ttdJabatan: 'Kepala Subbagian Tata Usaha',
+    ttdNama: 'Budi Santoso',
+    kopKementerian: 'KEMENTERIAN KELAUTAN DAN PERIKANAN RI',
+    kopAlamat: 'JALAN MEDAN MERDEKA TIMUR NO 16\nLAMAN www.kkp.go.id'
+  });
+  assert.ok(ubHtml.includes('u.b.'));
+  assert.ok(ubHtml.includes('KEMENTERIAN KELAUTAN DAN PERIKANAN RI'));
+  assert.ok(ubHtml.includes('JALAN MEDAN MERDEKA TIMUR NO 16'));
 });
