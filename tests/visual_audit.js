@@ -322,10 +322,13 @@ function buildMockInitScript(fixtures) {
         Object.assign(CURRENT_USER, patch || {});
       };
       const DIVISI_LIST = [
-        { divisiId: 'DIV-TU',     namaDashboard: 'Tata Usaha (SIKAP)',   namaResmi: 'Subbagian Tata Usaha' },
-        { divisiId: 'DIV-AWAK',   namaDashboard: 'Pengawakan (Nakhoda)', namaResmi: 'Timja Pengawakan & Personel' },
-        { divisiId: 'DIV-LOG',    namaDashboard: 'Logistik (Sistik)',    namaResmi: 'Timja Logistik & Sarpras' },
-        { divisiId: 'DIV-RAWAT',  namaDashboard: 'Pemeliharaan (Siaga)', namaResmi: 'Timja Pemeliharaan Kapal' }
+        { divisiId: 'DIV-TU',     namaDashboard: 'Sub Bagian Tata Usaha (SIKAP)',                                    namaResmi: 'Sub Bagian Tata Usaha' },
+        { divisiId: 'DIV-AWAK',   namaDashboard: 'Tim Kerja Pengawakan Armada Pengawasan (Nakhoda)',                namaResmi: 'Tim Kerja Pengawakan Armada Pengawasan' },
+        { divisiId: 'DIV-LOG',    namaDashboard: 'Tim Kerja Penyediaan Logistik Armada Pengawasan (Sistik)',        namaResmi: 'Tim Kerja Penyediaan Logistik Armada Pengawasan' },
+        { divisiId: 'DIV-RAWAT',  namaDashboard: 'Tim Kerja Pemeliharaan dan Perawatan Armada Pengawasan (Siaga)',  namaResmi: 'Tim Kerja Pemeliharaan dan Perawatan Armada Pengawasan' },
+        { divisiId: 'DIV-INTEL',  namaDashboard: 'Tim Kerja Pengendalian Sistem Informasi Intelijen Kapal Pengawas',namaResmi: 'Tim Kerja Pengendalian Sistem Informasi Intelijen Kapal Pengawas' },
+        { divisiId: 'DIV-PANTAU', namaDashboard: 'Tim Kerja Pelayanan Sistem Pemantauan Kapal Perikanan',           namaResmi: 'Tim Kerja Pelayanan Sistem Pemantauan Kapal Perikanan' },
+        { divisiId: 'DIV-OPS',    namaDashboard: 'Subdirektorat Operasi Kapal Pengawas dan Pesawat Patroli',        namaResmi: 'Subdirektorat Operasi Kapal Pengawas dan Pesawat Patroli' }
       ];
       const MASTER_KAPAL = [
         { kapalId: 'KP-ORCA-01',      nama: 'KP. ORCA 01',      kelas: 'ORCA (60 m)',      kelasKapal: 'KELAS_I',   kelasRomawi: 'I',   kelasLabel: 'Kelas I',   panjangMeter: 60, homebaseUpt: 'Pangkalan Tual/Ambon', jenisKapal: 'KAPAL_PUSAT', statusAktif: true },
@@ -459,7 +462,7 @@ function buildMockInitScript(fixtures) {
       ];
       const NOTIF_ITEMS = [
         { notifId: 'NTF-01', jenis: 'APPROVAL_REQUEST', pesan: 'Capt. Ahmad Fauzi (Timja Pengawakan) mengajukan aktivasi akun pengguna baru.', isRead: false, createdAt: '2026-06-15T09:10:00+07:00' },
-        { notifId: 'NTF-02', jenis: 'APPROVAL_REQUEST', pesan: 'Rina Kusuma, S.Kom. (Subbagian Tata Usaha) menunggu persetujuan akun.', isRead: false, createdAt: '2026-06-15T08:15:00+07:00' },
+        { notifId: 'NTF-02', jenis: 'APPROVAL_REQUEST', pesan: 'Rina Kusuma, S.Kom. (Sub Bagian Tata Usaha) menunggu persetujuan akun.', isRead: false, createdAt: '2026-06-15T08:15:00+07:00' },
         { notifId: 'NTF-03', jenis: 'DATA_VOIDED', pesan: 'Kegiatan Direktorat (Rapat Teknis Pengisian BBM Darurat Zona Timur) dianulir oleh Ir. Haryo Prakoso, M.Si.', isRead: false, createdAt: '2026-06-14T17:05:00+07:00' },
         { notifId: 'NTF-04', jenis: 'REMINDER_MINGGUAN', pesan: 'Pengingat laporan mingguan periode 2026-W24 telah dikirim ke seluruh unit kerja.', isRead: true, createdAt: '2026-06-12T16:00:00+07:00' },
         { notifId: 'NTF-05', jenis: 'REMINDER_MINGGUAN', pesan: 'Konsolidasi data satelit SIKAP dan Nakhoda periode 2026-W23 selesai diverifikasi.', isRead: true, createdAt: '2026-06-08T11:30:00+07:00' }
@@ -467,8 +470,8 @@ function buildMockInitScript(fixtures) {
       const ADMIN_USERS = [
         { userId: 'USR-DIR-01', nama: 'Ir. Haryo Prakoso, M.Si.', email: 'direktur.poa@kkp.go.id', nip: '197204111998031002', role: 'DIREKTUR', divisiId: '', namaDivisi: 'Direktorat POA', status: 'APPROVED', registeredAt: '2026-01-05T08:00:00+07:00' },
         { userId: 'USR-SA-01', nama: 'Surya Pratama, S.Kom.', email: 'admin.poa@kkp.go.id', nip: '198609182010121004', role: 'SUPERADMIN', divisiId: '', namaDivisi: 'Direktorat POA', status: 'APPROVED', registeredAt: '2026-01-04T08:00:00+07:00' },
-        { userId: 'USR-KADIV-01', nama: 'Andi Wijaya, S.Pi.', email: 'andi.wijaya@kkp.go.id', nip: '198103222006041007', role: 'KADIV', divisiId: 'DIV-AWAK', namaDivisi: 'Pengawakan (Nakhoda)', status: 'APPROVED', registeredAt: '2026-01-12T09:30:00+07:00' },
-        { userId: 'USR-STAF-02', nama: 'Rina Kusuma, S.Kom.', email: 'rina.kusuma@kkp.go.id', nip: '199311082019022003', role: 'STAF', divisiId: 'DIV-TU', namaDivisi: 'Tata Usaha (SIKAP)', status: 'PENDING', registeredAt: '2026-06-15T08:15:00+07:00' }
+        { userId: 'USR-KADIV-01', nama: 'Andi Wijaya, S.Pi.', email: 'andi.wijaya@kkp.go.id', nip: '198103222006041007', role: 'KADIV', divisiId: 'DIV-AWAK', namaDivisi: 'Tim Kerja Pengawakan Armada Pengawasan (Nakhoda)', status: 'APPROVED', registeredAt: '2026-01-12T09:30:00+07:00' },
+        { userId: 'USR-STAF-02', nama: 'Rina Kusuma, S.Kom.', email: 'rina.kusuma@kkp.go.id', nip: '199311082019022003', role: 'STAF', divisiId: 'DIV-TU', namaDivisi: 'Sub Bagian Tata Usaha (SIKAP)', status: 'PENDING', registeredAt: '2026-06-15T08:15:00+07:00' }
       ];
       const ADMIN_AUDIT = [
         { logId: 'LOG-01', aksi: 'CREATE', sheetTarget: 'TX_KegiatanDirektorat', rowIdTarget: 'KGD-2026-001', alasan: 'Tambah kegiatan: Rapat Evaluasi Operasi Terpadu TW II', timestamp: '2026-06-14T14:20:00+07:00', userId: 'USR-DIR-01', userName: 'Ir. Haryo Prakoso, M.Si.', userRole: 'DIREKTUR' },

@@ -483,7 +483,11 @@
           res.data.forEach(function (d) {
             var opt = document.createElement('option');
             opt.value = d.divisiId;
-            opt.textContent = d.namaDashboard + ' \u2014 ' + d.namaResmi;
+            opt.textContent = (d.namaDashboard && d.namaResmi && d.namaDashboard.indexOf(d.namaResmi) === 0)
+              ? d.namaDashboard
+              : (d.namaDashboard && d.namaResmi && d.namaDashboard !== d.namaResmi
+                ? (d.namaDashboard + ' \u2014 ' + d.namaResmi)
+                : (d.namaResmi || d.namaDashboard || d.divisiId));
             sel.appendChild(opt);
           });
         })
@@ -4969,9 +4973,9 @@
     if (!sel) return;
     var u = selectedUserId ? _adnFindUser(selectedUserId) : null;
     var current = u ? String(u.divisiId || '') : '';
-    sel.innerHTML = '<option value="">— Lintas Divisi —</option>' + _ADN.divisi.map(function (d) {
+    sel.innerHTML = '<option value="">— Direktorat (Lintas Unit Kerja) —</option>' + _ADN.divisi.map(function (d) {
       return '<option value="' + _esc(d.divisiId) + '"' + (d.divisiId === current ? ' selected' : '') + '>' +
-        _esc(d.namaDashboard) + '</option>';
+        _esc(d.namaDashboard || d.namaResmi || d.divisiId) + '</option>';
     }).join('');
     if (!_ADN.divisi.length) {
       sel.innerHTML = '<option value="">Memuat unit kerja…</option>';

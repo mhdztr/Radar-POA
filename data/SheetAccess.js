@@ -59,6 +59,7 @@ function hashPassword(plaintext) {
 var _EXEC_SS_CACHE  = {};
 var _EXEC_PUSAT_ID  = null;
 var _SA_CHECKED_EXEC = false;
+var _DIVISI_SYNCED_EXEC = false;
 
 function _openSsCached(ssId) {
   if (!ssId) return null;
@@ -150,6 +151,9 @@ function openMasterSheet(sheetName) {
   if (sheetName === SHEET_MASTER.USERS) {
     _ensureSuperadminSeeded(sheet);
   }
+  if (sheetName === SHEET_MASTER.DIVISI) {
+    _ensureDivisiSynced(sheet);
+  }
   return sheet;
 }
 
@@ -209,15 +213,17 @@ function _autoCreateMasterSheet(ss, sheetName) {
     ];
   } else if (sheetName === SHEET_MASTER.DIVISI) {
     headers = ['DivisiID', 'NamaResmi', 'NamaDashboard', 'Kode'];
-    seedRows = [
-      ['DIV-TU',     'Subbagian Tata Usaha',                  'Tata Usaha (SIKAP)',                 'TU'],
-      ['DIV-AWAK',   'Tim Kerja Pengawakan Kapal Pengawas',     'Pengawakan (Nakhoda)',               'AWAK'],
-      ['DIV-LOG',    'Tim Kerja Logistik Armada',               'Logistik (Sistik)',                  'LOG'],
-      ['DIV-RAWAT',  'Tim Kerja Pemeliharaan dan Perawatan',    'Pemeliharaan & Perawatan (Siaga)',   'RAWAT'],
-      ['DIV-OPS',    'Tim Kerja Operasi Armada',                'Operasi Armada',                     'OPS'],
-      ['DIV-INTEL',  'Tim Kerja Intelijen Pengawasan',          'Intelijen',                          'INTEL'],
-      ['DIV-PANTAU', 'Tim Kerja Pemantauan Armada',             'Pemantauan',                         'PANTAU']
-    ];
+    seedRows = (typeof DIVISI_DEFAULT_ROWS !== 'undefined' && Array.isArray(DIVISI_DEFAULT_ROWS))
+      ? DIVISI_DEFAULT_ROWS.map(function (r) { return r.slice(); })
+      : [
+        ['DIV-TU',     'Sub Bagian Tata Usaha',                                              'Sub Bagian Tata Usaha (SIKAP)',                                    'TU'],
+        ['DIV-AWAK',   'Tim Kerja Pengawakan Armada Pengawasan',                            'Tim Kerja Pengawakan Armada Pengawasan (Nakhoda)',                'AWAK'],
+        ['DIV-LOG',    'Tim Kerja Penyediaan Logistik Armada Pengawasan',                    'Tim Kerja Penyediaan Logistik Armada Pengawasan (Sistik)',        'LOG'],
+        ['DIV-RAWAT',  'Tim Kerja Pemeliharaan dan Perawatan Armada Pengawasan',            'Tim Kerja Pemeliharaan dan Perawatan Armada Pengawasan (Siaga)',  'RAWAT'],
+        ['DIV-INTEL',  'Tim Kerja Pengendalian Sistem Informasi Intelijen Kapal Pengawas',  'Tim Kerja Pengendalian Sistem Informasi Intelijen Kapal Pengawas','INTEL'],
+        ['DIV-PANTAU', 'Tim Kerja Pelayanan Sistem Pemantauan Kapal Perikanan',             'Tim Kerja Pelayanan Sistem Pemantauan Kapal Perikanan',           'PANTAU'],
+        ['DIV-OPS',    'Subdirektorat Operasi Kapal Pengawas dan Pesawat Patroli',          'Subdirektorat Operasi Kapal Pengawas dan Pesawat Patroli',        'OPS']
+      ];
   } else if (sheetName === SHEET_MASTER.KAPAL) {
     headers = [
       'KapalID', 'Nama', 'Kelas', 'Homebase_UPT', 'StatusAktif',
@@ -407,6 +413,88 @@ function _ensureSuperadminSeeded(usersSheet, forceResetDefault) {
     if (cache) { try { cache.put('radarpoa_sa_ok_v1', '1', 3600); } catch (eCache) {} }
   } catch (err) {
     Logger.log('[_ensureSuperadminSeeded] Error: ' + err.message);
+  }
+}
+
+/**
+ * Menyinkronkan nama resmi dan nama tampilan unit kerja / timja pada sheet `Divisi`
+ * agar spreadsheet lama otomatis mengikuti nomenklatur terbaru secara idempoten.
+ *
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} divisiSheet
+ * @param {boolean} [forceSync=false]
+ */
+function _ensureDivisiSynced(divisiSheet, forceSync) {
+  try {
+    if (!divisiSheet || typeof divisiSheet.getDataRange !== 'function') return;
+    if (!forceSync && _DIVISI_SYNCED_EXEC) return;
+    _DIVISI_SYNCED_EXEC = true;
+
+    var cache = (typeof CacheService !== 'undefined') ? CacheService.getScriptCache() : null;
+    if (!forceSync && cache && cache.get('radarpoa_divisi_v2') === '1') return;
+
+    var canonical = (typeof DIVISI_DEFAULT_ROWS !== 'undefined' && Array.isArray(DIVISI_DEFAULT_ROWS))
+      ? DIVISI_DEFAULT_ROWS
+      : [];
+    if (!canonical.length) return;
+
+    var data = divisiSheet.getDataRange().getValues();
+    var headers = data[0] || ['DivisiID', 'NamaResmi', 'NamaDashboard', 'Kode'];
+    var idIdx = headers.indexOf('DivisiID');
+    var resmiIdx = headers.indexOf('NamaResmi');
+    var dashIdx = headers.indexOf('NamaDashboard');
+    var kodeIdx = headers.indexOf('Kode');
+    if (idIdx === -1) return;
+
+    var byId = {};
+    canonical.forEach(function (r) { byId[String(r[0])] = r; });
+
+    var seen = {};
+    var changed = false;
+    for (var i = 1; i < data.length; i++) {
+      var idVal = String(data[i][idIdx] || '').trim();
+      if (!idVal) continue;
+      seen[idVal] = true;
+      var target = byId[idVal];
+      if (!target) continue;
+
+      var rowDirty = false;
+      if (resmiIdx !== -1 && String(data[i][resmiIdx] || '') !== String(target[1])) {
+        data[i][resmiIdx] = target[1];
+        rowDirty = true;
+      }
+      if (dashIdx !== -1 && String(data[i][dashIdx] || '') !== String(target[2])) {
+        data[i][dashIdx] = target[2];
+        rowDirty = true;
+      }
+      if (kodeIdx !== -1 && String(data[i][kodeIdx] || '') !== String(target[3])) {
+        data[i][kodeIdx] = target[3];
+        rowDirty = true;
+      }
+      if (rowDirty) {
+        divisiSheet.getRange(i + 1, 1, 1, data[i].length).setValues([data[i]]);
+        changed = true;
+      }
+    }
+
+    canonical.forEach(function (r) {
+      if (seen[String(r[0])]) return;
+      var newRow = headers.map(function (h) {
+        if (h === 'DivisiID') return r[0];
+        if (h === 'NamaResmi') return r[1];
+        if (h === 'NamaDashboard') return r[2];
+        if (h === 'Kode') return r[3];
+        return '';
+      });
+      divisiSheet.appendRow(newRow);
+      changed = true;
+    });
+
+    if (changed && typeof SpreadsheetApp !== 'undefined' && typeof SpreadsheetApp.flush === 'function') {
+      SpreadsheetApp.flush();
+    }
+    if (cache) { try { cache.put('radarpoa_divisi_v2', '1', 3600); } catch (eCache) {} }
+  } catch (err) {
+    Logger.log('[_ensureDivisiSynced] Error: ' + err.message);
   }
 }
 

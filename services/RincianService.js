@@ -957,7 +957,7 @@ function _rcAnggaran(ctx) {
       {
         id: 'mingguan',
         title: 'Laporan Mingguan',
-        desc: 'Seluruh laporan realisasi mingguan Subbag Tata Usaha hingga periode terpilih',
+        desc: 'Seluruh laporan realisasi mingguan Sub Bagian Tata Usaha hingga periode terpilih',
         columns: [
           { key: 'periode', label: 'Periode', type: 'text', align: 'left' },
           { key: 'sp2dReg', label: 'SP2D Reguler', type: 'rp', align: 'right' },

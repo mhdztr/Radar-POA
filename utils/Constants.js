@@ -137,6 +137,16 @@ var DIVISI_ID = {
   AWAK: 'DIV-AWAK'
 };
 
+var DIVISI_DEFAULT_ROWS = [
+  ['DIV-TU',     'Sub Bagian Tata Usaha',                                              'Sub Bagian Tata Usaha (SIKAP)',                                    'TU'],
+  ['DIV-AWAK',   'Tim Kerja Pengawakan Armada Pengawasan',                            'Tim Kerja Pengawakan Armada Pengawasan (Nakhoda)',                'AWAK'],
+  ['DIV-LOG',    'Tim Kerja Penyediaan Logistik Armada Pengawasan',                    'Tim Kerja Penyediaan Logistik Armada Pengawasan (Sistik)',        'LOG'],
+  ['DIV-RAWAT',  'Tim Kerja Pemeliharaan dan Perawatan Armada Pengawasan',            'Tim Kerja Pemeliharaan dan Perawatan Armada Pengawasan (Siaga)',  'RAWAT'],
+  ['DIV-INTEL',  'Tim Kerja Pengendalian Sistem Informasi Intelijen Kapal Pengawas',  'Tim Kerja Pengendalian Sistem Informasi Intelijen Kapal Pengawas','INTEL'],
+  ['DIV-PANTAU', 'Tim Kerja Pelayanan Sistem Pemantauan Kapal Perikanan',             'Tim Kerja Pelayanan Sistem Pemantauan Kapal Perikanan',           'PANTAU'],
+  ['DIV-OPS',    'Subdirektorat Operasi Kapal Pengawas dan Pesawat Patroli',          'Subdirektorat Operasi Kapal Pengawas dan Pesawat Patroli',        'OPS']
+];
+
 var AKN_KATEGORI_LIST = ['PNS', 'P3K', 'P3K_PARUH_WAKTU', 'PJLP'];
 
 var OPSI_KODE = {

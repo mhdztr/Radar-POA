@@ -530,3 +530,34 @@ test('20 UPT Pangkalan PSDKP (Permen KP 19/2026): penamaan seragam, nol Stasiun 
   assert.equal(sb.utils_findUptPangkalan('Pangkalan Ranai').id, 'UPT-NTN');
   assert.equal(sb.utils_findUptPangkalan('Pangkalan Sorong').id, 'UPT-BIK');
 });
+
+test('Nomenklatur Divisi / Timja resmi: 7 unit lengkap & auto-sync sheet Divisi lama', () => {
+  const sb = createFullRadarSandbox();
+  const res = sb.auth_getDivisiList();
+  assert.equal(res.success, true);
+  assert.equal(res.data.length, 7);
+
+  const byId = Object.fromEntries(Array.from(res.data, (d) => [d.divisiId, d]));
+  assert.equal(byId['DIV-TU'].namaResmi, 'Sub Bagian Tata Usaha');
+  assert.equal(byId['DIV-AWAK'].namaResmi, 'Tim Kerja Pengawakan Armada Pengawasan');
+  assert.equal(byId['DIV-LOG'].namaResmi, 'Tim Kerja Penyediaan Logistik Armada Pengawasan');
+  assert.equal(byId['DIV-RAWAT'].namaResmi, 'Tim Kerja Pemeliharaan dan Perawatan Armada Pengawasan');
+  assert.equal(byId['DIV-INTEL'].namaResmi, 'Tim Kerja Pengendalian Sistem Informasi Intelijen Kapal Pengawas');
+  assert.equal(byId['DIV-PANTAU'].namaResmi, 'Tim Kerja Pelayanan Sistem Pemantauan Kapal Perikanan');
+  assert.equal(byId['DIV-OPS'].namaResmi, 'Subdirektorat Operasi Kapal Pengawas dan Pesawat Patroli');
+
+  // Simulasikan sheet Divisi lama lalu verifikasi auto-sync memperbarui seluruh nama
+  const divSheet = sb.openMasterSheet(sb.SHEET_MASTER.DIVISI);
+  divSheet.getRange(2, 1, 2, 4).setValues([
+    ['DIV-TU', 'Subbagian Tata Usaha', 'Tata Usaha (SIKAP)', 'TU'],
+    ['DIV-OPS', 'Tim Kerja Operasi Armada', 'Operasi Armada', 'OPS']
+  ]);
+  sb._DIVISI_SYNCED_EXEC = false;
+  sb._inspect.cacheStore.delete('radarpoa_divisi_v2');
+
+  const resSynced = sb.auth_getDivisiList();
+  assert.equal(resSynced.success, true);
+  const byIdAfter = Object.fromEntries(Array.from(resSynced.data, (d) => [d.divisiId, d]));
+  assert.equal(byIdAfter['DIV-TU'].namaResmi, 'Sub Bagian Tata Usaha');
+  assert.equal(byIdAfter['DIV-OPS'].namaResmi, 'Subdirektorat Operasi Kapal Pengawas dan Pesawat Patroli');
+});
