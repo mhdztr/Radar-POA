@@ -465,24 +465,37 @@
         .replace(/ditjenpsdkp@kkp\.go\.id/gi, '<span class="nd-kop-link">ditjenpsdkp@kkp.go.id</span>');
     }
 
-    function _ndRenderKopHtml(cfg) {
+    function _ndRenderKopHtml(cfg, isInternalNodin) {
       var kementerian = String(cfg.kopKementerian || _DEFAULT_KOP_KEMENTERIAN).trim() || _DEFAULT_KOP_KEMENTERIAN;
       var alamat = String(cfg.kopAlamat || _DEFAULT_KOP_ALAMAT).trim() || _DEFAULT_KOP_ALAMAT;
+
+      // Aturan SIKAP / Permen KP 13/2025: Nota Dinas internal TANPA logo & TANPA alamat, teks hitam rata tengah.
+      if (isInternalNodin) {
+        return '<header class="nd-kop-internal">' +
+          '<div class="nd-kop-l1">' + _ndEsc(kementerian) + '</div>' +
+          '<div class="nd-kop-l2">' + _ndEsc(_DEFAULT_KOP_ESELON1_A) + '</div>' +
+          '<div class="nd-kop-l2">' + _ndEsc(_DEFAULT_KOP_ESELON1_B) + '</div>' +
+          '<div class="nd-kop-internal-rule"></div>' +
+          '</header>';
+      }
+
       var logoSrc = cfg.logoSrc || _KKP_LOGO_DATA_URI;
       var showLogo = (cfg.withLogo !== false) && !!logoSrc && logoSrc !== '__KKP_LOGO_DATA_URI__';
-      var logoHtml = showLogo
-        ? '<div class="nd-kop-logo-wrap"><img class="nd-kop-logo" src="' + _ndEsc(logoSrc) + '" alt="Logo KKP"></div>'
+      var logoCellHtml = showLogo
+        ? '<td class="nd-kop-logo-cell"><img class="nd-kop-logo" src="' + _ndEsc(logoSrc) + '" alt="Logo KKP"></td>'
         : '';
-      return '<header class="nd-kop' + (showLogo ? '' : ' is-centered') + '">' +
-        logoHtml +
-        '<div class="nd-kop-text">' +
+      return '<header class="nd-kop' + (showLogo ? ' is-with-logo' : ' is-centered') + '">' +
+        '<table class="nd-kop-tbl"><tr>' +
+        logoCellHtml +
+        '<td class="nd-kop-text-cell">' +
         '<div class="nd-kop-l1">' + _ndEsc(kementerian) + '</div>' +
         '<div class="nd-kop-l2">' + _ndEsc(_DEFAULT_KOP_ESELON1_A) + '</div>' +
         '<div class="nd-kop-l2">' + _ndEsc(_DEFAULT_KOP_ESELON1_B) + '</div>' +
         '<div class="nd-kop-addr">' + _ndFormatAlamatKopHtml(alamat) + '</div>' +
-        '</div>' +
-        '</header>' +
-        '<div class="nd-kop-rule"></div>';
+        '</td>' +
+        '</tr></table>' +
+        '<div class="nd-kop-rule"></div>' +
+        '</header>';
     }
 
     function _ndRenderFindingsHtml(findings, emptyFallback) {
@@ -565,14 +578,14 @@
       return html;
     }
 
-    function _ndRenderClosingHtml(cfg, dateFull, isLaporan, closingLeadHtml) {
+    function _ndRenderSignerBlock(cfg, dateFull, showKotaTanggal) {
       var kota = String(cfg.kotaSurat || _DEFAULT_KOTA).trim() || _DEFAULT_KOTA;
       var deleg = String(cfg.delegasiMode || 'LANGSUNG').toUpperCase();
       var jabatan = String(cfg.ttdJabatan || 'Direktur Pengendalian Operasi Armada').trim();
       if (jabatan && jabatan.charAt(jabatan.length - 1) !== ',') jabatan += ',';
       var rawName = String(cfg.ttdNama || '').trim();
       var dispName = cfg.stripTitle !== false ? _ndStripTitle(rawName) : rawName;
-      if (!dispName) dispName = '( ........................................ )';
+      if (!dispName) dispName = '....................................';
       var nip = String(cfg.ttdNip || '').trim();
       var isTte = cfg.ttdMode === 'tte';
 
@@ -598,34 +611,64 @@
       }
       var indentCls = (deleg === 'AN' || deleg === 'UB') ? ' nd-ttd-indent' : '';
 
-      var tembusanLines = String(cfg.tembusan || '').split(/\r?\n/).map(function (l) {
-        return l.trim();
-      }).filter(function (l) { return !!l; });
-
-      var tembusanHtml = '';
-      if (tembusanLines.length) {
-        tembusanHtml = '<div class="nd-tembusan"><div class="nd-tembusan-hd">Tembusan:</div><ol class="nd-tembusan-ol">';
-        for (var i = 0; i < tembusanLines.length; i++) {
-          tembusanHtml += '<li>' + _ndEsc(tembusanLines[i].replace(/^\d+[.)]\s*/, '')) + '</li>';
-        }
-        tembusanHtml += '</ol></div>';
-      }
-
-      return '<div class="nd-closing-wrap">' +
-        (closingLeadHtml || '') +
-        '<div class="nd-ttd-box">' +
-        (isLaporan ? '<div class="nd-ttd-place' + indentCls + '">' + _ndEsc(kota) + ', ' + _ndEsc(dateFull) + '</div>' : '') +
+      return '<table class="nd-ttd-tbl"><tr>' +
+        '<td class="nd-ttd-spacer"></td>' +
+        '<td class="nd-ttd-col">' +
+        (showKotaTanggal ? '<div class="nd-ttd-place' + indentCls + '">' + _ndEsc(kota) + ', ' + _ndEsc(dateFull) + '</div>' : '') +
         roleHtml +
         '<div class="' + indentCls.trim() + '">' + sigSpace + '</div>' +
         '<div class="nd-ttd-name' + indentCls + '">' + _ndEsc(dispName) + '</div>' +
         (nip ? '<div class="nd-ttd-nip' + indentCls + '">NIP ' + _ndEsc(nip) + '</div>' : '') +
-        '</div>' +
-        tembusanHtml +
+        '</td>' +
+        '</tr></table>';
+    }
+
+    function _ndRenderTembusanHtml(tembusanRaw) {
+      var tembusanLines = String(tembusanRaw || '').split(/\r?\n/).map(function (l) {
+        return l.trim().replace(/^\d+[.)]\s*/, '');
+      }).filter(function (l) { return !!l; });
+      if (!tembusanLines.length) return '';
+
+      if (tembusanLines.length === 1) {
+        return '<div class="nd-tembusan">' +
+          '<div class="nd-tembusan-hd">Tembusan:</div>' +
+          '<div>' + _ndEsc(tembusanLines[0]) + '</div>' +
+          '</div>';
+      }
+      var items = '';
+      for (var i = 0; i < tembusanLines.length; i++) {
+        items += '<li>' + _ndEsc(tembusanLines[i]) + '</li>';
+      }
+      return '<div class="nd-tembusan">' +
+        '<div class="nd-tembusan-hd">Tembusan:</div>' +
+        '<ol class="nd-tembusan-ol">' + items + '</ol>' +
         '</div>';
     }
 
+    function _ndRenderLampiranHeaderHtml(lampiranLabel, nomor, dateFull) {
+      return '<table class="nd-app-head-tbl"><tr>' +
+        '<td class="nd-app-spacer"></td>' +
+        '<td class="nd-app-right">' +
+        '<div>' + _ndEsc(lampiranLabel) + '</div>' +
+        '<table class="nd-app-meta-tbl">' +
+        (nomor ? ('<tr><td class="nd-app-mk">Nomor</td><td class="nd-app-mc">:</td><td>' + _ndEsc(nomor) + '</td></tr>') : '') +
+        '<tr><td class="nd-app-mk">Tanggal</td><td class="nd-app-mc">:</td><td>' + _ndEsc(dateFull) + '</td></tr>' +
+        '</table>' +
+        '</td>' +
+        '</tr></table>';
+    }
+
+    function _ndNormalizeDocType(rawType) {
+      var t = String(rawType || 'nota_dinas').trim().toLowerCase();
+      if (t === 'laporan_ringkas') return 'nota_dinas';
+      if (t === 'surat_dinas' || t === 'laporan' || t === 'laporan_surat') return t;
+      return 'nota_dinas';
+    }
+
     /**
-     * Fungsi murni penyusun HTML naskah dinas resmi (Permen KP No. 13 Tahun 2025).
+     * Fungsi murni penyusun HTML naskah dinas resmi (Permen KP No. 13 Tahun 2025 — selaras SIKAP).
+     * Halaman 1: Naskah Pengantar (Nota Dinas / Surat Dinas) + TTD (+ Tembusan).
+     * Halaman 2+: Lampiran berisi laporan sebenarnya + TTD lagi pada setiap lampiran.
      * @param {Object} docSpec
      * @param {Object} formCfg
      * @returns {string}
@@ -637,6 +680,8 @@
         nomor: '',
         tanggal: '',
         yth: 'Direktur Jenderal Pengawasan Sumber Daya Kelautan dan Perikanan',
+        dari: '',
+        alamatTujuan: 'Tempat',
         sifat: 'Biasa',
         lampiran: '',
         hal: docSpec.defaultHal || 'Laporan Data Operasional Direktorat Pengendalian Operasi Armada',
@@ -658,167 +703,226 @@
         stripTitle: true
       }, formCfg || {});
 
-      var isLaporan = cfg.docType === 'laporan';
+      var docType = _ndNormalizeDocType(cfg.docType);
+      var isSuratDinas = (docType === 'surat_dinas' || docType === 'laporan_surat');
+      var isFormalAD = (docType === 'laporan' || docType === 'laporan_surat');
+      var isInternalNodin = !isSuratDinas;
+      var docKindLabel = isSuratDinas ? 'Surat Dinas' : 'Nota Dinas';
+
       var dateFull = _ndFullDateId(cfg.tanggal);
       var nomor = _ndDefaultNumber(cfg.tanggal, cfg.nomor);
       var periodeClean = _ndHumanPeriode(docSpec.periodeLabel || '');
       var halClean = _ndHumanPeriode(cfg.hal || '');
+      var dariStr = String(cfg.dari || cfg.ttdJabatan || 'Direktur Pengendalian Operasi Armada').trim();
 
       var inlineTables = docSpec.inlineTables || [];
       var rawAppendices = docSpec.appendices || [];
-      var appendices = (cfg.includeAppendices !== false) ? rawAppendices : [];
+      var extraAppendices = (cfg.includeAppendices !== false) ? rawAppendices : [];
+      var charts = (cfg.includeCharts !== false) ? (docSpec.charts || []).filter(function (c) { return c && c.dataUrl; }) : [];
+      var hasNotes = !!((docSpec.disconnectedSources && docSpec.disconnectedSources.length) || (docSpec.extraNotes && docSpec.extraNotes.length));
+
+      var hasMainReportBody = isFormalAD ||
+        !!(docSpec.summaryRows && docSpec.summaryRows.length) ||
+        !!(docSpec.findings && docSpec.findings.length) ||
+        charts.length > 0 ||
+        inlineTables.length > 0 ||
+        hasNotes ||
+        extraAppendices.length === 0;
+
+      var totalLampiran = (hasMainReportBody ? 1 : 0) + extraAppendices.length;
+      if (totalLampiran < 1) totalLampiran = 1;
 
       var lampiranStr = String(cfg.lampiran || '').trim();
-      if (!lampiranStr || (lampiranStr === '-' && appendices.length > 0)) {
-        lampiranStr = appendices.length ? _ndSpellCount(appendices.length) : '-';
+      if (!lampiranStr || lampiranStr === '-') {
+        lampiranStr = _ndSpellCount(totalLampiran);
       }
-
-      var charts = (cfg.includeCharts !== false) ? (docSpec.charts || []).filter(function (c) { return c && c.dataUrl; }) : [];
 
       var docOrientClass = cfg.orientation === 'landscape' ? ' is-all-land' : '';
       var docPaperClass = cfg.paperSize === 'f4' ? ' is-f4' : '';
-      var kopHtml = _ndRenderKopHtml(cfg);
-      var headHtml = '';
-      var bodyHtml = '';
+      var kopHtml = _ndRenderKopHtml(cfg, isInternalNodin);
 
       var sumberClean = String(docSpec.sumberLabel || '').trim();
       var showSumber = !!(sumberClean && !/^(Radar POA|Sumber Data Terpadu Dit\. POA)$/i.test(sumberClean));
       var hasPeriodeInHal = !!(periodeClean && halClean.toLowerCase().indexOf(periodeClean.toLowerCase()) !== -1);
-      var pembukaText = docSpec.pembuka ? _ndHumanPeriode(docSpec.pembuka) : (
-        'Dengan hormat, bersama ini kami sampaikan ' +
-        _ndLowerLeadWord(halClean) +
-        (!hasPeriodeInHal && periodeClean ? (' periode ' + periodeClean) : '') +
-        ' pada Direktorat Pengendalian Operasi Armada' +
-        (showSumber ? (' berdasarkan data ' + sumberClean) : '') +
-        ', dengan rincian sebagai berikut:'
-      );
+      var indentCls = isSuratDinas ? 'nd-indent-surat' : 'nd-indent';
 
-      if (!isLaporan) {
+      // ── HALAMAN 1: PENGANTAR LAPORAN SAJA (TANPA TABEL/GRAFIK/DATA) + TTD ──
+      var headHtml = '';
+      if (!isSuratDinas) {
         headHtml =
           '<div class="nd-doc-head">' +
-          '<div class="nd-doc-title">LAPORAN</div>' +
-          (nomor ? '<div class="nd-doc-num">NOMOR : ' + _ndEsc(nomor) + '</div>' : '') +
+          '<div class="nd-doc-title">NOTA DINAS</div>' +
+          (nomor ? '<div class="nd-doc-num">NOMOR ' + _ndEsc(nomor) + '</div>' : '') +
           '</div>' +
           '<table class="nd-meta-tbl">' +
-          '<tr><td class="nd-mk">Yth.</td><td class="nd-mc">:</td><td class="nd-mv">' + _ndEsc(cfg.yth || '-') + '</td></tr>' +
-          '<tr><td class="nd-mk">Sifat</td><td class="nd-mc">:</td><td class="nd-mv">' + _ndEsc(cfg.sifat || 'Biasa') + '</td></tr>' +
-          '<tr><td class="nd-mk">Lampiran</td><td class="nd-mc">:</td><td class="nd-mv">' + _ndEsc(lampiranStr) + '</td></tr>' +
-          '<tr><td class="nd-mk">Hal</td><td class="nd-mc">:</td><td class="nd-mv">' + _ndEsc(halClean || '-') + '</td></tr>' +
-          '<tr><td class="nd-mk">Tanggal</td><td class="nd-mc">:</td><td class="nd-mv">' + _ndEsc(dateFull) + '</td></tr>' +
+          '<tr><td class="nd-mk">Yth.</td><td class="nd-mc">:</td><td>' + _ndEsc(cfg.yth || '-').replace(/\r?\n/g, '<br>') + '</td></tr>' +
+          '<tr><td class="nd-mk">Dari</td><td class="nd-mc">:</td><td>' + _ndEsc(dariStr) + '</td></tr>' +
+          '<tr><td class="nd-mk">Lampiran</td><td class="nd-mc">:</td><td>' + _ndEsc(lampiranStr) + '</td></tr>' +
+          '<tr><td class="nd-mk">Hal</td><td class="nd-mc">:</td><td>' + _ndEsc(halClean || '-') + '</td></tr>' +
+          '<tr><td class="nd-mk">Tanggal</td><td class="nd-mc">:</td><td>' + _ndEsc(dateFull) + '</td></tr>' +
           '</table>' +
           '<div class="nd-meta-rule"></div>';
-
-        bodyHtml += '<p class="nd-para nd-indent">' + _ndEsc(pembukaText) + '</p>';
-
-        var secNo = 1;
-        if (docSpec.summaryRows && docSpec.summaryRows.length) {
-          bodyHtml += '<h3 class="nd-sec-hd">' + (secNo++) + '. Ringkasan Capaian</h3>';
-          bodyHtml += _ndRenderSummaryHtml(docSpec.summaryRows);
-        }
-
-        if (docSpec.findings && docSpec.findings.length) {
-          bodyHtml += '<h3 class="nd-sec-hd">' + (secNo++) + '. Catatan Pelaksanaan</h3>';
-          bodyHtml += _ndRenderFindingsHtml(docSpec.findings);
-        }
-
-        if (charts.length) {
-          bodyHtml += '<h3 class="nd-sec-hd">' + (secNo++) + '. Grafik Perkembangan</h3>';
-          bodyHtml += _ndRenderChartsHtml(charts);
-        }
-
-        if (inlineTables.length || rawAppendices.length) {
-          var tblSecTitle = appendices.length ? 'Rekapitulasi Data dan Lampiran' : 'Data Rincian';
-          bodyHtml += '<h3 class="nd-sec-hd">' + (secNo++) + '. ' + tblSecTitle + '</h3>';
-          for (var it = 0; it < inlineTables.length; it++) {
-            var tbl = inlineTables[it];
-            if (tbl.title) bodyHtml += '<div class="nd-subtbl-title">' + _ndEsc(tbl.title) + '</div>';
-            if (tbl.subtitle) bodyHtml += '<div class="nd-subtbl-sub">' + _ndEsc(_ndHumanPeriode(tbl.subtitle)) + '</div>';
-            bodyHtml += _ndRenderTableHtml(tbl);
-          }
-          if (appendices.length) {
-            var lastRom = _ndToRoman(appendices.length);
-            bodyHtml += '<p class="nd-para">Rincian data tercantum pada Lampiran I' +
-              (appendices.length > 1 ? (' s.d. Lampiran ' + lastRom) : '') +
-              ' Laporan ini.</p>';
-          } else if (rawAppendices.length && cfg.includeAppendices === false) {
-            bodyHtml += '<p class="nd-para">Lampiran rincian data tidak disertakan pada cetakan ini.</p>';
-          }
-        }
-
-        bodyHtml += _ndRenderNotesHtml(docSpec);
       } else {
-        var judulLap = String(_ndHumanPeriode(docSpec.defaultJudulLaporan || halClean || 'LAPORAN KEDINASAN')).toUpperCase();
+        var ythLines = String(cfg.yth || 'Daftar Terlampir').split(/\r?\n/).filter(Boolean);
+        var isDaftarTerlampir = /terlampir/i.test(String(cfg.yth || ''));
+        var alamatTujuan = String(cfg.alamatTujuan || 'Tempat').trim() || 'Tempat';
         headHtml =
-          '<div class="nd-doc-head">' +
-          '<div class="nd-doc-title">LAPORAN</div>' +
-          '<div class="nd-doc-subtitle">' + _ndEsc(judulLap) + '</div>' +
-          (periodeClean ? '<div class="nd-doc-period">PERIODE ' + _ndEsc(String(periodeClean).toUpperCase()) + '</div>' : '') +
-          (nomor ? '<div class="nd-doc-num">NOMOR : ' + _ndEsc(nomor) + '</div>' : '') +
+          '<table class="nd-surat-meta-tbl">' +
+          '<tr>' +
+          '<td class="nd-smk">Nomor</td><td class="nd-smc">:</td>' +
+          '<td class="nd-smv">' + _ndEsc(nomor || '-') + '</td>' +
+          '<td class="nd-smdate">' + _ndEsc(dateFull) + '</td>' +
+          '</tr>' +
+          '<tr><td class="nd-smk">Sifat</td><td class="nd-smc">:</td><td colspan="2">' + _ndEsc(cfg.sifat || 'Biasa') + '</td></tr>' +
+          '<tr><td class="nd-smk">Lampiran</td><td class="nd-smc">:</td><td colspan="2">' + _ndEsc(lampiranStr) + '</td></tr>' +
+          '<tr><td class="nd-smk">Hal</td><td class="nd-smc">:</td><td colspan="2">' + _ndEsc(halClean || '-') + '</td></tr>' +
+          '</table>' +
+          '<div class="nd-surat-yth">' +
+          '<div>Yth. ' + ythLines.map(_ndEsc).join('<br>') + '</div>' +
+          (isDaftarTerlampir ? '' : ('<div>di ' + _ndEsc(alamatTujuan) + '</div>')) +
           '</div>';
-
-        bodyHtml += '<h3 class="nd-sec-hd">A. PENDAHULUAN</h3>';
-        bodyHtml += '<ol class="nd-ol">' +
-          '<li><strong>Umum.</strong> ' + _ndEsc(pembukaText) + '</li>' +
-          '<li><strong>Maksud dan Tujuan.</strong> Laporan ini disusun untuk menyajikan perkembangan pelaksanaan kegiatan dan dukungan operasional pada Direktorat Pengendalian Operasi Armada sebagai bahan evaluasi.</li>' +
-          '<li><strong>Ruang Lingkup.</strong> Laporan ini mencakup periode ' + _ndEsc(periodeClean || '-') +
-          (showSumber ? (' berdasarkan data ' + _ndEsc(sumberClean)) : '') + '.</li>' +
-          '</ol>';
-
-        bodyHtml += '<h3 class="nd-sec-hd">B. MATERI LAPORAN</h3>';
-        var matNo = 1;
-        if (docSpec.summaryRows && docSpec.summaryRows.length) {
-          bodyHtml += '<div class="nd-subtbl-title">' + (matNo++) + '. Ringkasan Capaian</div>';
-          bodyHtml += _ndRenderSummaryHtml(docSpec.summaryRows);
-        }
-        if (charts.length) {
-          bodyHtml += '<div class="nd-subtbl-title">' + (matNo++) + '. Grafik Perkembangan</div>';
-          bodyHtml += _ndRenderChartsHtml(charts);
-        }
-        if (inlineTables.length || rawAppendices.length) {
-          var lapTblTitle = appendices.length ? 'Rekapitulasi Data dan Lampiran' : 'Data Rincian';
-          bodyHtml += '<div class="nd-subtbl-title">' + (matNo++) + '. ' + lapTblTitle + '</div>';
-          for (var il = 0; il < inlineTables.length; il++) {
-            var ltbl = inlineTables[il];
-            if (ltbl.title) bodyHtml += '<div class="nd-subtbl-title">' + _ndEsc(ltbl.title) + '</div>';
-            if (ltbl.subtitle) bodyHtml += '<div class="nd-subtbl-sub">' + _ndEsc(_ndHumanPeriode(ltbl.subtitle)) + '</div>';
-            bodyHtml += _ndRenderTableHtml(ltbl);
-          }
-          if (appendices.length) {
-            var lapLastRom = _ndToRoman(appendices.length);
-            bodyHtml += '<p class="nd-para">Rincian data tercantum pada Lampiran I' +
-              (appendices.length > 1 ? (' s.d. Lampiran ' + lapLastRom) : '') +
-              ' Laporan ini.</p>';
-          }
-        }
-
-        bodyHtml += '<h3 class="nd-sec-hd">C. SIMPULAN</h3>';
-        bodyHtml += _ndRenderFindingsHtml(docSpec.findings, 'Pelaksanaan kegiatan dan dukungan operasional pada periode ini berjalan sesuai rencana.');
-        bodyHtml += _ndRenderNotesHtml(docSpec);
       }
 
-      var closingLeadHtml = isLaporan
-        ? '<h3 class="nd-sec-hd">D. PENUTUP</h3><p class="nd-para nd-indent">Demikian laporan ini disampaikan sebagai bahan evaluasi dan tindak lanjut.</p>'
-        : '<p class="nd-para nd-indent">Demikian disampaikan, atas perhatian dan arahan Bapak/Ibu kami ucapkan terima kasih.</p>';
-      var closingHtml = _ndRenderClosingHtml(cfg, dateFull, isLaporan, closingLeadHtml);
+      var lampRefPhrase = totalLampiran > 1
+        ? ('sebagaimana tercantum pada Lampiran I s.d. Lampiran ' + _ndToRoman(totalLampiran) + ' ' + docKindLabel + ' ini.')
+        : 'sebagaimana terlampir.';
+      var coverLead = docSpec.pembuka
+        ? _ndHumanPeriode(docSpec.pembuka)
+        : (
+          'Sehubungan dengan pelaksanaan tugas dan fungsi pada Direktorat Pengendalian Operasi Armada, dengan hormat bersama ini kami sampaikan ' +
+          _ndLowerLeadWord(halClean) +
+          (!hasPeriodeInHal && periodeClean ? (' periode ' + periodeClean) : '') +
+          ' ' + lampRefPhrase
+        );
+      var coverClosing = isSuratDinas
+        ? 'Demikian kami sampaikan, atas perhatian dan kerja sama Bapak/Ibu kami ucapkan terima kasih.'
+        : 'Demikian disampaikan, atas perhatian dan arahan Bapak/Ibu kami ucapkan terima kasih.';
 
+      var coverBodyHtml =
+        '<p class="nd-para ' + indentCls + '">' + _ndEsc(coverLead) + '</p>' +
+        '<p class="nd-para ' + indentCls + '">' + _ndEsc(coverClosing) + '</p>';
+
+      var coverSignerHtml = _ndRenderSignerBlock(cfg, dateFull, false);
+      var coverTembusanHtml = _ndRenderTembusanHtml(cfg.tembusan);
+
+      // ── HALAMAN 2+: LAMPIRAN (ISI LAPORAN SEBENARNYA + TTD LAGI) ───────────
       var appendicesHtml = '';
-      var appTag = 'LAPORAN';
-      for (var ai = 0; ai < appendices.length; ai++) {
-        var app = appendices[ai];
+      var lampIdx = 0;
+
+      if (hasMainReportBody) {
+        lampIdx++;
+        var mainLampLabel = totalLampiran === 1
+          ? ('Lampiran ' + docKindLabel)
+          : ('Lampiran ' + _ndToRoman(lampIdx) + ' ' + docKindLabel);
+        var judulLap = String(_ndHumanPeriode(docSpec.defaultJudulLaporan || halClean || 'LAPORAN KEDINASAN')).toUpperCase();
+        var mainReportHtml = '';
+
+        if (!isFormalAD) {
+          var secNo = 1;
+          if (docSpec.summaryRows && docSpec.summaryRows.length) {
+            mainReportHtml += '<h3 class="nd-sec-hd">' + (secNo++) + '. Ringkasan Capaian</h3>';
+            mainReportHtml += _ndRenderSummaryHtml(docSpec.summaryRows);
+          }
+          if (docSpec.findings && docSpec.findings.length) {
+            mainReportHtml += '<h3 class="nd-sec-hd">' + (secNo++) + '. Catatan Pelaksanaan</h3>';
+            mainReportHtml += _ndRenderFindingsHtml(docSpec.findings);
+          }
+          if (charts.length) {
+            mainReportHtml += '<h3 class="nd-sec-hd">' + (secNo++) + '. Grafik Perkembangan</h3>';
+            mainReportHtml += _ndRenderChartsHtml(charts);
+          }
+          if (inlineTables.length || rawAppendices.length) {
+            var tblSecTitle = extraAppendices.length ? 'Rekapitulasi Data dan Lampiran Lanjutan' : 'Data Rincian';
+            mainReportHtml += '<h3 class="nd-sec-hd">' + (secNo++) + '. ' + tblSecTitle + '</h3>';
+            for (var it = 0; it < inlineTables.length; it++) {
+              var tbl = inlineTables[it];
+              if (tbl.title) mainReportHtml += '<div class="nd-subtbl-title">' + _ndEsc(tbl.title) + '</div>';
+              if (tbl.subtitle) mainReportHtml += '<div class="nd-subtbl-sub">' + _ndEsc(_ndHumanPeriode(tbl.subtitle)) + '</div>';
+              mainReportHtml += _ndRenderTableHtml(tbl);
+            }
+            if (extraAppendices.length) {
+              var firstNextRom = _ndToRoman(lampIdx + 1);
+              var lastNextRom = _ndToRoman(totalLampiran);
+              mainReportHtml += '<p class="nd-para">Rincian tabel lanjutan tercantum pada Lampiran ' + firstNextRom +
+                (extraAppendices.length > 1 ? (' s.d. Lampiran ' + lastNextRom) : '') +
+                ' ' + docKindLabel + ' ini.</p>';
+            } else if (rawAppendices.length && cfg.includeAppendices === false) {
+              mainReportHtml += '<p class="nd-para">Lampiran tabel rincian lanjutan tidak disertakan pada cetakan ini.</p>';
+            }
+          }
+          mainReportHtml += _ndRenderNotesHtml(docSpec);
+        } else {
+          var lapPembuka = 'Laporan ini menyajikan ' + _ndLowerLeadWord(halClean) +
+            (!hasPeriodeInHal && periodeClean ? (' periode ' + periodeClean) : '') +
+            ' pada Direktorat Pengendalian Operasi Armada' +
+            (showSumber ? (' berdasarkan data ' + sumberClean) : '') + '.';
+          mainReportHtml += '<h3 class="nd-sec-hd">A. PENDAHULUAN</h3>';
+          mainReportHtml += '<ol class="nd-ol">' +
+            '<li><strong>Umum.</strong> ' + _ndEsc(lapPembuka) + '</li>' +
+            '<li><strong>Maksud dan Tujuan.</strong> Laporan ini disusun untuk menyajikan perkembangan pelaksanaan kegiatan dan dukungan operasional pada Direktorat Pengendalian Operasi Armada sebagai bahan evaluasi.</li>' +
+            '<li><strong>Ruang Lingkup.</strong> Laporan ini mencakup periode ' + _ndEsc(periodeClean || '-') +
+            (showSumber ? (' berdasarkan data ' + _ndEsc(sumberClean)) : '') + '.</li>' +
+            '</ol>';
+
+          mainReportHtml += '<h3 class="nd-sec-hd">B. MATERI LAPORAN</h3>';
+          var matNo = 1;
+          if (docSpec.summaryRows && docSpec.summaryRows.length) {
+            mainReportHtml += '<div class="nd-subtbl-title">' + (matNo++) + '. Ringkasan Capaian</div>';
+            mainReportHtml += _ndRenderSummaryHtml(docSpec.summaryRows);
+          }
+          if (charts.length) {
+            mainReportHtml += '<div class="nd-subtbl-title">' + (matNo++) + '. Grafik Perkembangan</div>';
+            mainReportHtml += _ndRenderChartsHtml(charts);
+          }
+          if (inlineTables.length || rawAppendices.length) {
+            var lapTblTitle = extraAppendices.length ? 'Rekapitulasi Data dan Lampiran Lanjutan' : 'Data Rincian';
+            mainReportHtml += '<div class="nd-subtbl-title">' + (matNo++) + '. ' + lapTblTitle + '</div>';
+            for (var il = 0; il < inlineTables.length; il++) {
+              var ltbl = inlineTables[il];
+              if (ltbl.title) mainReportHtml += '<div class="nd-subtbl-title">' + _ndEsc(ltbl.title) + '</div>';
+              if (ltbl.subtitle) mainReportHtml += '<div class="nd-subtbl-sub">' + _ndEsc(_ndHumanPeriode(ltbl.subtitle)) + '</div>';
+              mainReportHtml += _ndRenderTableHtml(ltbl);
+            }
+            if (extraAppendices.length) {
+              var lapFirstNext = _ndToRoman(lampIdx + 1);
+              var lapLastNext = _ndToRoman(totalLampiran);
+              mainReportHtml += '<p class="nd-para">Rincian tabel lanjutan tercantum pada Lampiran ' + lapFirstNext +
+                (extraAppendices.length > 1 ? (' s.d. Lampiran ' + lapLastNext) : '') +
+                ' ' + docKindLabel + ' ini.</p>';
+            }
+          }
+
+          mainReportHtml += '<h3 class="nd-sec-hd">C. SIMPULAN</h3>';
+          mainReportHtml += _ndRenderFindingsHtml(docSpec.findings, 'Pelaksanaan kegiatan dan dukungan operasional pada periode ini berjalan sesuai rencana.');
+          mainReportHtml += _ndRenderNotesHtml(docSpec);
+          mainReportHtml += '<h3 class="nd-sec-hd">D. PENUTUP</h3>';
+          mainReportHtml += '<p class="nd-para ' + indentCls + '">Demikian laporan ini disampaikan sebagai bahan evaluasi dan tindak lanjut.</p>';
+        }
+
+        appendicesHtml +=
+          '<section class="nd-appendix nd-appendix-main' + (cfg.orientation === 'landscape' ? ' is-land' : '') + '">' +
+          _ndRenderLampiranHeaderHtml(mainLampLabel, nomor, dateFull) +
+          '<div class="nd-app-title">' + _ndEsc(judulLap) + '</div>' +
+          (periodeClean ? '<div class="nd-app-period">PERIODE ' + _ndEsc(String(periodeClean).toUpperCase()) + '</div>' : '') +
+          '<div class="nd-body">' + mainReportHtml + '</div>' +
+          _ndRenderSignerBlock(cfg, dateFull, false) +
+          '</section>';
+      }
+
+      for (var ai = 0; ai < extraAppendices.length; ai++) {
+        lampIdx++;
+        var app = extraAppendices[ai];
         var isLand = cfg.orientation === 'landscape' ? true : (cfg.orientation === 'portrait' ? false : !!app.landscape);
-        var appRom = _ndToRoman(ai + 1);
+        var appLabel = totalLampiran === 1
+          ? ('Lampiran ' + docKindLabel)
+          : ('Lampiran ' + _ndToRoman(lampIdx) + ' ' + docKindLabel);
         appendicesHtml +=
           '<section class="nd-appendix' + (isLand ? ' is-land' : '') + '">' +
-          '<div class="nd-app-head">' +
-          '<table class="nd-app-meta">' +
-          '<tr><td colspan="3" class="nd-app-tag">LAMPIRAN ' + appRom + ' ' + appTag + '</td></tr>' +
-          (nomor ? ('<tr><td>NOMOR</td><td>:</td><td>' + _ndEsc(nomor) + '</td></tr>') : '') +
-          '<tr><td>TANGGAL</td><td>:</td><td>' + _ndEsc(dateFull) + '</td></tr>' +
-          '</table>' +
-          '</div>' +
+          _ndRenderLampiranHeaderHtml(appLabel, nomor, dateFull) +
           '<div class="nd-app-title">' + _ndEsc(String(app.title || 'DAFTAR RINCIAN DATA').toUpperCase()) + '</div>' +
-          (app.subtitle ? '<div class="nd-app-sub">' + _ndEsc(app.subtitle) + '</div>' : '') +
+          (app.subtitle ? '<div class="nd-app-sub">' + _ndEsc(_ndHumanPeriode(app.subtitle)) + '</div>' : '') +
           _ndRenderTableHtml(app, isLand) +
+          _ndRenderSignerBlock(cfg, dateFull, false) +
           '</section>';
       }
 
@@ -826,8 +930,9 @@
         '<section class="nd-main-page">' +
         kopHtml +
         headHtml +
-        '<div class="nd-body">' + bodyHtml + '</div>' +
-        closingHtml +
+        '<div class="nd-body">' + coverBodyHtml + '</div>' +
+        coverSignerHtml +
+        coverTembusanHtml +
         '</section>' +
         appendicesHtml +
         '</article>';
@@ -1853,15 +1958,54 @@
       return typeof document !== 'undefined' ? document.getElementById(id) : null;
     }
 
+    function _countSpecLampiran(spec, includeExtraApp, docTypeRaw) {
+      if (!spec) return 1;
+      var dt = _ndNormalizeDocType(docTypeRaw);
+      var isFormalAD = (dt === 'laporan' || dt === 'laporan_surat');
+      var extraApp = (includeExtraApp !== false) ? (spec.appendices || []) : [];
+      var hasNotes = !!((spec.disconnectedSources && spec.disconnectedSources.length) || (spec.extraNotes && spec.extraNotes.length));
+      var hasMain = isFormalAD ||
+        !!(spec.summaryRows && spec.summaryRows.length) ||
+        !!(spec.findings && spec.findings.length) ||
+        !!(spec.charts && spec.charts.length) ||
+        !!(spec.inlineTables && spec.inlineTables.length) ||
+        hasNotes ||
+        extraApp.length === 0;
+      var total = (hasMain ? 1 : 0) + extraApp.length;
+      return total < 1 ? 1 : total;
+    }
+
     function _syncFormVisibility() {
       var docTypeEl = _el('nd-f-type');
-      var isLap = docTypeEl && docTypeEl.value === 'laporan';
-      var ndOnly = _el('nd-nota-fields');
-      if (ndOnly) ndOnly.classList.toggle('n-hidden', !!isLap);
+      var dt = _ndNormalizeDocType(docTypeEl ? docTypeEl.value : 'nota_dinas');
+      var isSurat = (dt === 'surat_dinas' || dt === 'laporan_surat');
+
+      var dariGrp = _el('nd-dari-grp');
+      var alamatGrp = _el('nd-alamat-tujuan-grp');
+      var sifatGrp = _el('nd-sifat-grp');
+      if (dariGrp) dariGrp.classList.toggle('n-hidden', isSurat);
+      if (alamatGrp) alamatGrp.classList.toggle('n-hidden', !isSurat);
+      if (sifatGrp) sifatGrp.classList.toggle('n-hidden', !isSurat);
+
+      var logoEl = _el('nd-f-logo');
+      if (logoEl) {
+        if (!isSurat) {
+          logoEl.checked = false;
+          logoEl.disabled = true;
+        } else {
+          if (logoEl.disabled) logoEl.checked = true;
+          logoEl.disabled = false;
+        }
+      }
 
       var numEl = _el('nd-f-nomor');
       if (numEl) {
         numEl.placeholder = 'Kosongkan jika tanpa nomor';
+      }
+      if (_el('nd-f-lampiran') && _CUR_SPEC) {
+        var appBox = _el('nd-f-app');
+        var incApp = appBox ? appBox.checked : true;
+        _el('nd-f-lampiran').value = _ndSpellCount(_countSpecLampiran(_CUR_SPEC, incApp, dt));
       }
     }
 
@@ -1981,7 +2125,8 @@
         if (hasApp) appBox.checked = true;
       }
       if (_el('nd-f-lampiran') && _CUR_SPEC) {
-        _el('nd-f-lampiran').value = hasApp ? _ndSpellCount(_CUR_SPEC.appendices.length) : '-';
+        var dtCur = _el('nd-f-type') ? _el('nd-f-type').value : 'nota_dinas';
+        _el('nd-f-lampiran').value = _ndSpellCount(_countSpecLampiran(_CUR_SPEC, !appBox || appBox.checked, dtCur));
       }
     }
 
@@ -1997,17 +2142,17 @@
       var def = _roleDefaults();
       var prefs = _loadPrefs(def.role);
       var tglIso = _todayIso();
-      var savedDocType = (prefs.docType === 'nota_dinas' || !prefs.docType) ? 'laporan_ringkas' : prefs.docType;
+      var savedDocType = _ndNormalizeDocType(prefs.docType || 'nota_dinas');
 
       if (_el('nd-f-type')) _el('nd-f-type').value = savedDocType;
       if (_el('nd-f-nomor')) _el('nd-f-nomor').value = '';
       if (_el('nd-f-tgl')) _el('nd-f-tgl').value = tglIso;
       if (_el('nd-f-yth')) _el('nd-f-yth').value = prefs.yth || def.yth;
+      if (_el('nd-f-dari')) _el('nd-f-dari').value = prefs.dari || prefs.ttdJabatan || def.ttdJabatan;
+      if (_el('nd-f-alamat-tujuan')) _el('nd-f-alamat-tujuan').value = prefs.alamatTujuan || 'Tempat';
       if (_el('nd-f-sifat')) _el('nd-f-sifat').value = prefs.sifat || 'Biasa';
       if (_el('nd-f-lampiran')) {
-        _el('nd-f-lampiran').value = spec.appendices && spec.appendices.length
-          ? _ndSpellCount(spec.appendices.length)
-          : '-';
+        _el('nd-f-lampiran').value = _ndSpellCount(_countSpecLampiran(spec, true, savedDocType));
       }
       if (_el('nd-f-hal')) _el('nd-f-hal').value = spec.defaultHal || '';
       if (_el('nd-f-ttd-jab')) _el('nd-f-ttd-jab').value = prefs.ttdJabatan || def.ttdJabatan;
@@ -2021,7 +2166,10 @@
       if (_el('nd-f-paper')) _el('nd-f-paper').value = prefs.paperSize || 'a4';
       if (_el('nd-f-orient')) _el('nd-f-orient').value = prefs.orientation || 'auto';
       if (_el('nd-f-ttd-mode')) _el('nd-f-ttd-mode').value = prefs.ttdMode || 'basah';
-      if (_el('nd-f-logo')) _el('nd-f-logo').checked = prefs.withLogo !== false;
+      if (_el('nd-f-logo')) {
+        _el('nd-f-logo').disabled = false;
+        _el('nd-f-logo').checked = prefs.withLogo !== false;
+      }
       if (_el('nd-f-strip')) _el('nd-f-strip').checked = prefs.stripTitle !== false;
 
       _renderScopeUI(context);
@@ -2044,7 +2192,7 @@
       if (warnEl) {
         if (spec.disconnectedSources && spec.disconnectedSources.length) {
           warnEl.textContent = 'Perhatian: Sumber data ' + spec.disconnectedSources.join(', ') +
-            ' belum terhubung. Keterangan ketidakterhubungan akan dicatat pada laporan.';
+            ' belum terhubung. Keterangan ketidakterhubungan akan dicatat pada lampiran laporan.';
           warnEl.classList.remove('n-hidden');
         } else {
           warnEl.textContent = '';
@@ -2066,12 +2214,13 @@
     }
 
     function _readFormConfig() {
-      var logoImg = (typeof document !== 'undefined') ? document.querySelector('#app-topbar .psdkp-crest-img') : null;
       return {
         docType: _el('nd-f-type') ? _el('nd-f-type').value : 'nota_dinas',
         nomor: _el('nd-f-nomor') ? _el('nd-f-nomor').value : '',
         tanggal: _el('nd-f-tgl') ? _el('nd-f-tgl').value : _todayIso(),
         yth: _el('nd-f-yth') ? _el('nd-f-yth').value : '',
+        dari: _el('nd-f-dari') ? _el('nd-f-dari').value : '',
+        alamatTujuan: _el('nd-f-alamat-tujuan') ? _el('nd-f-alamat-tujuan').value : 'Tempat',
         sifat: _el('nd-f-sifat') ? _el('nd-f-sifat').value : 'Biasa',
         lampiran: _el('nd-f-lampiran') ? _el('nd-f-lampiran').value : '',
         hal: _el('nd-f-hal') ? _el('nd-f-hal').value : '',
@@ -2090,7 +2239,7 @@
         includeCharts: _el('nd-f-charts') ? _el('nd-f-charts').checked : true,
         includeAppendices: _el('nd-f-app') ? _el('nd-f-app').checked : true,
         stripTitle: _el('nd-f-strip') ? _el('nd-f-strip').checked : true,
-        logoSrc: logoImg ? logoImg.getAttribute('src') : ''
+        logoSrc: _KKP_LOGO_DATA_URI
       };
     }
 
@@ -2155,9 +2304,14 @@
 
       var cfg = _readFormConfig();
       var def = _roleDefaults();
+      var prevPrefs = _loadPrefs(def.role);
+      var dtNorm = _ndNormalizeDocType(cfg.docType);
+      var isSuratNow = (dtNorm === 'surat_dinas' || dtNorm === 'laporan_surat');
       _savePrefs(def.role, {
-        docType: cfg.docType,
+        docType: dtNorm,
         yth: cfg.yth,
+        dari: cfg.dari,
+        alamatTujuan: cfg.alamatTujuan,
         sifat: cfg.sifat,
         ttdJabatan: cfg.ttdJabatan,
         ttdNama: cfg.ttdNama,
@@ -2170,7 +2324,7 @@
         paperSize: cfg.paperSize,
         orientation: cfg.orientation,
         ttdMode: cfg.ttdMode,
-        withLogo: cfg.withLogo,
+        withLogo: isSuratNow ? cfg.withLogo : (prevPrefs.withLogo !== false),
         stripTitle: cfg.stripTitle
       });
 
@@ -2202,6 +2356,7 @@
               if (hadDisabledApp && _CUR_SPEC && _CUR_SPEC.appendices && _CUR_SPEC.appendices.length) {
                 cfg.includeAppendices = true;
               }
+              cfg.lampiran = '';
               _finalizePrint(cfg);
               return;
             }

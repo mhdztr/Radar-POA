@@ -7203,7 +7203,7 @@
   @media print {
     @page {
       size: 210mm 297mm;
-      margin: 20mm 20mm 25mm 30mm;
+      margin: 14mm 14mm 20mm 14mm;
 
       @top-left {
         content: "";
@@ -7218,23 +7218,21 @@
       }
 
       @bottom-left {
-        content: "Dokumen Internal \2014  Direktorat Pengendalian Operasi Armada, Ditjen PSDKP";
-        font-family: Arial, Helvetica, sans-serif;
-        font-size: 9.5pt;
-        color: #444444;
+        content: "";
+      }
+
+      @bottom-center {
+        content: "";
       }
 
       @bottom-right {
-        content: "Halaman " counter(page) " dari " counter(pages);
-        font-family: Arial, Helvetica, sans-serif;
-        font-size: 9.5pt;
-        color: #444444;
+        content: "";
       }
     }
 
     @page nd-land {
       size: 297mm 210mm;
-      margin: 20mm 20mm 25mm 25mm;
+      margin: 14mm 14mm 20mm 14mm;
 
       @top-left {
         content: "";
@@ -7249,23 +7247,21 @@
       }
 
       @bottom-left {
-        content: "Dokumen Internal \2014  Direktorat Pengendalian Operasi Armada, Ditjen PSDKP";
-        font-family: Arial, Helvetica, sans-serif;
-        font-size: 9.5pt;
-        color: #444444;
+        content: "";
+      }
+
+      @bottom-center {
+        content: "";
       }
 
       @bottom-right {
-        content: "Halaman " counter(page) " dari " counter(pages);
-        font-family: Arial, Helvetica, sans-serif;
-        font-size: 9.5pt;
-        color: #444444;
+        content: "";
       }
     }
 
     @page nd-f4 {
       size: 215mm 330mm;
-      margin: 20mm 20mm 25mm 30mm;
+      margin: 14mm 14mm 20mm 14mm;
 
       @top-left {
         content: "";
@@ -7280,23 +7276,21 @@
       }
 
       @bottom-left {
-        content: "Dokumen Internal \2014  Direktorat Pengendalian Operasi Armada, Ditjen PSDKP";
-        font-family: Arial, Helvetica, sans-serif;
-        font-size: 9.5pt;
-        color: #444444;
+        content: "";
+      }
+
+      @bottom-center {
+        content: "";
       }
 
       @bottom-right {
-        content: "Halaman " counter(page) " dari " counter(pages);
-        font-family: Arial, Helvetica, sans-serif;
-        font-size: 9.5pt;
-        color: #444444;
+        content: "";
       }
     }
 
     @page nd-f4-land {
       size: 330mm 215mm;
-      margin: 20mm 20mm 25mm 25mm;
+      margin: 14mm 14mm 20mm 14mm;
 
       @top-left {
         content: "";
@@ -7311,17 +7305,15 @@
       }
 
       @bottom-left {
-        content: "Dokumen Internal \2014  Direktorat Pengendalian Operasi Armada, Ditjen PSDKP";
-        font-family: Arial, Helvetica, sans-serif;
-        font-size: 9.5pt;
-        color: #444444;
+        content: "";
+      }
+
+      @bottom-center {
+        content: "";
       }
 
       @bottom-right {
-        content: "Halaman " counter(page) " dari " counter(pages);
-        font-family: Arial, Helvetica, sans-serif;
-        font-size: 9.5pt;
-        color: #444444;
+        content: "";
       }
     }
 
@@ -7366,11 +7358,17 @@
       line-height: 1.5;
     }
 
-    .nd-doc,
+    .nd-doc {
+      width: 100%;
+      max-width: 100%;
+    }
+
     .nd-main-page,
     .nd-appendix {
       width: 100%;
       max-width: 100%;
+      padding: 4mm 6mm 0 6mm;
+      box-sizing: border-box;
     }
 
     .nd-appendix> :last-child {
@@ -7390,37 +7388,70 @@
       page: nd-f4-land;
     }
 
-    .nd-kop {
-      display: flex;
-      align-items: center;
-      gap: 2mm;
+    /* Kop Internal Nota Dinas (Identik SIKAP: tanpa logo, tanpa alamat, hitam) */
+    .nd-kop-internal {
       text-align: center;
-      margin: -4mm -6mm 0 -6mm;
+      margin: 0 0 14px 0;
+      width: 100%;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #000000;
+    }
+
+    .nd-kop-internal .nd-kop-l1 {
+      font-size: 14pt;
+      font-weight: 700;
+      color: #000000;
+      line-height: 1.15;
+    }
+
+    .nd-kop-internal .nd-kop-l2 {
+      font-size: 16pt;
+      font-weight: 400;
+      color: #000000;
+      line-height: 1.15;
+    }
+
+    .nd-kop-internal-rule {
+      margin-top: 6px;
+      border-top: 4pt solid #000000;
+      border-bottom: 1pt solid #000000;
+      height: 2px;
+    }
+
+    /* Kop Resmi Berlogo KKP (Identik SIKAP: logo 36mm, teks #0000FF, alamat 10pt) */
+    .nd-kop {
+      margin: -4mm -6mm 12px -6mm;
       width: calc(100% + 12mm);
+      font-family: Arial, Helvetica, sans-serif;
     }
 
     .nd-kop.is-centered {
-      justify-content: center;
-      margin: 0 0 0 0;
+      margin: 0 0 12px 0;
       width: 100%;
     }
 
-    .nd-kop-logo-wrap {
-      flex: 0 0 40mm;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+    .nd-kop-tbl {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .nd-kop-logo-cell {
+      width: 40mm;
+      vertical-align: middle;
+      text-align: center;
+      padding-right: 2mm;
     }
 
     .nd-kop-logo {
       height: 36mm;
       width: auto;
-      object-fit: contain;
       display: block;
+      margin: 0 auto;
+      object-fit: contain;
     }
 
-    .nd-kop-text {
-      flex: 1 1 auto;
+    .nd-kop-text-cell {
+      vertical-align: middle;
       text-align: center;
       color: #000000;
     }
@@ -7453,105 +7484,120 @@
     }
 
     .nd-kop-rule {
+      margin-top: 5px;
       border-top: 4pt solid #000000;
       border-bottom: 1pt solid #000000;
       height: 2px;
-      margin: 5px -6mm 8mm -6mm;
-      width: calc(100% + 12mm);
     }
 
-    .nd-kop.is-centered + .nd-kop-rule {
-      margin: 5px 0 8mm 0;
-      width: 100%;
-    }
-
-    .nd-ttd-an-tbl {
-      width: 100%;
-      border-collapse: collapse;
+    /* Kepala Nota Dinas (Identik SIKAP: 12pt regular, line-height 1.3 / 1.25) */
+    .nd-doc-head {
+      text-align: center;
+      margin: 12px 0 14px;
       font-size: 12pt;
+      font-weight: 400;
       line-height: 1.3;
     }
 
-    .nd-ttd-an-tbl td {
-      padding: 0;
-      border: none;
-      vertical-align: top;
-      text-align: left;
-    }
-
-    .nd-ttd-an-col {
-      width: 11mm;
-    }
-
-    .nd-ttd-indent {
-      padding-left: 11mm;
-    }
-
-    .nd-doc-head {
-      text-align: center;
-      margin-bottom: 5mm;
-    }
-
     .nd-doc-title {
-      font-size: 13pt;
-      font-weight: 700;
-      letter-spacing: 0.5px;
-    }
-
-    .nd-doc-subtitle,
-    .nd-doc-period {
       font-size: 12pt;
-      font-weight: 700;
-      line-height: 1.35;
+      font-weight: 400;
     }
 
     .nd-doc-num {
       font-size: 12pt;
-      margin-top: 1.5mm;
+      font-weight: 400;
     }
 
     .nd-meta-tbl {
       width: 100%;
       border-collapse: collapse;
       font-size: 12pt;
-      line-height: 1.45;
+      line-height: 1.25;
+      margin-bottom: 8px;
     }
 
     .nd-meta-tbl td {
-      padding: 0.8mm 0;
+      padding: 2px 0;
       vertical-align: top;
       border: none;
     }
 
     .nd-mk {
-      width: 26mm;
+      width: 18%;
     }
 
     .nd-mc {
-      width: 4mm;
-      text-align: center;
+      width: 3%;
     }
 
     .nd-meta-rule {
-      border-bottom: 1pt solid #000000;
-      margin: 3.5mm 0 5mm;
+      border-bottom: 1px solid #000000;
+      margin-bottom: 14px;
+    }
+
+    /* Kepala Surat Dinas (Identik SIKAP) */
+    .nd-surat-meta-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12pt;
+      line-height: 1.25;
+      margin-bottom: 14px;
+    }
+
+    .nd-surat-meta-tbl td {
+      padding: 2px 0;
+      vertical-align: top;
+      border: none;
+    }
+
+    .nd-smk {
+      width: 16%;
+    }
+
+    .nd-smc {
+      width: 3%;
+    }
+
+    .nd-smv {
+      width: 51%;
+    }
+
+    .nd-smdate {
+      width: 30%;
+      text-align: right;
+    }
+
+    .nd-surat-yth {
+      margin-bottom: 14px;
+      font-size: 12pt;
+      line-height: 1.35;
+    }
+
+    .nd-body {
+      font-size: 12pt;
+      line-height: 1.5;
     }
 
     .nd-para {
-      margin: 0 0 3.5mm;
+      margin: 0 0 10px;
       font-size: 12pt;
       text-align: justify;
       line-height: 1.5;
     }
 
     .nd-para.nd-indent {
-      text-indent: 12.5mm;
+      text-indent: 28px;
+    }
+
+    .nd-para.nd-indent-surat {
+      text-indent: 10mm;
     }
 
     .nd-sec-hd {
       font-size: 12pt;
       font-weight: 700;
-      margin: 5mm 0 2.5mm;
+      margin: 12px 0 6px;
       break-after: avoid;
       page-break-after: avoid;
     }
@@ -7559,7 +7605,7 @@
     .nd-subtbl-title {
       font-size: 11.5pt;
       font-weight: 700;
-      margin: 3.5mm 0 1.5mm;
+      margin: 10px 0 4px;
       break-after: avoid;
       page-break-after: avoid;
     }
@@ -7568,17 +7614,17 @@
       font-size: 10pt;
       color: #333333;
       font-style: italic;
-      margin-bottom: 2mm;
+      margin-bottom: 6px;
     }
 
     .nd-ol {
-      margin: 0 0 4mm 7mm;
+      margin: 0 0 12px 22px;
       padding: 0;
       font-size: 12pt;
     }
 
     .nd-ol li {
-      margin-bottom: 2mm;
+      margin-bottom: 6px;
       text-align: justify;
       line-height: 1.5;
     }
@@ -7590,7 +7636,7 @@
       border-collapse: collapse;
       font-size: 10.5pt;
       line-height: 1.3;
-      margin: 2mm 0 4mm;
+      margin: 6px 0 12px;
     }
 
     .nd-tbl th,
@@ -7677,7 +7723,7 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 4mm;
-      margin: 2.5mm 0 4.5mm;
+      margin: 6px 0 12px;
     }
 
     .nd-chart-grid.is-single {
@@ -7715,32 +7761,68 @@
     .nd-notes {
       border-left: 1.5pt solid #444444;
       padding-left: 3mm;
-      margin: 3.5mm 0 4.5mm;
+      margin: 10px 0 12px;
       font-size: 10pt;
       line-height: 1.4;
       color: #222222;
     }
 
     .nd-note-item {
-      margin: 0 0 1mm;
+      margin: 0 0 3px;
     }
 
-    .nd-closing-wrap {
+    /* Blok Penandatangan (Identik SIKAP: tabel 44%/56%, 12pt, line-height 1.35, 22mm, nama regular) */
+    .nd-ttd-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 12pt;
       break-inside: avoid;
       page-break-inside: avoid;
-      margin-top: 4mm;
     }
 
-    .nd-ttd-box {
-      width: 85mm;
-      margin-top: 5mm;
-      margin-left: auto;
-      font-size: 12pt;
-      line-height: 1.45;
+    .nd-ttd-tbl>tbody>tr>td,
+    .nd-ttd-tbl>tr>td {
+      border: none;
+      padding: 0;
+      vertical-align: top;
+    }
+
+    .nd-ttd-spacer {
+      width: 44%;
+    }
+
+    .nd-ttd-col {
+      width: 56%;
+      text-align: left;
+      line-height: 1.35;
     }
 
     .nd-ttd-place {
-      margin-bottom: 1mm;
+      margin-bottom: 6px;
+    }
+
+    .nd-ttd-an-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12pt;
+      line-height: 1.3;
+    }
+
+    .nd-ttd-an-tbl td {
+      padding: 0;
+      border: none;
+      vertical-align: top;
+      text-align: left;
+    }
+
+    .nd-ttd-an-col {
+      width: 11mm;
+    }
+
+    .nd-ttd-indent {
+      padding-left: 11mm;
     }
 
     .nd-ttd-role {
@@ -7760,29 +7842,32 @@
     }
 
     .nd-ttd-name {
-      font-weight: 700;
+      font-weight: 400;
     }
 
     .nd-ttd-nip {
       font-size: 11pt;
     }
 
+    /* Tembusan (Identik SIKAP: 12pt, line-height 1.35, non-bold header) */
     .nd-tembusan {
-      margin-top: 7mm;
-      font-size: 11pt;
-      line-height: 1.4;
+      margin-top: 16px;
+      font-size: 12pt;
+      line-height: 1.35;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
 
     .nd-tembusan-hd {
-      font-weight: 700;
-      margin-bottom: 1mm;
+      font-weight: 400;
     }
 
     .nd-tembusan-ol {
-      margin: 0 0 0 5mm;
+      margin: 2px 0 0 20px;
       padding: 0;
     }
 
+    /* Lampiran (Identik SIKAP: page-break, tabel 44%/56%, 12pt, 20mm/4mm, judul bold 12pt) */
     .nd-appendix {
       break-before: page;
       page-break-before: always;
@@ -7792,34 +7877,64 @@
       page: nd-land;
     }
 
-    .nd-app-head {
-      display: flex;
-      justify-content: flex-end;
-      margin-bottom: 2.5mm;
-    }
-
-    .nd-app-meta {
-      width: 92mm;
+    .nd-app-head-tbl {
+      width: 100%;
       border-collapse: collapse;
-      font-size: 11pt;
-      line-height: 1.35;
+      font-size: 12pt;
+      margin-bottom: 24px;
     }
 
-    .nd-app-meta td {
+    .nd-app-head-tbl>tbody>tr>td,
+    .nd-app-head-tbl>tr>td {
       border: none;
-      padding: 0.4mm 1mm;
+      padding: 0;
       vertical-align: top;
     }
 
-    .nd-app-tag {
-      font-weight: 700;
+    .nd-app-spacer {
+      width: 44%;
+    }
+
+    .nd-app-right {
+      width: 56%;
+      line-height: 1.35;
+    }
+
+    .nd-app-meta-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12pt;
+    }
+
+    .nd-app-meta-tbl td {
+      border: none;
+      padding: 0;
+      vertical-align: top;
+    }
+
+    .nd-app-mk {
+      width: 20mm;
+    }
+
+    .nd-app-mc {
+      width: 4mm;
     }
 
     .nd-app-title {
       text-align: center;
       font-size: 12pt;
       font-weight: 700;
-      margin-bottom: 2mm;
+      line-height: 1.35;
+      margin-bottom: 16px;
+    }
+
+    .nd-app-period {
+      text-align: center;
+      font-size: 12pt;
+      font-weight: 700;
+      line-height: 1.35;
+      margin-top: -12px;
+      margin-bottom: 16px;
     }
 
     .nd-app-sub {
@@ -7827,7 +7942,40 @@
       font-size: 10pt;
       font-style: italic;
       color: #333333;
-      margin-bottom: 2.5mm;
+      margin-top: -10px;
+      margin-bottom: 12px;
+    }
+
+    /* Penyesuaian proporsi kanan & ruang vertikal pada Lampiran Lanskap A4/F4 */
+    .nd-appendix.is-land .nd-app-spacer,
+    .nd-appendix.is-land .nd-ttd-spacer {
+      width: 62%;
+    }
+
+    .nd-appendix.is-land .nd-app-right,
+    .nd-appendix.is-land .nd-ttd-col {
+      width: 38%;
+    }
+
+    .nd-appendix.is-land .nd-app-head-tbl {
+      margin-bottom: 12px;
+    }
+
+    .nd-appendix.is-land .nd-app-title {
+      margin-bottom: 10px;
+    }
+
+    .nd-appendix.is-land .nd-tbl {
+      margin: 4px 0 8px;
+    }
+
+    .nd-appendix.is-land .nd-ttd-tbl {
+      margin-top: 12px;
+    }
+
+    .nd-appendix.is-land .nd-ttd-space,
+    .nd-appendix.is-land .nd-ttd-tte {
+      height: 18mm;
     }
   }
 

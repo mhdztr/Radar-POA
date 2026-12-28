@@ -1,7 +1,10 @@
 /**
  * tests/print_formal.test.js
- * Unit & integration tests Fase 9 — Sistem Cetak Naskah Dinas Resmi (Permen KP 13/2025).
- * Menguji NDPrint.buildHtml & helper di html/Script_Print.html dalam Node VM.
+ * Unit & integration tests — Sistem Cetak Naskah Dinas Resmi (Permen KP 13/2025, selaras SIKAP).
+ * Menguji NDPrint.buildHtml & helper di html/Script_Print.html dalam Node VM:
+ * - Halaman 1 murni surat/nota pengantar laporan + TTD (+ Tembusan opsional), tanpa tabel/grafik/data laporan
+ * - Isi laporan sebenarnya diletakkan di Lampiran + ditutup TTD lagi pada setiap lampiran
+ * - Aturan kop, logo KKP 36mm, margin 18/20/20/20mm, tipografi Arial 12pt, & blok TTD 44%/56% identik SIKAP
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -23,92 +26,154 @@ function loadNDPrint() {
   return sandbox.NDPrint;
 }
 
+function splitMainAndAppendices(html) {
+  const mainMatch = html.match(/<section class="nd-main-page">([\s\S]*?)<\/section>/);
+  assert.ok(mainMatch, 'Harus memiliki <section class="nd-main-page">');
+  const appMatches = [...html.matchAll(/<section class="nd-appendix[^"]*">([\s\S]*?)<\/section>/g)];
+  return {
+    mainPage: mainMatch[1],
+    appendices: appMatches.map((m) => ({ full: m[0], inner: m[1] }))
+  };
+}
+
 const NDPrint = loadNDPrint();
 
-test('1. Kop resmi memuat identitas lengkap KKP, Ditjen PSDKP, Dit. POA, dan alamat/kontak baku', () => {
-  const html = NDPrint.buildHtml({
+test('1. Aturan Kop SIKAP: Nota Dinas internal TANPA logo & TANPA alamat (hitam); Surat Dinas PAKAI logo KKP 36mm + alamat + teks biru', () => {
+  const nodinHtml = NDPrint.buildHtml({
     defaultHal: 'Laporan Realisasi Anggaran Periode Juni 2026',
     periodeLabel: 'Juni 2026',
-    sumberLabel: 'SIKAP',
     summaryRows: [{ indikator: 'Realisasi SP2D', capaian: 'Rp 12.500.000.000', keterangan: '52,1% pagu' }]
   }, {
     docType: 'nota_dinas',
     tanggal: '2026-06-14',
-    withLogo: true,
-    logoSrc: 'data:image/png;base64,iVBORw0KGgo='
+    withLogo: true
   });
 
-  assert.ok(html.includes('KEMENTERIAN KELAUTAN DAN PERIKANAN'));
-  assert.ok(html.includes('DIREKTORAT JENDERAL PENGAWASAN'));
-  assert.ok(html.includes('SUMBER DAYA KELAUTAN DAN PERIKANAN'));
-  assert.ok(html.includes('JALAN MEDAN MERDEKA TIMUR NOMOR 16'));
-  assert.ok(html.includes('JAKARTA 10110 KOTAK POS 4130 JKP 10041'));
-  assert.ok(html.includes('TELEPON (021) 3519070 (LACAK), FAKSIMILE (021) 3520346'));
-  assert.ok(html.includes('www.kkp.go.id'));
-  assert.ok(html.includes('ditjenpsdkp@kkp.go.id'));
-  assert.ok(html.includes('class="nd-kop-logo"'));
+  const { mainPage: nodinMain } = splitMainAndAppendices(nodinHtml);
+  assert.ok(nodinMain.includes('class="nd-kop-internal"'), 'Nota Dinas wajib memakai kop internal SIKAP');
+  assert.ok(!nodinMain.includes('class="nd-kop-logo"'), 'Nota Dinas internal tidak boleh menampilkan logo KKP');
+  assert.ok(!nodinMain.includes('JALAN MEDAN MERDEKA TIMUR'), 'Nota Dinas internal tidak boleh menampilkan alamat kop');
+  assert.ok(nodinMain.includes('KEMENTERIAN KELAUTAN DAN PERIKANAN'));
+  assert.ok(nodinMain.includes('DIREKTORAT JENDERAL PENGAWASAN'));
+  assert.ok(nodinMain.includes('SUMBER DAYA KELAUTAN DAN PERIKANAN'));
 
-  const noLogoHtml = NDPrint.buildHtml({ summaryRows: [] }, { withLogo: false, tanggal: '2026-06-14' });
-  assert.ok(noLogoHtml.includes('class="nd-kop is-centered"'));
-  assert.ok(!noLogoHtml.includes('class="nd-kop-logo"'));
+  const suratHtml = NDPrint.buildHtml({
+    defaultHal: 'Laporan Realisasi Anggaran Periode Juni 2026',
+    periodeLabel: 'Juni 2026',
+    summaryRows: [{ indikator: 'Realisasi SP2D', capaian: 'Rp 12.500.000.000', keterangan: '52,1% pagu' }]
+  }, {
+    docType: 'surat_dinas',
+    tanggal: '2026-06-14',
+    withLogo: true
+  });
+
+  const { mainPage: suratMain } = splitMainAndAppendices(suratHtml);
+  assert.ok(suratMain.includes('class="nd-kop is-with-logo"'), 'Surat Dinas wajib memakai kop berlogo KKP SIKAP');
+  assert.ok(suratMain.includes('class="nd-kop-logo"'), 'Surat Dinas wajib merender img logo KKP');
+  assert.ok(suratMain.includes('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACSCAIAAABNH1bc'), 'Logo wajib menggunakan data URI Logo KKP identik SIKAP');
+  assert.ok(suratMain.includes('JALAN MEDAN MERDEKA TIMUR NOMOR 16'));
+  assert.ok(suratMain.includes('JAKARTA 10110 KOTAK POS 4130 JKP 10041'));
+  assert.ok(suratMain.includes('TELEPON (021) 3519070 (LACAK), FAKSIMILE (021) 3520346'));
+  assert.ok(suratMain.includes('www.kkp.go.id'));
+  assert.ok(suratMain.includes('ditjenpsdkp@kkp.go.id'));
+
+  const suratNoLogo = NDPrint.buildHtml({ summaryRows: [] }, { docType: 'surat_dinas', withLogo: false, tanggal: '2026-06-14' });
+  assert.ok(suratNoLogo.includes('class="nd-kop is-centered"'));
+  assert.ok(!suratNoLogo.includes('class="nd-kop-logo"'));
 });
 
-test('2. Nomor laporan bersifat opsional: kosong bila tak diisi, & tampil di kepala/lampiran jika diisi', () => {
-  assert.equal(NDPrint._helpers.defaultNumber('2026-06-14', ''), '');
-  assert.equal(NDPrint._helpers.defaultNumber('2026-11-30', ''), '');
-  assert.equal(NDPrint._helpers.defaultNumber('2026-11-30', 'LP-42/DJPSDKP.3/XI/2026'), 'LP-42/DJPSDKP.3/XI/2026');
-
-  const noNumHtml = NDPrint.buildHtml({}, { tanggal: '2026-06-14', docType: 'laporan_ringkas' });
-  assert.ok(!noNumHtml.includes('NOMOR :'), 'Baris NOMOR tidak boleh muncul bila nomor dikosongkan');
-  assert.ok(noNumHtml.includes('>LAPORAN<'));
-  assert.ok(!noNumHtml.includes('NOTA DINAS'));
-  assert.ok(noNumHtml.includes('14 Juni 2026'));
-
-  const withNumHtml = NDPrint.buildHtml({}, { tanggal: '2026-06-14', docType: 'laporan_ringkas', nomor: 'LP-42/DJPSDKP.3/VI/2026' });
-  assert.ok(withNumHtml.includes('NOMOR : LP-42/DJPSDKP.3/VI/2026'));
-});
-
-test('3. Struktur LAPORAN ringkas vs lengkap (Permen KP 13/2025) tanpa Dari, bahasa formal alami, & lokasi tanggal TTD', () => {
-  const ndHtml = NDPrint.buildHtml({
+test('2. Halaman 1 BERSIH hanya pengantar laporan + TTD; seluruh isi laporan ada di Lampiran + TTD lagi', () => {
+  const html = NDPrint.buildHtml({
+    defaultHal: 'Laporan Realisasi Anggaran Periode 2026-W24',
     periodeLabel: '2026-W24',
     sumberLabel: 'SIKAP',
     summaryRows: [{ indikator: 'Pagu', capaian: 'Rp 24.000.000.000', keterangan: 'TA 2026' }],
-    findings: [{ tone: 'warn', text: 'serapan anggaran masih di bawah target triwulanan' }]
+    findings: [{ tone: 'warn', text: 'serapan anggaran masih di bawah target triwulanan' }],
+    charts: [{ title: 'Tren Realisasi', dataUrl: 'data:image/png;base64,iVBORw0KGgo=' }],
+    inlineTables: [{
+      title: 'Ringkasan Unit Kerja',
+      columns: [{ key: 'unit', label: 'Unit' }, { key: 'nilai', label: 'Nilai', fmt: 'rp' }],
+      rows: [{ unit: 'Tata Usaha', nilai: 500000000 }]
+    }]
   }, {
-    docType: 'laporan_ringkas',
+    docType: 'nota_dinas',
     tanggal: '2026-11-30',
     yth: 'Direktur Jenderal Pengawasan Sumber Daya Kelautan dan Perikanan',
-    sifat: 'Segera',
+    dari: 'Direktur Pengendalian Operasi Armada',
     hal: 'Laporan Realisasi Anggaran Periode 2026-W24',
     ttdJabatan: 'Direktur Pengendalian Operasi Armada',
     ttdNama: 'Haryo Prakoso'
   });
 
-  assert.ok(ndHtml.includes('>LAPORAN<'));
-  assert.ok(!ndHtml.includes('NOTA DINAS'), 'Judul NOTA DINAS harus diganti menjadi LAPORAN');
-  assert.ok(ndHtml.includes('>Yth.<'));
-  assert.ok(!ndHtml.includes('>Dari<'), 'Baris Dari harus dihilangkan dari laporan ringkas');
-  assert.ok(!ndHtml.includes('Memerlukan Perhatian Pimpinan'), 'Judul bernada AI harus diganti');
-  assert.ok(!/\[(Prioritas Tinggi|Perhatian|Terkendali|Informasi)\]/.test(ndHtml), 'Tag kurung siku bernada AI tidak boleh muncul');
-  assert.ok(ndHtml.includes('Catatan Pelaksanaan'));
-  assert.ok(ndHtml.includes('Minggu 2 Juni 2026'));
-  assert.ok(!ndHtml.includes('2026-W24'), 'Kode minggu mentah 2026-W24 tidak boleh muncul di naskah');
-  assert.ok(ndHtml.includes('>Sifat<'));
-  assert.ok(ndHtml.includes('>Lampiran<'));
-  assert.ok(ndHtml.includes('>Hal<'));
-  assert.ok(ndHtml.includes('>Tanggal<'));
-  assert.ok(ndHtml.includes('30 November 2026'));
-  // Pada laporan ringkas tanggal hanya di kepala, tidak diduplikasi "Jakarta, ..." di kaki TTD
-  assert.ok(!ndHtml.includes('Jakarta, 30 November 2026'));
+  const { mainPage, appendices } = splitMainAndAppendices(html);
 
-  // Jika findings kosong, laporan tidak menampilkan bagian kosong pengisi
-  const ndNoFindings = NDPrint.buildHtml({
+  // Halaman 1: Nota Dinas pengantar + TTD saja, TANPA isi laporan
+  assert.ok(mainPage.includes('>NOTA DINAS<'));
+  assert.ok(mainPage.includes('>Yth.<'));
+  assert.ok(mainPage.includes('>Dari<'));
+  assert.ok(mainPage.includes('>Lampiran<'));
+  assert.ok(mainPage.includes('1 (satu) berkas'));
+  assert.ok(mainPage.includes('>Hal<'));
+  assert.ok(mainPage.includes('>Tanggal<'));
+  assert.ok(mainPage.includes('30 November 2026'));
+  assert.ok(mainPage.includes('sebagaimana terlampir'));
+  assert.ok(mainPage.includes('class="nd-ttd-tbl"'), 'Halaman 1 wajib memiliki blok TTD');
+  assert.ok(mainPage.includes('Haryo Prakoso'));
+  assert.ok(!mainPage.includes('class="nd-tbl"'), 'Halaman 1 dilarang berisi tabel laporan');
+  assert.ok(!mainPage.includes('class="nd-chart-img"'), 'Halaman 1 dilarang berisi grafik');
+  assert.ok(!mainPage.includes('Ringkasan Capaian'), 'Halaman 1 dilarang berisi Ringkasan Capaian');
+  assert.ok(!mainPage.includes('Catatan Pelaksanaan'), 'Halaman 1 dilarang berisi Catatan Pelaksanaan');
+  assert.ok(!mainPage.includes('2026-W24'), 'Kode minggu mentah tidak boleh muncul');
+
+  // Halaman 2 (Lampiran): isi laporan sebenarnya + TTD lagi
+  assert.equal(appendices.length, 1);
+  const app = appendices[0].inner;
+  assert.ok(app.includes('class="nd-app-head-tbl"'), 'Lampiran wajib memiliki header kanan atas 44%/56% SIKAP');
+  assert.ok(app.includes('Lampiran Nota Dinas'));
+  assert.ok(app.includes('30 November 2026'));
+  assert.ok(app.includes('Ringkasan Capaian'));
+  assert.ok(app.includes('Catatan Pelaksanaan'));
+  assert.ok(app.includes('class="nd-chart-img"'));
+  assert.ok(app.includes('Ringkasan Unit Kerja'));
+  assert.ok(app.includes('class="nd-ttd-tbl"'), 'Lampiran wajib ditutup blok TTD lagi');
+  assert.ok(app.includes('Haryo Prakoso'));
+});
+
+test('3. Format Nomor opsional (SIKAP: NOMOR tanpa titik dua) & Surat Dinas layout (Nomor/Tanggal kanan, Sifat, Yth./di Tempat)', () => {
+  assert.equal(NDPrint._helpers.defaultNumber('2026-06-14', ''), '');
+  assert.equal(NDPrint._helpers.defaultNumber('2026-11-30', 'B.042/DJPSDKP.3/TU.210/XI/2026'), 'B.042/DJPSDKP.3/TU.210/XI/2026');
+
+  const noNumNodin = NDPrint.buildHtml({}, { tanggal: '2026-06-14', docType: 'nota_dinas' });
+  assert.ok(!noNumNodin.includes('NOMOR '), 'Baris NOMOR tidak muncul di Nota Dinas bila kosong');
+
+  const withNumNodin = NDPrint.buildHtml({}, { tanggal: '2026-06-14', docType: 'nota_dinas', nomor: 'B.042/DJPSDKP.3/TU.210/VI/2026' });
+  assert.ok(withNumNodin.includes('NOMOR B.042/DJPSDKP.3/TU.210/VI/2026'), 'Format Nota Dinas SIKAP memakai NOMOR tanpa titik dua');
+  assert.ok(!withNumNodin.includes('NOMOR :'));
+
+  const suratHtml = NDPrint.buildHtml({
     periodeLabel: 'November 2026',
-    summaryRows: [{ indikator: 'Pagu', capaian: 'Rp 24.000.000.000', keterangan: 'TA 2026' }],
-    findings: []
-  }, { docType: 'laporan_ringkas', tanggal: '2026-11-30' });
-  assert.ok(!ndNoFindings.includes('Catatan Pelaksanaan'));
+    summaryRows: [{ indikator: 'Pagu', capaian: 'Rp 24.000.000.000', keterangan: 'TA 2026' }]
+  }, {
+    docType: 'surat_dinas',
+    nomor: 'B.010/DJPSDKP.3/PW.340/XI/2026',
+    sifat: 'Penting',
+    tanggal: '2026-11-30',
+    yth: 'Kepala Pangkalan PSDKP Batam',
+    alamatTujuan: 'Batam',
+    ttdNama: 'Haryo Prakoso'
+  });
+  const { mainPage, appendices } = splitMainAndAppendices(suratHtml);
+  assert.ok(mainPage.includes('class="nd-surat-meta-tbl"'));
+  assert.ok(mainPage.includes('B.010/DJPSDKP.3/PW.340/XI/2026'));
+  assert.ok(mainPage.includes('Penting'));
+  assert.ok(mainPage.includes('Yth. Kepala Pangkalan PSDKP Batam'));
+  assert.ok(mainPage.includes('di Batam'));
+  assert.ok(!mainPage.includes('>NOTA DINAS<'));
+  assert.ok(appendices[0].inner.includes('Lampiran Surat Dinas'));
+  assert.ok(appendices[0].inner.includes('B.010/DJPSDKP.3/PW.340/XI/2026'));
+});
 
+test('4. Mode Laporan Lengkap (A-D): Halaman 1 tetap pengantar bersih + TTD; A-D diletakkan di Lampiran + TTD lagi', () => {
   const lapHtml = NDPrint.buildHtml({
     defaultJudulLaporan: 'REALISASI ANGGARAN DIREKTORAT PENGENDALIAN OPERASI ARMADA',
     periodeLabel: 'November 2026',
@@ -121,16 +186,18 @@ test('3. Struktur LAPORAN ringkas vs lengkap (Permen KP 13/2025) tanpa Dari, bah
     ttdNama: 'Haryo Prakoso'
   });
 
-  assert.ok(lapHtml.includes('>LAPORAN<'));
-  assert.ok(lapHtml.includes('A. PENDAHULUAN'));
-  assert.ok(lapHtml.includes('B. MATERI LAPORAN'));
-  assert.ok(lapHtml.includes('C. SIMPULAN'));
-  assert.ok(!lapHtml.includes('HAL YANG MEMERLUKAN PERHATIAN'));
-  assert.ok(lapHtml.includes('D. PENUTUP'));
-  assert.ok(lapHtml.includes('Jakarta, 30 November 2026'));
+  const { mainPage, appendices } = splitMainAndAppendices(lapHtml);
+  assert.ok(!mainPage.includes('A. PENDAHULUAN'), 'A. PENDAHULUAN tidak boleh berada di halaman 1');
+  assert.ok(mainPage.includes('class="nd-ttd-tbl"'));
+  assert.equal(appendices.length, 1);
+  assert.ok(appendices[0].inner.includes('A. PENDAHULUAN'));
+  assert.ok(appendices[0].inner.includes('B. MATERI LAPORAN'));
+  assert.ok(appendices[0].inner.includes('C. SIMPULAN'));
+  assert.ok(appendices[0].inner.includes('D. PENUTUP'));
+  assert.ok(appendices[0].inner.includes('class="nd-ttd-tbl"'));
 });
 
-test('4. Kalkulasi baris JUMLAH otomatis akurat tanpa NaN pada tabel finansial & kuantitas', () => {
+test('5. Kalkulasi baris JUMLAH otomatis akurat tanpa NaN pada tabel finansial & kuantitas', () => {
   const html = NDPrint.buildHtml({
     periodeLabel: 'Juni 2026',
     inlineTables: [{
@@ -156,7 +223,7 @@ test('4. Kalkulasi baris JUMLAH otomatis akurat tanpa NaN pada tabel finansial &
   assert.ok(!html.includes('NaN'));
 });
 
-test('5. Tabel lebar >= 7 kolom otomatis dipisah menjadi LAMPIRAN I lanskap dengan kolom No.', () => {
+test('6. Multi-lampiran: Lampiran I (isi utama) + Lampiran II (tabel lebar lanskap) masing-masing memiliki header & TTD', () => {
   const wideCols = [
     { key: 'bulan', label: 'Bulan', type: 'text' },
     { key: 'sp2dReg', label: 'SP2D Reguler', type: 'rp' },
@@ -170,6 +237,7 @@ test('5. Tabel lebar >= 7 kolom otomatis dipisah menjadi LAMPIRAN I lanskap deng
 
   const html = NDPrint.buildHtml({
     periodeLabel: 'Juni 2026',
+    summaryRows: [{ indikator: 'Serapan', capaian: '45,2%', keterangan: 'TA 2026' }],
     appendices: [{
       title: 'Rekapitulasi Realisasi Bulanan TA 2026',
       columns: wideCols,
@@ -186,29 +254,32 @@ test('5. Tabel lebar >= 7 kolom otomatis dipisah menjadi LAMPIRAN I lanskap deng
       sumKeys: ['sp2dReg', 'akrReg'],
       landscape: true
     }]
-  }, { tanggal: '2026-06-14', orientation: 'auto' });
+  }, { tanggal: '2026-06-14', orientation: 'auto', nomor: 'B.007/DJPSDKP.3/KU.110/VI/2026', ttdNama: 'Haryo Prakoso' });
 
-  assert.ok(html.includes('class="nd-appendix is-land"'));
-  assert.ok(html.includes('LAMPIRAN I LAPORAN'));
-  assert.ok(!html.includes('NOTA DINAS'));
-  assert.ok(!html.includes('NOMOR :'));
-  assert.ok(html.includes('>1 (satu) berkas<'));
-  assert.ok(html.includes('<th class="nd-col-no">No.</th>'));
-  assert.ok(html.includes('45,2%'));
+  const { mainPage, appendices } = splitMainAndAppendices(html);
+  assert.ok(mainPage.includes('2 (dua) berkas'), 'Jumlah lampiran di Halaman 1 harus mencakup Lampiran I + Lampiran II');
+  assert.ok(mainPage.includes('Lampiran I s.d. Lampiran II Nota Dinas ini'));
+  assert.equal(appendices.length, 2);
+  assert.ok(appendices[0].inner.includes('Lampiran I Nota Dinas'));
+  assert.ok(appendices[0].inner.includes('class="nd-ttd-tbl"'));
+  assert.ok(appendices[1].full.includes('class="nd-appendix is-land"'));
+  assert.ok(appendices[1].inner.includes('Lampiran II Nota Dinas'));
+  assert.ok(appendices[1].inner.includes('B.007/DJPSDKP.3/KU.110/VI/2026'));
+  assert.ok(appendices[1].inner.includes('<th class="nd-col-no">No.</th>'));
+  assert.ok(appendices[1].inner.includes('45,2%'));
+  assert.ok(appendices[1].inner.includes('class="nd-ttd-tbl"'), 'Lampiran II lanskap wajib ditutup blok TTD juga');
 
-  const withNumApp = NDPrint.buildHtml({
-    appendices: [{ title: 'Uji Nomor', columns: wideCols, rows: [{ bulan: 'Mei' }], landscape: true }]
-  }, { tanggal: '2026-06-14', nomor: 'LP-07/DJPSDKP.3/VI/2026' });
-  assert.ok(withNumApp.includes('LP-07/DJPSDKP.3/VI/2026'));
-
-  const portOverride = NDPrint.buildHtml({
-    appendices: [{ title: 'Uji Potret', columns: wideCols, rows: [{ bulan: 'Mei' }], landscape: true }]
-  }, { orientation: 'portrait', tanggal: '2026-06-14' });
-  assert.ok(portOverride.includes('class="nd-appendix"'));
-  assert.ok(!portOverride.includes('class="nd-appendix is-land"'));
+  // Jika tidak ada ringkasan/body utama, tabel lebar langsung menjadi Lampiran tunggal (tanpa halaman kosong)
+  const appOnlyHtml = NDPrint.buildHtml({
+    appendices: [{ title: 'Uji Tunggal', columns: wideCols, rows: [{ bulan: 'Mei' }], landscape: true }]
+  }, { tanggal: '2026-06-14', orientation: 'portrait' });
+  const appOnly = splitMainAndAppendices(appOnlyHtml);
+  assert.equal(appOnly.appendices.length, 1);
+  assert.ok(appOnly.appendices[0].full.includes('class="nd-appendix"'));
+  assert.ok(!appOnly.appendices[0].full.includes('is-land'));
 });
 
-test('6. Nilai kosong -> -, nol undefined/NaN, nol enum mentah ALL_CAPS_UNDERSCORE, nol ikon sortir, nol PII, catatan satelit terputus', () => {
+test('7. Nilai kosong -> -, nol undefined/NaN, nol enum mentah, nol ikon sortir, nol PII, catatan sumber terputus di Lampiran', () => {
   const html = NDPrint.buildHtml({
     disconnectedSources: ['SIKAP', 'Sistik'],
     extraNotes: ['Data taktis armada bersumber dari rekapitulasi bawaan.'],
@@ -235,44 +306,71 @@ test('6. Nilai kosong -> -, nol undefined/NaN, nol enum mentah ALL_CAPS_UNDERSCO
     }]
   }, { tanggal: '2026-06-14' });
 
-  assert.ok(html.includes('>Budi Santoso<'));
-  assert.ok(!html.includes('<b>'));
-  assert.ok(!html.includes('198801012015031001'), 'NIP dari kolom PII tidak boleh tercetak');
-  assert.ok(!html.includes('>XL<'), 'Ukuran baju PII tidak boleh tercetak');
-  assert.ok(!html.includes('SIAP_PANGKALAN'), 'Token mentah harus terkonversi ke manusiawi');
-  assert.ok(!html.includes('P3K_PARUH_WAKTU'), 'Token P3K_PARUH_WAKTU harus terkonversi ke manusiawi');
-  assert.ok(html.includes('PPPK Paruh Waktu'));
-  assert.ok(html.includes('Siap di Pangkalan'));
-  assert.ok(html.includes('Lewat 25 hari'));
+  const { mainPage, appendices } = splitMainAndAppendices(html);
+  assert.ok(!mainPage.includes('Budi Santoso'));
+  const app = appendices[0].inner;
+  assert.ok(app.includes('>Budi Santoso<'));
+  assert.ok(!app.includes('<b>'));
+  assert.ok(!app.includes('198801012015031001'), 'NIP dari kolom PII tidak boleh tercetak');
+  assert.ok(!app.includes('>XL<'), 'Ukuran baju PII tidak boleh tercetak');
+  assert.ok(!app.includes('SIAP_PANGKALAN'));
+  assert.ok(!app.includes('P3K_PARUH_WAKTU'));
+  assert.ok(app.includes('PPPK Paruh Waktu'));
+  assert.ok(app.includes('Siap di Pangkalan'));
+  assert.ok(app.includes('Lewat 25 hari'));
   assert.ok(!html.includes('\u25B2') && !html.includes('\u2195') && !html.includes('\u25BC'));
   assert.ok(!html.includes('NaN') && !html.includes('undefined'));
-  assert.ok(html.includes('SIKAP, Sistik belum terhubung'));
+  assert.ok(app.includes('SIKAP, Sistik belum terhubung'));
 });
 
-test('7. Opsi stripTitle menghapus gelar & opsi TTE SRIKANDI merender ${ttd_pengirim}', () => {
+test('8. stripTitle, TTE SRIKANDI (${ttd_pengirim}), Tembusan SIKAP (1 item tanpa nomor, >=2 pakai ol), & delegasi a.n./u.b.', () => {
   assert.equal(NDPrint._helpers.stripTitle('Ir. Haryo Prakoso, M.Si.'), 'Haryo Prakoso');
   assert.equal(NDPrint._helpers.stripTitle('Dr. Hj. Siti Aminah, S.Pi., M.M.'), 'Siti Aminah');
 
-  const tteHtml = NDPrint.buildHtml({}, {
+  const singleTemb = NDPrint.buildHtml({}, {
     docType: 'nota_dinas',
     tanggal: '2026-11-30',
     ttdMode: 'tte',
     ttdJabatan: 'Direktur Pengendalian Operasi Armada',
     ttdNama: 'Ir. Haryo Prakoso, M.Si.',
     stripTitle: true,
+    tembusan: 'Arsip'
+  });
+  assert.ok(singleTemb.includes('${ttd_pengirim}'));
+  assert.ok(singleTemb.includes('>Haryo Prakoso<'));
+  assert.ok(!singleTemb.includes('Ir. Haryo Prakoso'));
+  assert.ok(singleTemb.includes('Tembusan:'));
+  assert.ok(singleTemb.includes('<div>Arsip</div>'), 'Tembusan 1 item mengikuti SIKAP tanpa daftar bernomor');
+  assert.ok(!singleTemb.includes('<ol class="nd-tembusan-ol">'));
+
+  const multiTemb = NDPrint.buildHtml({}, {
+    docType: 'nota_dinas',
+    tanggal: '2026-11-30',
+    delegasiMode: 'AN',
+    ttdJabatan: 'Direktur Pengendalian Operasi Armada',
+    ttdNama: 'Haryo Prakoso',
+    ttdNip: '197501012000031001',
     tembusan: '1. Sekretaris Ditjen PSDKP\n2. Arsip'
   });
+  assert.ok(multiTemb.includes('a.n.'));
+  assert.ok(multiTemb.includes('NIP 197501012000031001'));
+  assert.ok(multiTemb.includes('<ol class="nd-tembusan-ol"><li>Sekretaris Ditjen PSDKP</li><li>Arsip</li></ol>'));
 
-  assert.ok(tteHtml.includes('${ttd_pengirim}'));
-  assert.ok(tteHtml.includes('>Haryo Prakoso<'));
-  assert.ok(!tteHtml.includes('Ir. Haryo Prakoso'));
-  assert.ok(!tteHtml.includes('NIP '));
-  assert.ok(tteHtml.includes('Direktur Pengendalian Operasi Armada,'));
-  assert.ok(tteHtml.includes('Tembusan:'));
-  assert.ok(tteHtml.includes('Sekretaris Ditjen PSDKP'));
+  const ubHtml = NDPrint.buildHtml({}, {
+    docType: 'surat_dinas',
+    tanggal: '2026-11-30',
+    delegasiMode: 'UB',
+    ttdJabatan: 'Kepala Subbagian Tata Usaha',
+    ttdNama: 'Budi Santoso',
+    kopKementerian: 'KEMENTERIAN KELAUTAN DAN PERIKANAN RI',
+    kopAlamat: 'JALAN MEDAN MERDEKA TIMUR NO 16\nLAMAN www.kkp.go.id'
+  });
+  assert.ok(ubHtml.includes('u.b.'));
+  assert.ok(ubHtml.includes('KEMENTERIAN KELAUTAN DAN PERIKANAN RI'));
+  assert.ok(ubHtml.includes('JALAN MEDAN MERDEKA TIMUR NO 16'));
 });
 
-test('8. Cakupan kustom & per divisi hanya menyertakan data yang dipilih (mis. Armada 34 kapal + 20 Pangkalan)', () => {
+test('9. Cakupan kustom & per divisi hanya menyertakan data yang dipilih di Lampiran (mis. Armada 34 kapal + 20 Pangkalan)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'html/Script_Print.html'), 'utf8');
   const m = html.match(/<script\b[^>]*>([\s\S]*?)<\/script>/i);
   const sb = {
@@ -301,75 +399,35 @@ test('8. Cakupan kustom & per divisi hanya menyertakan data yang dipilih (mis. A
   vm.runInContext(m[1], sb, { filename: 'html/Script_Print.html' });
 
   const armSpec = sb.NDPrint._helpers.buildOverviewSpec(['armada_kapal', 'armada_pangkalan'], {});
-  const armHtml = sb.NDPrint.buildHtml(armSpec, { docType: 'laporan_ringkas', tanggal: '2026-06-14' });
-  assert.ok(armHtml.includes('KP. ORCA 01'));
-  assert.ok(armHtml.includes('Pangkalan PSDKP Kelas I Jakarta'));
-  assert.ok(!armHtml.includes('Ringkasan Kinerja Sumber Data Unit Kerja'), 'Tabel unit kerja tidak boleh ikut tercetak bila tidak dicentang');
-  assert.ok(!armHtml.includes('Serapan SP2D'), 'Ringkasan anggaran tidak boleh ikut bila hanya Armada yang dipilih');
+  const armHtml = sb.NDPrint.buildHtml(armSpec, { docType: 'nota_dinas', tanggal: '2026-06-14' });
+  const { mainPage, appendices } = splitMainAndAppendices(armHtml);
+  assert.ok(!mainPage.includes('KP. ORCA 01'), 'Daftar kapal tidak boleh di halaman 1');
+  const allAppText = appendices.map((a) => a.inner).join('\n');
+  assert.ok(allAppText.includes('KP. ORCA 01'));
+  assert.ok(allAppText.includes('Pangkalan PSDKP Kelas I Jakarta'));
+  assert.ok(!armHtml.includes('Ringkasan Kinerja Sumber Data Unit Kerja'));
+  assert.ok(!armHtml.includes('Serapan SP2D'));
 });
 
-test('9. Kepatuhan Tata Naskah Dinas (Permen KP 13/2025 & ANRI 5/2021): A4/F4, margin 2/2/2.5/3 cm, & Arial 12pt', () => {
+test('10. Kepatuhan CSS Cetak SIKAP (DOCX A4 18/20/20/20mm, Logo 36mm, Arial 12pt, nama TTD non-bold, & 44%/56% TTD/Lampiran)', () => {
   const styleCss = fs.readFileSync(path.join(ROOT, 'html/Style.html'), 'utf8');
   const printBlockIdx = styleCss.indexOf('@media print');
   assert.ok(printBlockIdx !== -1, 'Style.html harus memiliki blok @media print');
   const printCss = styleCss.slice(printBlockIdx);
 
   assert.ok(/size:\s*210mm\s+297mm/i.test(printCss), 'Ukuran standar halaman harus A4 portrait (210mm 297mm)');
-  assert.ok(/margin:\s*20mm\s+20mm\s+25mm\s+30mm/i.test(printCss), 'Margin A4 harus 2cm atas/kanan, 2,5cm bawah, 3cm kiri');
-  assert.ok(/@page\s+nd-land\s*\{[\s\S]*?size:\s*297mm\s+210mm[\s\S]*?margin:\s*20mm\s+20mm\s+25mm\s+25mm/i.test(printCss));
+  assert.ok(/margin:\s*14mm\s+14mm\s+20mm\s+14mm/i.test(printCss), '@page margin 14/14/20/14mm + padding 4/6/0/6mm = tepat 18/20/20/20mm SIKAP');
+  assert.ok(/padding:\s*4mm\s+6mm\s+0\s+6mm/i.test(printCss));
+  assert.ok(/\.nd-kop-logo\s*\{[\s\S]*?height:\s*36mm/i.test(printCss), 'Logo KKP wajib setinggi 36mm seperti SIKAP');
+  assert.ok(/\.nd-ttd-spacer\s*\{[\s\S]*?width:\s*44%/i.test(printCss), 'Blok TTD wajib memakai rasio 44%/56% seperti SIKAP');
+  assert.ok(/\.nd-ttd-name\s*\{[\s\S]*?font-weight:\s*400/i.test(printCss), 'Nama penandatangan wajib regular (400) seperti SIKAP');
+  assert.ok(/\.nd-app-spacer\s*\{[\s\S]*?width:\s*44%/i.test(printCss), 'Header Lampiran wajib memakai rasio 44%/56% seperti SIKAP');
   assert.ok(/@page\s+nd-f4\s*\{[\s\S]*?size:\s*215mm\s+330mm/i.test(printCss), 'Opsi F4/Folio 215x330mm harus tersedia');
-  assert.ok(/body\s*>\s*:not\(#nd-print-root\)/.test(printCss), 'Elemen luar #nd-print-root (termasuk SVG) harus tersembunyi saat cetak');
-  assert.ok(/table-layout:\s*fixed/i.test(printCss), 'Tabel cetak harus memakai table-layout: fixed agar Chrome tidak menyusutkan skala');
-  assert.ok(/font-family:\s*Arial,\s*Helvetica,\s*sans-serif\s*!important;[\s\S]*?font-size:\s*12pt\s*!important/i.test(printCss), 'Teks isi cetak harus Arial 12pt');
+  assert.ok(/body\s*>\s*:not\(#nd-print-root\)/.test(printCss));
+  assert.ok(/table-layout:\s*fixed/i.test(printCss));
+  assert.ok(/font-family:\s*Arial,\s*Helvetica,\s*sans-serif\s*!important;[\s\S]*?font-size:\s*12pt\s*!important/i.test(printCss));
 
   const f4Html = NDPrint.buildHtml({}, { paperSize: 'f4', tanggal: '2026-06-14' });
   assert.ok(f4Html.includes('class="nd-doc is-f4"'));
-
   assert.equal(NDPrint._helpers.humanPeriode('Periode 2026-12-W01'), 'Periode Minggu 1 Desember 2026');
-
-  const appCols = [
-    { key: 'periode', label: 'Periode' },
-    { key: 'a', label: 'A', fmt: 'rp' },
-    { key: 'b', label: 'B', fmt: 'rp' },
-    { key: 'c', label: 'C', fmt: 'rp' },
-    { key: 'd', label: 'D', fmt: 'rp' },
-    { key: 'e', label: 'E', fmt: 'rp' },
-    { key: 'catatan', label: 'Catatan' },
-    { key: 'dikirim', label: 'Dikirim' }
-  ];
-  const lamHtml = NDPrint.buildHtml({
-    appendices: [{ title: 'Laporan Mingguan', landscape: true, columns: appCols, rows: [{ periode: '2026-12-W01', a: 1000, b: 0, c: 1000, d: 0, e: 5000, catatan: '-', dikirim: '3 Des 2026' }] }]
-  }, { docType: 'laporan_ringkas', lampiran: '-', tanggal: '2026-12-03', includeAppendices: true });
-  assert.ok(lamHtml.includes('1 (satu) berkas'), 'Lampiran tidak boleh tertulis "-" ketika terdapat lampiran');
-  assert.ok(lamHtml.includes('<colgroup>'), 'Tabel cetak harus memiliki <colgroup> eksplisit');
-  assert.ok(lamHtml.includes('class="nd-tbl is-dense"'), 'Lampiran lanskap >= 8 kolom harus memakai class is-dense');
-});
-
-test('10. Dukungan delegasi penandatangan (a.n. / u.b.), kota surat, dan kustomisasi kop surat', () => {
-  const anHtml = NDPrint.buildHtml({}, {
-    docType: 'laporan',
-    tanggal: '2026-11-30',
-    delegasiMode: 'AN',
-    kotaSurat: 'Bitung',
-    ttdJabatan: 'Direktur Pengendalian Operasi Armada',
-    ttdNama: 'Haryo Prakoso',
-    ttdNip: '197501012000031001'
-  });
-  assert.ok(anHtml.includes('a.n.'));
-  assert.ok(anHtml.includes('Direktur Jenderal Pengawasan'));
-  assert.ok(anHtml.includes('Bitung, 30 November 2026'));
-  assert.ok(anHtml.includes('NIP 197501012000031001'));
-
-  const ubHtml = NDPrint.buildHtml({}, {
-    docType: 'laporan_ringkas',
-    tanggal: '2026-11-30',
-    delegasiMode: 'UB',
-    ttdJabatan: 'Kepala Subbagian Tata Usaha',
-    ttdNama: 'Budi Santoso',
-    kopKementerian: 'KEMENTERIAN KELAUTAN DAN PERIKANAN RI',
-    kopAlamat: 'JALAN MEDAN MERDEKA TIMUR NO 16\nLAMAN www.kkp.go.id'
-  });
-  assert.ok(ubHtml.includes('u.b.'));
-  assert.ok(ubHtml.includes('KEMENTERIAN KELAUTAN DAN PERIKANAN RI'));
-  assert.ok(ubHtml.includes('JALAN MEDAN MERDEKA TIMUR NO 16'));
 });

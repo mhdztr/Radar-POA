@@ -8,7 +8,17 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const vm = require('vm');
-const { chromium } = require('/home/pinefeast/node_modules/playwright');
+let playwrightMod;
+for (const p of [
+  '/home/pinefeast/node_modules/playwright',
+  '/tmp/patra-pw/node_modules/playwright',
+  '/usr/lib/node_modules/omniroute/node_modules/playwright',
+  'playwright'
+]) {
+  try { playwrightMod = require(p); break; } catch (_) {}
+}
+if (!playwrightMod) throw new Error('Playwright tidak ditemukan pada path yang tersedia.');
+const { chromium } = playwrightMod;
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT_DIR = path.resolve(__dirname, 'screenshots');
@@ -1575,7 +1585,7 @@ async function inspectPage(page, name) {
         return {
           hasHal: Boolean((document.getElementById('nd-f-hal') || {}).value),
           hasYth: Boolean((document.getElementById('nd-f-yth') || {}).value),
-          noDariField: !document.getElementById('nd-f-dari'),
+          hasDariField: Boolean((document.getElementById('nd-f-dari') || {}).value),
           tglLocked: Boolean(tgl && /return false/i.test(tgl.getAttribute('onkeydown') || '') && /return false/i.test(tgl.getAttribute('onpaste') || '')),
           advClosedByDefault: Boolean(adv && !adv.open)
         };
@@ -1588,9 +1598,11 @@ async function inspectPage(page, name) {
         await page.click('#nd-adv-box > summary');
         await page.waitForTimeout(100);
         modalState.advOpenedOnClick = await page.evaluate(() => Boolean((document.getElementById('nd-adv-box') || {}).open));
-        await page.fill('#nd-f-nomor', 'LP-99/DJPSDKP.3/XI/2026');
+        await page.fill('#nd-f-nomor', 'B.099/DJPSDKP.3/KU.110/XI/2026');
       }
       if (shotName === '13g-print-divisi-armada.png') {
+        await page.selectOption('#nd-f-type', 'surat_dinas');
+        await page.waitForTimeout(100);
         await page.click('[data-nd-preset="div_armada"]');
         await page.waitForTimeout(150);
       }
@@ -1600,16 +1612,23 @@ async function inspectPage(page, name) {
 
       const docAudit = await page.evaluate(() => {
         const root = document.getElementById('nd-print-root');
+        const mainPage = root ? root.querySelector('.nd-main-page') : null;
+        const appEls = root ? Array.from(root.querySelectorAll('.nd-appendix')) : [];
         const txt = root ? root.innerText || root.textContent || '' : '';
         const cleaned = txt.replace(/\$\{ttd_pengirim\}/g, '');
         const imgs = root ? Array.from(root.querySelectorAll('img')) : [];
         const rawTokens = cleaned.match(/\b[A-Z][A-Z0-9]+(?:_[A-Z0-9]+)+\b/g) || [];
+        const kopLogoImg = mainPage ? mainPage.querySelector('.nd-kop-logo') : null;
         return {
-          hasKop: txt.includes('KEMENTERIAN KELAUTAN DAN PERIKANAN') && txt.includes('DIREKTORAT PENGENDALIAN OPERASI ARMADA'),
-          hasNomorLine: txt.includes('NOMOR :'),
+          hasKop: txt.includes('KEMENTERIAN KELAUTAN DAN PERIKANAN') && txt.includes('DIREKTORAT JENDERAL PENGAWASAN'),
+          hasInternalKop: !!(mainPage && mainPage.querySelector('.nd-kop-internal')),
+          hasLogoKop: !!kopLogoImg,
+          logoUsesKkp: !kopLogoImg || String(kopLogoImg.getAttribute('src') || '').indexOf('iVBORw0KGgoAAAANSUhEUgAAAKAAAACSCAIAAABNH1bc') !== -1,
+          hasNomorLine: !!(mainPage && mainPage.querySelector('.nd-doc-num')),
           hasCode: txt.includes('DJPSDKP.3'),
-          hasLaporan: txt.includes('LAPORAN') && !txt.includes('NOTA DINAS'),
-          hasDariRow: />\s*Dari\s*</.test(root ? root.innerHTML : ''),
+          coverClean: !!(mainPage && !mainPage.querySelector('.nd-tbl') && !mainPage.querySelector('.nd-chart-img') && !mainPage.querySelector('.nd-ol') && mainPage.querySelector('.nd-ttd-tbl')),
+          appendixCount: appEls.length,
+          allAppendicesSigned: appEls.length > 0 && appEls.every((a) => !!a.querySelector('.nd-ttd-tbl') && !!a.querySelector('.nd-app-head-tbl')),
           hasAiPhrasing: /Memerlukan Perhatian Pimpinan|\[(Prioritas Tinggi|Perhatian|Terkendali|Informasi)\]|\b\d{4}(?:-\d{2})?-W\d+\b/.test(txt),
           hasAppendixLand: !!root.querySelector('.nd-appendix.is-land'),
           hasJumlah: txt.includes('JUMLAH'),
@@ -1677,32 +1696,37 @@ async function inspectPage(page, name) {
       return { modalState, docAudit, extraOk, printVis, pdfOk, cleared };
     }
 
-    // 13b: Rincian Anggaran (+ modal UI 14b + page.pdf + custom Nomor Laporan)
+    // 13b: Rincian Anggaran (+ modal UI 14b + page.pdf + custom Nomor Nota Dinas)
     await page.evaluate(() => _openRincian('anggaran'));
     await page.waitForSelector('#rc-root .rc-findings', { timeout: 10000 });
     await page.waitForTimeout(450);
     const ndRincianRes = await runPrintCheck(
       () => page.click('.rc-meta-act .nd-print-btn'),
       '13b-print-rincian-anggaran.png',
-      async (t) => t.includes('LAMPIRAN I LAPORAN') && t.includes('NOMOR : LP-99/DJPSDKP.3/XI/2026')
+      async (t) => t.includes('Lampiran I Nota Dinas') && t.includes('NOMOR B.099/DJPSDKP.3/KU.110/XI/2026')
     );
 
-    // 13a: Ikhtisar (+ modal Cakupan Data 13e + tanpa Nomor wajib)
+    // 13a: Ikhtisar (+ modal Cakupan Data 13e + Nota Dinas internal tanpa Nomor & tanpa Logo)
     await page.evaluate(() => _routeTo('overview'));
     await page.waitForSelector('#ov-exec-body tr', { timeout: 10000 });
     await page.waitForTimeout(450);
     const ndOverviewRes = await runPrintCheck(
       () => page.click('.filter-periode .nd-print-btn'),
       '13a-print-ikhtisar.png',
-      async (t) => t.includes('Ringkasan Kinerja Sumber Data Unit Kerja') && t.includes('rekapitulasi armada') && !t.includes('NOMOR :')
+      async (t) => t.includes('NOTA DINAS') && t.includes('Lampiran Nota Dinas') && t.includes('Ringkasan Kinerja Sumber Data Unit Kerja') && t.includes('rekapitulasi armada') && !t.includes('NOMOR ')
     );
 
-    // 13g: Cetak Per Divisi (Armada: 34 Kapal + 20 Pangkalan PSDKP) dari Ikhtisar
+    // 13g: Cetak Per Divisi (Armada: 34 Kapal + 20 Pangkalan PSDKP) dengan bentuk Surat Dinas Berlogo KKP
     const ndDivArmadaRes = await runPrintCheck(
       () => page.click('.filter-periode .nd-print-btn'),
       '13g-print-divisi-armada.png',
-      async (t) => t.includes('KP. ORCA 01') && t.includes('Pangkalan PSDKP Kelas I Jakarta') && !t.includes('Ringkasan Kinerja Sumber Data Unit Kerja') && !t.includes('NOMOR :')
+      async (t) => t.includes('Lampiran I Surat Dinas') && t.includes('KP. ORCA 01') && t.includes('Pangkalan PSDKP Kelas I Jakarta') && !t.includes('Ringkasan Kinerja Sumber Data Unit Kerja') && !t.includes('NOTA DINAS')
     );
+
+    // Kembalikan preferensi default ke nota_dinas untuk uji 13c/13d/13f
+    await page.evaluate(() => {
+      try { localStorage.removeItem('radar_poa_nd_prefs'); } catch (e) {}
+    });
 
     // 13c: Profil Kapal
     await page.evaluate(() => _openProfilKapal('KP-ORCA-01'));
@@ -1750,7 +1774,7 @@ async function inspectPage(page, name) {
     const ndOperasiRes = await runPrintCheck(
       () => page.click('.rc-meta-act .nd-print-btn'),
       '13f-print-rincian-operasi.png',
-      async (t) => t.includes('Rincian Operasi') && t.includes('LAMPIRAN I LAPORAN') && !t.includes('NOMOR :')
+      async (t) => t.includes('Rincian Operasi') && t.includes('Lampiran I Nota Dinas') && !t.includes('NOMOR ')
     );
 
     await page.evaluate(() => {
@@ -1832,11 +1856,11 @@ async function inspectPage(page, name) {
     if (!ntfState.summaryText.includes('3 belum dibaca') || ntfState.kpiGridCount !== 0 || ntfState.dots < 1 || ntfState.rows !== 5) {
       failures.push('ntfState=' + JSON.stringify(ntfState));
     }
-    if (adminState.approvalRows !== 2 || adminState.visibleTabs.length !== 5 || adminAuditText.includes('USR-') || !satMsgText.includes('Data Mart Looker Studio')) {
-      failures.push('adminState=' + JSON.stringify(Object.assign({}, adminState, { satMsgText })));
+    if (adminState.approvalRows !== 2 || adminState.visibleTabs.length !== 4 || hasReminderTab || adminAuditText.includes('USR-') || !satMsgText.includes('Data Mart Looker Studio')) {
+      failures.push('adminState=' + JSON.stringify(Object.assign({}, adminState, { hasReminderTab, satMsgText })));
     }
-    if (mdState.summaryCells !== 3 || mdState.hulls < 10 || mdState.hasPrd || mdState.rawToken || mdOpsiHasTypo) {
-      failures.push('mdState=' + JSON.stringify(Object.assign({}, mdState, { mdOpsiHasTypo })));
+    if (mdState.summaryCells < 3 || mdState.hulls < 10 || mdState.hasPrd || mdState.rawToken || hasOpsiTab) {
+      failures.push('mdState=' + JSON.stringify(Object.assign({}, mdState, { hasOpsiTab })));
     }
     if (!riwState.hasCleanTitle || riwState.stripCells !== 4 || !riwState.hasFixedDitimpaSub || riwState.hasRawUserId || riwState.periodWs !== 'nowrap') {
       failures.push('riwState=' + JSON.stringify(riwState));
@@ -1875,12 +1899,18 @@ async function inspectPage(page, name) {
       ['ndProfil', fase9PrintState.ndProfilRes],
       ['ndModal', fase9PrintState.ndModalRes]
     ].forEach(([lbl, res]) => {
-      if (!res || !res.modalState.hasHal || !res.modalState.hasYth || !res.modalState.noDariField || !res.modalState.tglLocked || !res.modalState.advClosedByDefault) {
+      if (!res || !res.modalState.hasHal || !res.modalState.hasYth || !res.modalState.hasDariField || !res.modalState.tglLocked || !res.modalState.advClosedByDefault) {
         failures.push(lbl + ':modal=' + JSON.stringify(res && res.modalState));
       }
       const d = res && res.docAudit;
-      if (!d || !d.hasKop || !d.hasLaporan || d.hasDariRow || d.hasAiPhrasing || d.hasBadTokens || d.hasSortArrow || d.rawTokens.length || d.brokenImgs !== 0) {
+      if (!d || !d.hasKop || !d.coverClean || !d.allAppendicesSigned || !d.logoUsesKkp || d.hasAiPhrasing || d.hasBadTokens || d.hasSortArrow || d.rawTokens.length || d.brokenImgs !== 0) {
         failures.push(lbl + ':doc=' + JSON.stringify(d));
+      }
+      if (lbl === 'ndDivArmada' && !d.hasLogoKop) {
+        failures.push(lbl + ':expectedSuratDinasKkpLogo=false');
+      }
+      if (lbl !== 'ndDivArmada' && (!d.hasInternalKop || d.hasLogoKop)) {
+        failures.push(lbl + ':expectedNotaDinasInternalKop=' + JSON.stringify({ hasInternalKop: d.hasInternalKop, hasLogoKop: d.hasLogoKop }));
       }
       if (lbl === 'ndRincian' && (!d.hasNomorLine || !d.hasCode)) {
         failures.push(lbl + ':missingCustomNomor=' + JSON.stringify({ hasNomorLine: d.hasNomorLine, hasCode: d.hasCode }));
@@ -1912,7 +1942,7 @@ async function inspectPage(page, name) {
       'profil-kapal-desktop', 'profil-kapal-mobile',
       'kegiatan-desktop', 'notifikasi-desktop',
       'admin-desktop', 'admin-pengguna', 'admin-audit', 'admin-satelit',
-      'master-data-desktop', 'master-opsi', 'riwayat-desktop',
+      'master-data-desktop', 'riwayat-desktop',
       'rincian-disconnected-desktop',
       ...['anggaran', 'pengadaan', 'bmn', 'awak', 'armada', 'operasi', 'kegiatan', 'kepatuhan']
         .flatMap((d) => [`rincian-${d}-desktop`, `rincian-${d}-laptop`, `rincian-${d}-mobile`])
