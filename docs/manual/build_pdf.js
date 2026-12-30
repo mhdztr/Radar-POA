@@ -2,16 +2,16 @@
  * docs/manual/build_pdf.js
  * Generator Buku Panduan Pengguna Radar POA v1.0 (2026) — Two-Pass Chromium PDF.
  *
- * Arah desain (Unslopped Editorial Monograph):
- *  - Karakter: tenang, presisi, berwibawa.
- *  - Palet: satu neutral ramp tinta-kertas (#FFFFFF / #F5F7FA / #111827 / #4B5563 / #6B7280),
- *    satu warna gelap instansi (#0D2436) khusus sampul, dan satu aksen tembaga maritim (#A66B1A)
- *    yang dipakai hemat (garis vertikal sampul & pembuka bab).
- *  - Sampul Depan: split vertikal (78 mm #0D2436 tenang tanpa kisi radar | garis vertikal penuh
- *    2 pt #A66B1A y=0..297mm | 131,3 mm #F5F7FA dengan foto personel PSDKP pre-baked flat RGB JPEG
- *    dan satu tampilan utuh layar Radar POA tanpa bilah macOS palsu atau pil mengambang).
- *  - Interior: Public Sans bobot 400–500 (maks 600), sentence case, tanpa huruf kapital berjarak,
- *    tanpa tab tepi mengambang, tanpa bar dua-warna, tabel booktabs hening, dan catatan berhairline.
+ * Berada dalam satu keluarga mutu kebersihan dengan panduan PATRA dan Nakhoda,
+ * namun dengan identitas visual tersendiri milik Radar POA:
+ *  - Sampul Depan: split vertikal (88 mm Deep Admiralty #0B2239 | garis vertikal penuh
+ *    3 pt Maritime Brass #B4761F y=0..297mm | 121 mm putih bersih #FFFFFF dengan fade lembut
+ *    foto personel PSDKP + 2 tangkapan layar UI Radar POA bertumpuk tanpa bingkai palsu).
+ *  - Pendahuluan 3 halaman lapang: Daftar Isi (i), Daftar Tabel (ii), Daftar Gambar (iii).
+ *  - Isi: tipografi Public Sans 9,6 pt lapang (margin 22 mm x 20 mm), pembuka bab 1 baris
+ *    (01 | Judul Bab), tabel booktabs terbuka bertint halus (#F1F5F9), tanpa diagram SVG
+ *    kotak-panah, tangkapan layar 2x Retina lebar penuh, dan sampul belakang simetris
+ *    bergaris vertikal #B4761F di sisi kiri.
  */
 
 'use strict';
@@ -40,7 +40,7 @@ const MANUAL_DIR = __dirname;
 const SHOTS_DIR = path.join(MANUAL_DIR, 'screenshots');
 const OUT_PDF = path.join(MANUAL_DIR, 'Panduan_Pengguna_Radar_POA_v1.0_2026.pdf');
 
-const { meta, roleRouting, sections } = require('./content/sections');
+const { meta, sections } = require('./content/sections');
 
 function resolveChromiumPath() {
   try {
@@ -96,8 +96,8 @@ function imgDataUri(filename) {
 }
 
 /**
- * Pre-bake foto personel PSDKP ke canvas RGB solid #F5F7FA dengan fade lembut
- * di bawah & kiri sehingga PDF benar-benar flat RGB JPEG tanpa soft-mask banding.
+ * Pre-bake foto personel PSDKP ke canvas RGB solid #FFFFFF dengan fade lembut
+ * di sisi bawah sehingga menyatu mulus ke bidang putih kanan tanpa soft-mask banding.
  */
 async function prebakeCoverPhoto(browser, rawPhotoDataUri) {
   const page = await browser.newPage({ viewport: { width: 1200, height: 1120 } });
@@ -114,7 +114,7 @@ async function prebakeCoverPhoto(browser, rawPhotoDataUri) {
       canvas.height = H;
       const ctx = canvas.getContext('2d');
 
-      ctx.fillStyle = '#F5F7FA';
+      ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(0, 0, W, H);
 
       const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight);
@@ -124,24 +124,18 @@ async function prebakeCoverPhoto(browser, rawPhotoDataUri) {
       const dy = (H - dh) * 0.14;
 
       ctx.save();
-      ctx.globalAlpha = 0.28;
-      ctx.filter = 'saturate(0.70) contrast(1.02)';
+      ctx.globalAlpha = 0.20;
+      ctx.filter = 'grayscale(100%) contrast(1.06)';
       ctx.drawImage(img, dx, dy, dw, dh);
       ctx.restore();
 
       const wash = ctx.createLinearGradient(0, 0, 0, H);
-      wash.addColorStop(0.0, 'rgba(245, 247, 250, 0.18)');
-      wash.addColorStop(0.55, 'rgba(245, 247, 250, 0.62)');
-      wash.addColorStop(0.86, 'rgba(245, 247, 250, 0.96)');
-      wash.addColorStop(1.0, 'rgba(245, 247, 250, 1.0)');
+      wash.addColorStop(0.0, 'rgba(255, 255, 255, 0.08)');
+      wash.addColorStop(0.50, 'rgba(255, 255, 255, 0.45)');
+      wash.addColorStop(0.84, 'rgba(255, 255, 255, 0.94)');
+      wash.addColorStop(1.0, 'rgba(255, 255, 255, 1.0)');
       ctx.fillStyle = wash;
       ctx.fillRect(0, 0, W, H);
-
-      const leftFade = ctx.createLinearGradient(0, 0, 120, 0);
-      leftFade.addColorStop(0.0, 'rgba(245, 247, 250, 0.65)');
-      leftFade.addColorStop(1.0, 'rgba(245, 247, 250, 0.0)');
-      ctx.fillStyle = leftFade;
-      ctx.fillRect(0, 0, 120, H);
 
       return canvas.toDataURL('image/jpeg', 0.92);
     }, rawPhotoDataUri);
@@ -175,9 +169,6 @@ function prepareSections(rawSections) {
       return `src="${imgDataUri(fname)}"`;
     });
 
-    // Replace italic emphasis <em> with clean medium-weight span (zero italic slop)
-    html = html.replace(/<em>([\s\S]*?)<\/em>/g, '<span class="t-em">$1</span>');
-
     let subIdx = 0;
     html = html.replace(
       /<h3\s+id="([^"]+)"\s+data-toc-code="([^"]+)"\s+data-toc-title="([^"]+)">([\s\S]*?)<\/h3>/g,
@@ -185,7 +176,7 @@ function prepareSections(rawSections) {
         subIdx += 1;
         const anc = `@@SUB_${sec.num}_${subIdx}@@`;
         chEntry.subs.push({ code, title: tocTitle, id, anchor: anc });
-        return `<h3 id="${id}" class="sub-h3"><span class="sub-code">${esc(code)}</span><span class="sub-title">${inner}<span class="pdf-anchor"> ${anc}</span></span></h3>`;
+        return `<h3 id="${id}" class="sub-h3"><span class="sub-code">${esc(code)}</span> ${inner}<span class="pdf-anchor"> ${anc}</span></h3>`;
       }
     );
 
@@ -195,7 +186,7 @@ function prepareSections(rawSections) {
       (full, tTitle, mid, capPrefix, tblCode) => {
         tblCount += 1;
         const anc = `@@TBL_${sec.num}_${tblCount}@@`;
-        tablesList.push({ code: tblCode.trim(), title: tTitle, anchor: anc });
+        tablesList.push({ code: tblCode.trim().replace(/\.$/, ''), title: tTitle, anchor: anc });
         return `<div class="table-block" data-table-title="${esc(tTitle)}">${mid}${capPrefix}<span class="pdf-anchor"> ${anc}</span>`;
       }
     );
@@ -206,7 +197,7 @@ function prepareSections(rawSections) {
       (full, fTitle, mid, capPrefix, figCode) => {
         figCount += 1;
         const anc = `@@FIG_${sec.num}_${figCount}@@`;
-        figuresList.push({ code: figCode.trim(), title: fTitle, anchor: anc });
+        figuresList.push({ code: figCode.trim().replace(/\.$/, ''), title: fTitle, anchor: anc });
         return `<div class="figure-block" data-figure-title="${esc(fTitle)}">${mid}${capPrefix}<span class="pdf-anchor"> ${anc}</span>`;
       }
     );
@@ -245,51 +236,48 @@ function buildFontsHead() {
   return `
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
   `;
 }
 
-const SHARED_RESET_CSS = `
+const SHARED_CSS = `
   :root {
-    --dark-brand: #0D2436;
-    --accent: #A66B1A;
-    --accent-on-dark: #D6A95F;
-    --paper: #FFFFFF;
-    --surface: #F5F7FA;
-    --surface-subtle: #FAFBFD;
-    --ink: #111827;
-    --body: #1F2937;
-    --secondary: #4B5563;
-    --muted: #6B7280;
-    --hairline: #E2E7EE;
-    --hairline-strong: #CBD5E1;
+    --navy: #0B2239;
+    --brass: #B4761F;
+    --brass-light: #DFAD5C;
+    --ink: #1E293B;
+    --heading: #0B2239;
+    --muted: #64748B;
+    --subtle: #94A3B8;
+    --tint: #F1F5F9;
+    --soft-bg: #F8FAFC;
+    --line: #E2E8F0;
     --font-sans: 'Public Sans', 'Noto Sans', 'Liberation Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   }
   *, *::before, *::after { box-sizing: border-box; }
   html, body {
     margin: 0;
     padding: 0;
-    color: var(--body);
+    color: var(--ink);
     font-family: var(--font-sans);
-    font-weight: 400;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 `;
 
 // =============================================================================
-// 1. COVER HTML — Quiet Vertical Split (78mm | 2pt Brass Vertical | 131.3mm)
+// 1. COVER HTML — Vertical Split Family (88mm Navy | 3pt Vertical Brass | 121mm White)
 // =============================================================================
-function buildCoverHtml(crestUri, bakedPhotoUri, heroUiUri) {
+function buildCoverHtml(crestUri, bakedPhotoUri, backShotUri, frontShotUri) {
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="utf-8">
 ${buildFontsHead()}
 <style>
-  ${SHARED_RESET_CSS}
+  ${SHARED_CSS}
   @page { size: A4 portrait; margin: 0; }
-  html, body { width: 210mm; height: 297mm; overflow: hidden; background: var(--surface); }
+  html, body { width: 210mm; height: 297mm; overflow: hidden; background: #FFFFFF; }
 
   .cover {
     width: 210mm;
@@ -299,100 +287,96 @@ ${buildFontsHead()}
     overflow: hidden;
   }
 
-  /* Left column: quiet Deep Admiralty, zero radar/grid noise */
+  /* Left dark panel: 88mm Deep Admiralty #0B2239 */
   .cover-left {
-    width: 78mm;
+    width: 88mm;
     height: 297mm;
-    background: var(--dark-brand);
-    color: #F8FAFC;
-    padding: 20mm 10mm 18mm 12mm;
+    background: var(--navy);
+    color: #FFFFFF;
+    padding: 20mm 11mm 17mm 13mm;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     flex-shrink: 0;
   }
 
-  .inst-lockup {
+  .cover-inst {
     display: flex;
-    flex-direction: column;
-    gap: 4mm;
+    align-items: center;
+    gap: 3.5mm;
   }
-  .inst-crest {
+  .cover-crest {
     width: 13mm;
     height: 14.6mm;
     object-fit: contain;
     display: block;
+    flex-shrink: 0;
   }
-  .inst-lines {
+  .cover-inst-txt {
     font-size: 7.4pt;
-    line-height: 1.5;
-    color: #94A3B8;
+    line-height: 1.42;
+    color: #CBD5E1;
   }
-  .inst-lines strong {
+  .cover-inst-txt strong {
     display: block;
-    color: #F8FAFC;
-    font-weight: 500;
-    margin-bottom: 1mm;
+    color: #FFFFFF;
+    font-weight: 700;
+    font-size: 7.8pt;
   }
 
-  .cover-title-block {
-    margin-top: -12mm;
+  .cover-main {
+    margin-top: -10mm;
   }
   .cover-kicker {
-    font-size: 8.6pt;
-    font-weight: 500;
-    color: var(--accent-on-dark);
-    margin-bottom: 3.5mm;
+    font-size: 8.8pt;
+    font-weight: 600;
+    color: var(--brass-light);
+    margin-bottom: 3mm;
   }
   .cover-title {
     margin: 0 0 3.5mm 0;
-    font-size: 31pt;
-    font-weight: 600;
-    line-height: 1.02;
-    letter-spacing: -0.025em;
+    font-size: 36pt;
+    font-weight: 800;
+    line-height: 0.96;
+    letter-spacing: -0.03em;
     color: #FFFFFF;
   }
-  .cover-subtitle {
-    margin: 0 0 6mm 0;
-    font-size: 10.5pt;
-    font-weight: 400;
-    line-height: 1.38;
-    color: #CBD5E1;
-  }
-  .cover-scope {
-    margin: 0;
-    font-size: 8.2pt;
-    line-height: 1.6;
-    color: #94A3B8;
-    border-top: 0.6pt solid rgba(255, 255, 255, 0.14);
-    padding-top: 4.5mm;
-  }
-
-  .cover-meta {
-    font-size: 7.6pt;
-    line-height: 1.55;
-    color: #94A3B8;
-  }
-  .cover-meta-ver {
-    color: #E2E8F0;
+  .cover-sub {
+    margin: 0 0 5.5mm 0;
+    font-size: 11.5pt;
     font-weight: 500;
-    margin-bottom: 1mm;
+    line-height: 1.35;
+    color: #E2E8F0;
+  }
+  .cover-desc {
+    margin: 0;
+    font-size: 8.5pt;
+    line-height: 1.58;
+    color: #94A3B8;
   }
 
-  /* Signature continuous full-height vertical brass line */
-  .cover-line {
-    width: 2.2pt;
+  .cover-left-foot {
+    font-size: 8.2pt;
+    font-weight: 500;
+    color: #CBD5E1;
+    border-top: 0.5pt solid rgba(255, 255, 255, 0.16);
+    padding-top: 4mm;
+  }
+
+  /* Continuous full-height vertical Maritime Brass line */
+  .cover-vline {
+    width: 3pt;
     height: 297mm;
-    background: var(--accent);
+    background: var(--brass);
     flex-shrink: 0;
   }
 
-  /* Right column: calm photo fade + ONE clean full-width product showcase */
+  /* Right clean white panel: soft photo fade + 2 crisp stepped bare screenshots */
   .cover-right {
     position: relative;
     flex: 1;
     height: 297mm;
-    background: var(--surface);
+    background: #FFFFFF;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -404,7 +388,7 @@ ${buildFontsHead()}
     top: 0;
     left: 0;
     right: 0;
-    height: 146mm;
+    height: 152mm;
     z-index: 1;
   }
   .cover-photo img {
@@ -414,109 +398,104 @@ ${buildFontsHead()}
     display: block;
   }
 
-  .cover-right-spacer {
-    height: 92mm;
-    flex-shrink: 0;
+  .cover-right-top {
+    position: relative;
+    z-index: 2;
+    padding: 20mm 13mm 0 12mm;
+    text-align: right;
+    font-size: 8pt;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+  .cover-right-top strong {
+    display: block;
+    color: var(--navy);
+    font-weight: 700;
   }
 
-  .cover-showcase {
+  .cover-stage {
     position: relative;
     z-index: 3;
-    padding: 0 12mm;
+    padding: 0 10mm 0 11mm;
+    margin-top: 22mm;
   }
-  .cover-shot {
-    background: #FFFFFF;
-    border: 0.7pt solid rgba(17, 24, 39, 0.10);
-    border-radius: 6px;
-    padding: 2mm;
-    box-shadow: 0 14px 34px rgba(13, 36, 54, 0.09), 0 2px 6px rgba(13, 36, 54, 0.05);
-  }
-  .cover-shot img {
+  .cover-shot-back {
+    width: 91mm;
     display: block;
-    width: 100%;
-    height: auto;
-    border-radius: 3px;
+    margin-left: auto;
+    border-radius: 5px;
+    border: 0.6pt solid #E2E8F0;
+    box-shadow: 0 10px 26px rgba(11, 34, 57, 0.10), 0 2px 6px rgba(11, 34, 57, 0.05);
   }
-  .cover-shot-cap {
-    margin-top: 3.5mm;
-    font-size: 7.6pt;
-    color: var(--muted);
-    display: flex;
-    justify-content: space-between;
+  .cover-shot-front {
+    position: relative;
+    z-index: 4;
+    width: 94mm;
+    display: block;
+    margin-right: auto;
+    margin-top: -18mm;
+    border-radius: 5px;
+    border: 0.6pt solid #CBD5E1;
+    box-shadow: 0 16px 36px rgba(11, 34, 57, 0.15), 0 3px 8px rgba(11, 34, 57, 0.07);
   }
 
   .cover-right-foot {
     position: relative;
     z-index: 3;
-    padding: 0 12mm 18mm 12mm;
+    padding: 0 13mm 17mm 12mm;
   }
-  .cover-foot-rule {
-    height: 0.6pt;
-    background: var(--hairline);
-    margin-bottom: 3.5mm;
-  }
-  .cover-foot-text {
-    font-size: 7.4pt;
-    line-height: 1.5;
+  .cover-right-foot-inner {
+    border-top: 0.6pt solid var(--line);
+    padding-top: 3.5mm;
+    display: flex;
+    justify-content: space-between;
+    font-size: 8pt;
     color: var(--muted);
-  }
-  .cover-foot-text strong {
-    display: block;
-    color: var(--ink);
-    font-weight: 500;
-    margin-bottom: 0.5mm;
   }
 </style>
 </head>
 <body>
   <div class="cover">
     <aside class="cover-left">
-      <div class="inst-lockup">
-        <img class="inst-crest" src="${crestUri}" alt="Logo Ditjen PSDKP">
-        <div class="inst-lines">
+      <div class="cover-inst">
+        <img class="cover-crest" src="${crestUri}" alt="Logo Ditjen PSDKP">
+        <div class="cover-inst-txt">
           <strong>Direktorat Pengendalian Operasi Armada</strong>
-          Direktorat Jenderal PSDKP<br>
-          Kementerian Kelautan dan Perikanan
+          Ditjen PSDKP, Kementerian Kelautan dan Perikanan
         </div>
       </div>
 
-      <div class="cover-title-block">
+      <div class="cover-main">
         <div class="cover-kicker">${esc(meta.docTitle)}</div>
-        <h1 class="cover-title">Radar POA</h1>
-        <p class="cover-subtitle">${esc(meta.appSubtitle)}</p>
-        <p class="cover-scope">Panduan operasional portal agregasi 34 kapal pengawas, 20 pangkalan PSDKP, IKU multi-tahun, rincian 8 domain, dan cetak naskah dinas resmi.</p>
+        <h1 class="cover-title">RADAR<br>POA</h1>
+        <p class="cover-sub">${esc(meta.appSubtitle)}</p>
+        <p class="cover-desc">Panduan praktis pemantauan 34 kapal pengawas, 20 pangkalan PSDKP, capaian IKU, rincian 8 domain, dan cetak naskah dinas resmi.</p>
       </div>
 
-      <div class="cover-meta">
-        <div class="cover-meta-ver">${esc(meta.version)} · ${esc(meta.edition)}</div>
-        <div>Untuk Direktur, Kepala Divisi, Staf, dan Super Administrator</div>
-      </div>
+      <div class="cover-left-foot">${esc(meta.version)}, ${esc(meta.year)}</div>
     </aside>
 
-    <div class="cover-line" aria-hidden="true"></div>
+    <div class="cover-vline" aria-hidden="true"></div>
 
     <main class="cover-right">
       <div class="cover-photo">
-        <img src="${bakedPhotoUri}" alt="Personel Pengawasan PSDKP">
+        <img src="${bakedPhotoUri}" alt="Personel PSDKP">
       </div>
 
-      <div class="cover-right-spacer"></div>
+      <div class="cover-right-top">
+        <strong>${esc(meta.edition)}</strong>
+        Panduan Operasional
+      </div>
 
-      <div class="cover-showcase">
-        <div class="cover-shot">
-          <img src="${heroUiUri}" alt="Antarmuka Peta Gelar Armada Radar POA">
-        </div>
-        <div class="cover-shot-cap">
-          <span>Peta Gelar Armada Nasional &amp; Status 34 Kapal Pengawas</span>
-          <span>Permen KP 13/2025</span>
-        </div>
+      <div class="cover-stage">
+        <img class="cover-shot-back" src="${backShotUri}" alt="Ikhtisar Radar POA">
+        <img class="cover-shot-front" src="${frontShotUri}" alt="Peta Gelar Armada Radar POA">
       </div>
 
       <div class="cover-right-foot">
-        <div class="cover-foot-rule"></div>
-        <div class="cover-foot-text">
-          <strong>${esc(meta.unit)}</strong>
-          ${esc(meta.address)}
+        <div class="cover-right-foot-inner">
+          <span>${esc(meta.unit)}</span>
+          <span>${esc(meta.year)}</span>
         </div>
       </div>
     </main>
@@ -526,155 +505,81 @@ ${buildFontsHead()}
 }
 
 // =============================================================================
-// 2. FRONT MATTER CSS & HTML (Calm Roman Pages i, ii, iii)
+// 2. FRONT MATTER CSS & HTML — 3 Spacious Pages (i Daftar Isi, ii Daftar Tabel, iii Daftar Gambar)
 // =============================================================================
 const FRONT_CSS = `
-  ${SHARED_RESET_CSS}
+  ${SHARED_CSS}
   @page {
     size: A4 portrait;
-    margin: 20mm 18mm 20mm 18mm;
+    margin: 22mm 20mm 22mm 20mm;
     @top-left {
-      content: "Radar POA — Buku Panduan Pengguna";
+      content: "Buku Panduan Pengguna Radar POA";
       font-family: 'Public Sans', 'Noto Sans', sans-serif;
-      font-size: 7.4pt;
-      font-weight: 400;
-      color: #6B7280;
-      border-bottom: 0.5pt solid #E2E7EE;
+      font-size: 7.8pt;
+      color: #94A3B8;
+      border-bottom: 0.45pt solid #E2E8F0;
       padding-bottom: 2.5mm;
-      margin-bottom: 5mm;
+      margin-bottom: 6mm;
       vertical-align: bottom;
     }
     @top-right {
-      content: "Pendahuluan";
+      content: "Edisi 2026, Versi 1.0";
       font-family: 'Public Sans', 'Noto Sans', sans-serif;
-      font-size: 7.4pt;
-      font-weight: 400;
-      color: #6B7280;
-      border-bottom: 0.5pt solid #E2E7EE;
+      font-size: 7.8pt;
+      color: #94A3B8;
+      border-bottom: 0.45pt solid #E2E8F0;
       padding-bottom: 2.5mm;
-      margin-bottom: 5mm;
+      margin-bottom: 6mm;
       vertical-align: bottom;
     }
     @bottom-left {
-      content: "Direktorat Pengendalian Operasi Armada · Ditjen PSDKP";
+      content: "Direktorat Pengendalian Operasi Armada, Ditjen PSDKP";
       font-family: 'Public Sans', 'Noto Sans', sans-serif;
-      font-size: 7.2pt;
-      color: #6B7280;
-      border-top: 0.5pt solid #E2E7EE;
-      padding-top: 2.5mm;
+      font-size: 7.8pt;
+      color: #64748B;
+      border-top: 0.45pt solid #E2E8F0;
+      padding-top: 3mm;
       vertical-align: top;
     }
     @bottom-right {
       content: counter(page, lower-roman);
       font-family: 'Public Sans', 'Noto Sans', sans-serif;
-      font-size: 8pt;
-      font-weight: 500;
-      color: #374151;
-      border-top: 0.5pt solid #E2E7EE;
+      font-size: 8.5pt;
+      font-weight: 700;
+      color: #0B2239;
+      border-top: 1.6pt solid #B4761F;
       padding-top: 2.5mm;
       vertical-align: top;
+      min-width: 14mm;
+      text-align: right;
     }
   }
 
-  body {
-    font-size: 8.8pt;
-    line-height: 1.58;
-    color: var(--body);
-  }
+  .fm-break { page-break-before: always; break-before: page; }
 
-  .fm-page-break { page-break-before: always; break-before: page; }
-
-  .fm-h1 {
+  .fm-title {
     margin: 0 0 2.5mm 0;
     font-size: 16.5pt;
-    font-weight: 500;
+    font-weight: 700;
+    color: var(--heading);
     letter-spacing: -0.02em;
-    color: var(--ink);
-    line-height: 1.2;
+    display: flex;
+    align-items: center;
+    gap: 3mm;
+  }
+  .fm-tick {
+    display: inline-block;
+    width: 2.2pt;
+    height: 14pt;
+    background: var(--brass);
+    flex-shrink: 0;
   }
   .fm-rule {
-    height: 0.75pt;
-    background: var(--hairline-strong);
-    margin-bottom: 5.5mm;
-  }
-  .fm-lead {
-    margin: 0 0 4.5mm 0;
-    font-size: 8.8pt;
-    color: var(--secondary);
-    line-height: 1.58;
-  }
-
-  .meta-table, .role-table {
-    width: 100%;
-    border-collapse: collapse;
+    height: 0.6pt;
+    background: var(--line);
     margin-bottom: 6mm;
-    font-size: 8.2pt;
-    border-top: 1pt solid var(--ink);
-    border-bottom: 1pt solid var(--ink);
-  }
-  .meta-table td {
-    padding: 1.9mm 2.2mm;
-    border-bottom: 0.45pt solid var(--hairline);
-    vertical-align: top;
-    line-height: 1.45;
-  }
-  .meta-table tr:last-child td { border-bottom: none; }
-  .meta-k {
-    width: 28%;
-    font-weight: 500;
-    color: var(--secondary);
-  }
-  .meta-v { color: var(--ink); }
-
-  .fm-h2 {
-    margin: 6mm 0 2.5mm 0;
-    font-size: 11pt;
-    font-weight: 500;
-    color: var(--ink);
   }
 
-  .role-table thead th {
-    background: var(--surface);
-    color: var(--ink);
-    font-weight: 500;
-    font-size: 8pt;
-    text-align: left;
-    padding: 2mm 2.2mm;
-    border-bottom: 0.6pt solid var(--ink);
-  }
-  .role-table tbody td {
-    padding: 2mm 2.2mm;
-    border-bottom: 0.45pt solid var(--hairline);
-    vertical-align: top;
-    line-height: 1.46;
-  }
-  .role-table tbody tr:last-child td { border-bottom: none; }
-  .role-name {
-    font-weight: 500;
-    color: var(--ink);
-  }
-  .role-ch {
-    font-size: 7.9pt;
-    color: var(--secondary);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  .fm-note {
-    background: var(--surface);
-    border-left: 1.6pt solid var(--hairline-strong);
-    padding: 3.2mm 4.2mm;
-    font-size: 8.2pt;
-    color: var(--secondary);
-    line-height: 1.56;
-    margin-top: 5mm;
-  }
-  .fm-note strong {
-    font-weight: 500;
-    color: var(--ink);
-  }
-
-  /* Quiet TOC / LOT / LOF */
   .toc-list {
     margin: 0;
     padding: 0;
@@ -684,35 +589,34 @@ const FRONT_CSS = `
     display: flex;
     align-items: baseline;
     gap: 2.5mm;
-    margin-top: 2.2mm;
+    margin-top: 2.8mm;
     break-inside: avoid;
   }
   .toc-ch:first-child { margin-top: 0; }
   .toc-ch-num {
     width: 6.5mm;
-    font-weight: 500;
-    font-size: 8.4pt;
-    color: var(--accent);
+    font-weight: 700;
+    font-size: 9pt;
+    color: var(--brass);
     font-variant-numeric: tabular-nums;
     flex-shrink: 0;
   }
   .toc-ch-title {
-    font-weight: 500;
-    font-size: 8.5pt;
-    color: var(--ink);
-    line-height: 1.35;
+    font-weight: 600;
+    font-size: 9pt;
+    color: var(--heading);
   }
   .toc-dots {
     flex: 1;
-    border-bottom: 0.6pt dotted #CBD5E1;
-    margin: 0 2mm;
-    transform: translateY(-2px);
-    min-width: 6mm;
+    border-bottom: 0.65pt dotted #CBD5E1;
+    margin: 0 2.5mm;
+    transform: translateY(-2.5px);
+    min-width: 8mm;
   }
   .toc-pg {
-    font-weight: 500;
-    font-size: 8.2pt;
-    color: var(--ink);
+    font-weight: 600;
+    font-size: 8.8pt;
+    color: var(--heading);
     font-variant-numeric: tabular-nums;
     min-width: 6mm;
     text-align: right;
@@ -724,65 +628,59 @@ const FRONT_CSS = `
     align-items: baseline;
     gap: 2mm;
     padding-left: 9mm;
-    margin-top: 0.55mm;
-    line-height: 1.35;
+    margin-top: 0.85mm;
     break-inside: avoid;
   }
   .toc-sub-code {
-    width: 7.5mm;
-    font-size: 7.6pt;
-    font-weight: 400;
+    width: 8mm;
+    font-size: 8.2pt;
+    font-weight: 500;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
     flex-shrink: 0;
   }
   .toc-sub-title {
-    font-size: 7.9pt;
-    color: var(--secondary);
+    font-size: 8.3pt;
+    color: #475569;
   }
   .toc-sub .toc-pg {
     font-weight: 400;
-    font-size: 7.8pt;
-    color: var(--secondary);
+    font-size: 8.2pt;
+    color: var(--muted);
   }
 
   .idx-row {
     display: flex;
     align-items: baseline;
-    gap: 2.2mm;
-    padding: 0.55mm 0;
-    line-height: 1.32;
+    gap: 2.5mm;
+    padding: 1.55mm 0;
+    line-height: 1.38;
     break-inside: avoid;
   }
   .idx-code {
-    width: 17mm;
-    font-size: 7.5pt;
-    font-weight: 500;
-    color: var(--secondary);
+    width: 19mm;
+    font-size: 8.3pt;
+    font-weight: 600;
+    color: var(--brass);
     font-variant-numeric: tabular-nums;
     flex-shrink: 0;
   }
   .idx-title {
-    font-size: 7.6pt;
-    color: var(--body);
+    font-size: 8.4pt;
+    color: var(--ink);
   }
   .idx-row .toc-pg {
-    font-weight: 400;
-    font-size: 7.6pt;
-    color: var(--secondary);
+    font-weight: 500;
+    font-size: 8.3pt;
+    color: var(--heading);
+  }
+  .idx-list-compact .idx-row {
+    padding: 0.95mm 0;
   }
 `;
 
 function buildFrontMatterHtml(tocChapters, tablesList, figuresList, pageMap) {
   const pg = (anchor) => (pageMap && pageMap[anchor] ? String(pageMap[anchor]) : '00');
-
-  const roleRowsHtml = roleRouting.map((r) => `
-    <tr>
-      <td><span class="role-name">${esc(r.role)}</span></td>
-      <td>${esc(r.focus)}</td>
-      <td class="role-ch">${esc(r.chapters)}</td>
-    </tr>
-  `).join('');
 
   const tocHtml = tocChapters.map((ch) => {
     const subsHtml = ch.subs.map((s) => `
@@ -831,136 +729,37 @@ ${buildFontsHead()}
 </head>
 <body>
   <section>
-    <h1 class="fm-h1">Informasi Dokumen dan Pemetaan Peran</h1>
-    <div class="fm-rule"></div>
-
-    <table class="meta-table">
-      <tbody>
-        <tr><td class="meta-k">Aplikasi</td><td class="meta-v">Radar POA (${esc(meta.appSubtitle)})</td></tr>
-        <tr><td class="meta-k">Versi &amp; edisi</td><td class="meta-v">${esc(meta.version)} · ${esc(meta.edition)}</td></tr>
-        <tr><td class="meta-k">Unit pengelola</td><td class="meta-v">${esc(meta.unit)} (DJPSDKP.3)</td></tr>
-        <tr><td class="meta-k">Unit eselon I</td><td class="meta-v">${esc(meta.eselon1)}</td></tr>
-        <tr><td class="meta-k">Kementerian</td><td class="meta-v">${esc(meta.ministry)}</td></tr>
-        <tr><td class="meta-k">Alamat kantor</td><td class="meta-v">${esc(meta.address)}</td></tr>
-        <tr><td class="meta-k">Tata naskah dinas</td><td class="meta-v">Peraturan Menteri Kelautan dan Perikanan Nomor 13 Tahun 2025</td></tr>
-        <tr><td class="meta-k">Cakupan sistem</td><td class="meta-v">Konsolidasi 5 aplikasi unit (SIKAP/PATRA, Nakhoda, Operasi &amp; Pemantauan, Sistik, Siaga), 34 kapal pengawas, 20 pangkalan PSDKP, IKU multi-tahun, dan ekspor Looker Studio Mart</td></tr>
-      </tbody>
-    </table>
-
-    <h2 class="fm-h2">Pemetaan bab berdasarkan peran pengguna</h2>
-    <p class="fm-lead">Gunakan tabel berikut untuk langsung menuju bab yang relevan dengan kewenangan harian Anda di Direktorat Pengendalian Operasi Armada:</p>
-
-    <table class="role-table">
-      <thead>
-        <tr>
-          <th style="width:24%">Peran pengguna</th>
-          <th style="width:52%">Fokus penggunaan utama</th>
-          <th style="width:24%">Bab rujukan</th>
-        </tr>
-      </thead>
-      <tbody>${roleRowsHtml}</tbody>
-    </table>
-
-    <div class="fm-note">
-      <strong>Catatan redaksi.</strong> Seluruh tangkapan layar pada buku panduan ini menggunakan data simulasi yang merepresentasikan postur operasional 34 kapal pengawas dan 20 pangkalan PSDKP. Tata letak antarmuka, nama menu, siluet kapal, serta format cetak Nota Dinas dan Surat Dinas mengikuti implementasi resmi Radar POA versi produksi.
-    </div>
-  </section>
-
-  <section class="fm-page-break">
-    <h1 class="fm-h1">Daftar Isi</h1>
+    <h1 class="fm-title"><span class="fm-tick"></span>Daftar Isi</h1>
     <div class="fm-rule"></div>
     <ul class="toc-list">${tocHtml}</ul>
   </section>
 
-  <section class="fm-page-break">
-    <h1 class="fm-h1" style="font-size:14.5pt;">Daftar Tabel</h1>
-    <div class="fm-rule" style="margin-bottom:3.5mm;"></div>
+  <section class="fm-break">
+    <h1 class="fm-title"><span class="fm-tick"></span>Daftar Tabel</h1>
+    <div class="fm-rule"></div>
     <ul class="toc-list">${lotHtml}</ul>
+  </section>
 
-    <div style="margin-top: 6mm;">
-      <h1 class="fm-h1" style="font-size:14.5pt;">Daftar Gambar</h1>
-      <div class="fm-rule" style="margin-bottom:3.5mm;"></div>
-      <ul class="toc-list">${lofHtml}</ul>
-    </div>
+  <section class="fm-break">
+    <h1 class="fm-title"><span class="fm-tick"></span>Daftar Gambar</h1>
+    <div class="fm-rule"></div>
+    <ul class="toc-list idx-list-compact">${lofHtml}</ul>
   </section>
 </body>
 </html>`;
 }
 
 // =============================================================================
-// 3. BODY + BACK COVER CSS & HTML (Calm Arabic Pages + Quiet Back Cover)
+// 3. BODY + BACK COVER CSS & HTML — Airy, Crisp, Uncluttered Monograph
 // =============================================================================
-function buildChapterNamedPagesCss(processedSections) {
-  return processedSections.map((sec) => {
-    const chLabel = `Bab ${sec.num} · ${sec.tocTitle}`.replace(/"/g, '\\"');
-    return `
-      @page ch_${sec.num} {
-        size: A4 portrait;
-        margin: 20mm 18mm 20mm 18mm;
-        @top-left {
-          content: "Radar POA — Buku Panduan Pengguna";
-          font-family: 'Public Sans', 'Noto Sans', sans-serif;
-          font-size: 7.3pt;
-          font-weight: 400;
-          color: #6B7280;
-          border-bottom: 0.5pt solid #E2E7EE;
-          padding-bottom: 2.5mm;
-          margin-bottom: 5mm;
-          vertical-align: bottom;
-        }
-        @top-right {
-          content: "${chLabel}";
-          font-family: 'Public Sans', 'Noto Sans', sans-serif;
-          font-size: 7.3pt;
-          font-weight: 400;
-          color: #6B7280;
-          border-bottom: 0.5pt solid #E2E7EE;
-          padding-bottom: 2.5mm;
-          margin-bottom: 5mm;
-          vertical-align: bottom;
-        }
-        @bottom-left {
-          content: "Direktorat Pengendalian Operasi Armada · Ditjen PSDKP";
-          font-family: 'Public Sans', 'Noto Sans', sans-serif;
-          font-size: 7.2pt;
-          color: #6B7280;
-          border-top: 0.5pt solid #E2E7EE;
-          padding-top: 2.5mm;
-          vertical-align: top;
-        }
-        @bottom-right {
-          content: counter(page);
-          font-family: 'Public Sans', 'Noto Sans', sans-serif;
-          font-size: 8pt;
-          font-weight: 500;
-          color: #374151;
-          border-top: 0.5pt solid #E2E7EE;
-          padding-top: 2.5mm;
-          vertical-align: top;
-        }
-      }
-      .chapter-ch_${sec.num} {
-        page: ch_${sec.num};
-      }
-    `;
-  }).join('\n');
-}
-
 function buildBodyAndBackCoverHtml(crestUri, processedSections, isPass1) {
-  const namedPagesCss = buildChapterNamedPagesCss(processedSections);
-
   const chaptersHtml = processedSections.map((sec) => `
-    <article class="chapter-section chapter-ch_${sec.num} ${sec.pageBreakBefore ? 'ch-break' : ''}" id="ch-${sec.id}">
-      <header class="chapter-opener">
-        <div class="ch-num-col">
-          <div class="ch-num">${esc(sec.num)}</div>
-        </div>
-        <div class="ch-head-col">
-          <div class="ch-role">Akses: ${esc(sec.roleTag)}</div>
-          <h2 class="ch-title">${esc(sec.heading)}<span class="pdf-anchor"> ${sec.anchor}</span></h2>
-          <p class="ch-lead">${esc(sec.lead)}</p>
-        </div>
-      </header>
+    <article class="chapter ${sec.pageBreakBefore ? 'ch-break' : ''}" id="ch-${sec.id}">
+      <h2 class="ch-heading">
+        <span class="ch-num">${esc(sec.num)}</span>
+        <span class="ch-tick" aria-hidden="true"></span>
+        <span class="ch-title-text">${esc(sec.heading)}<span class="pdf-anchor"> ${sec.anchor}</span></span>
+      </h2>
       <div class="ch-rule"></div>
       <div class="chapter-body">
         ${sec.processedBody}
@@ -969,28 +768,20 @@ function buildBodyAndBackCoverHtml(crestUri, processedSections, isPass1) {
   `).join('\n');
 
   const backCoverHtml = isPass1 ? '' : `
-    <section class="backcover-sheet">
-      <div class="bc-line" aria-hidden="true"></div>
-      <div class="bc-content">
-        <div class="bc-top">
-          <img class="bc-crest" src="${crestUri}" alt="Logo Ditjen PSDKP">
-        </div>
-
+    <section class="backcover">
+      <div class="bc-vline" aria-hidden="true"></div>
+      <div class="bc-inner">
+        <div></div>
         <div class="bc-center">
-          <div class="bc-brand">Radar POA</div>
+          <img class="bc-crest" src="${crestUri}" alt="Logo Ditjen PSDKP">
+          <div class="bc-brand">RADAR POA</div>
           <div class="bc-sub">${esc(meta.appSubtitle)}</div>
-          <p class="bc-summary">
-            Portal konsolidasi strategis Direktorat Pengendalian Operasi Armada yang menghimpun data kinerja lintas unit kerja—SIKAP/PATRA, Nakhoda, Operasi &amp; Pemantauan, serta kesiapan integrasi Sistik &amp; Siaga—menjadi satu layar kendali pimpinan, peta 34 kapal pengawas, dan keluaran naskah dinas resmi.
-          </p>
+          <div class="bc-dash"></div>
+          <p class="bc-desc">Panduan penggunaan internal untuk lingkungan Direktorat Pengendalian Operasi Armada, Ditjen PSDKP. ${esc(meta.version)}, ${esc(meta.edition)}.</p>
         </div>
-
-        <div class="bc-bottom">
-          <div class="bc-rule"></div>
-          <div class="bc-unit">${esc(meta.unit)}</div>
-          <div class="bc-eselon">${esc(meta.eselon1)} · ${esc(meta.ministry)}</div>
-          <div class="bc-addr">${esc(meta.address)}</div>
-          <div class="bc-addr">${esc(meta.contact)}</div>
-          <div class="bc-ver">${esc(meta.docTitle)} · ${esc(meta.version)} · ${esc(meta.edition)}</div>
+        <div class="bc-foot">
+          <div class="bc-foot-unit">${esc(meta.unit)}</div>
+          <div class="bc-foot-addr">${esc(meta.eselon1)} · ${esc(meta.address)}</div>
         </div>
       </div>
     </section>
@@ -1002,8 +793,53 @@ function buildBodyAndBackCoverHtml(crestUri, processedSections, isPass1) {
 <meta charset="utf-8">
 ${buildFontsHead()}
 <style>
-  ${SHARED_RESET_CSS}
-  ${namedPagesCss}
+  ${SHARED_CSS}
+
+  @page {
+    size: A4 portrait;
+    margin: 22mm 20mm 22mm 20mm;
+    @top-left {
+      content: "Buku Panduan Pengguna Radar POA";
+      font-family: 'Public Sans', 'Noto Sans', sans-serif;
+      font-size: 7.8pt;
+      color: #94A3B8;
+      border-bottom: 0.45pt solid #E2E8F0;
+      padding-bottom: 2.5mm;
+      margin-bottom: 6mm;
+      vertical-align: bottom;
+    }
+    @top-right {
+      content: "Edisi 2026, Versi 1.0";
+      font-family: 'Public Sans', 'Noto Sans', sans-serif;
+      font-size: 7.8pt;
+      color: #94A3B8;
+      border-bottom: 0.45pt solid #E2E8F0;
+      padding-bottom: 2.5mm;
+      margin-bottom: 6mm;
+      vertical-align: bottom;
+    }
+    @bottom-left {
+      content: "Direktorat Pengendalian Operasi Armada, Ditjen PSDKP";
+      font-family: 'Public Sans', 'Noto Sans', sans-serif;
+      font-size: 7.8pt;
+      color: #64748B;
+      border-top: 0.45pt solid #E2E8F0;
+      padding-top: 3mm;
+      vertical-align: top;
+    }
+    @bottom-right {
+      content: counter(page);
+      font-family: 'Public Sans', 'Noto Sans', sans-serif;
+      font-size: 8.6pt;
+      font-weight: 700;
+      color: #0B2239;
+      border-top: 1.6pt solid #B4761F;
+      padding-top: 2.5mm;
+      vertical-align: top;
+      min-width: 14mm;
+      text-align: right;
+    }
+  }
 
   @page backcover {
     size: A4 portrait;
@@ -1015,9 +851,9 @@ ${buildFontsHead()}
   }
 
   body {
-    font-size: 8.8pt;
-    line-height: 1.6;
-    color: var(--body);
+    font-size: 9.5pt;
+    line-height: 1.65;
+    color: var(--ink);
   }
 
   .pdf-anchor {
@@ -1033,409 +869,300 @@ ${buildFontsHead()}
     break-before: page;
   }
 
-  /* CHAPTER OPENER — One single signature vertical brass line, weight 500, generous breathing room */
-  .chapter-opener {
-    display: grid;
-    grid-template-columns: 16mm 1fr;
-    gap: 5mm;
-    align-items: start;
-    margin-bottom: 4mm;
+  /* SINGLE-LINE CHAPTER HEADING — Clean, effortless, zero multi-column widget clutter */
+  .ch-heading {
+    margin: 0 0 2.8mm 0;
+    display: flex;
+    align-items: baseline;
+    gap: 3mm;
+    font-size: 15.5pt;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    color: var(--heading);
     break-after: avoid;
     page-break-after: avoid;
   }
-  .ch-num-col {
-    border-right: 1.5pt solid var(--accent);
-    padding-right: 4mm;
-    padding-top: 1mm;
-    text-align: right;
-  }
   .ch-num {
-    font-size: 23pt;
-    font-weight: 500;
-    line-height: 1;
-    letter-spacing: -0.02em;
-    color: var(--accent);
+    color: var(--brass);
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
   }
-  .ch-role {
-    font-size: 7.7pt;
-    font-weight: 400;
-    color: var(--muted);
-    margin-bottom: 1.4mm;
-  }
-  .ch-title {
-    margin: 0 0 1.8mm 0;
-    font-size: 16.5pt;
-    font-weight: 500;
-    line-height: 1.2;
-    letter-spacing: -0.02em;
-    color: var(--ink);
-  }
-  .ch-lead {
-    margin: 0;
-    font-size: 8.7pt;
-    line-height: 1.52;
-    color: var(--secondary);
+  .ch-tick {
+    display: inline-block;
+    width: 1.6pt;
+    height: 12pt;
+    background: var(--brass);
+    align-self: center;
+    flex-shrink: 0;
   }
   .ch-rule {
-    height: 0.75pt;
-    background: var(--hairline-strong);
+    height: 0.6pt;
+    background: var(--line);
     margin-bottom: 5.5mm;
     break-after: avoid;
     page-break-after: avoid;
   }
 
-  /* PROSE — Calm, zero inline badge clutter, zero italics */
+  /* PROSE */
   .chapter-body p {
-    margin: 0 0 3.4mm 0;
-    text-align: left;
+    margin: 0 0 3.8mm 0;
     orphans: 3;
     widows: 3;
   }
   .chapter-body strong {
-    font-weight: 500;
-    color: var(--ink);
-  }
-  .t-em {
-    font-weight: 500;
-    color: var(--ink);
-  }
-  .chapter-body ul {
-    margin: 0 0 3.8mm 0;
-    padding-left: 5mm;
-  }
-  .chapter-body li {
-    margin-bottom: 1.4mm;
-  }
-  .chapter-body code {
-    font-family: var(--font-sans);
-    font-size: inherit;
-    font-weight: 500;
-    color: var(--ink);
-    background: none;
-    border: none;
-    padding: 0;
+    font-weight: 600;
+    color: var(--heading);
   }
 
-  /* SUBSECTION H3 — Clean left-aligned tabular code, no extra borders or pipes */
+  /* SUBSECTION H3 — Single clean line flush with prose */
   .sub-h3 {
-    display: grid;
-    grid-template-columns: 10mm 1fr;
-    gap: 2.5mm;
-    align-items: baseline;
-    margin: 6.5mm 0 2.8mm 0;
+    margin: 7mm 0 2.8mm 0;
+    font-size: 10.8pt;
+    font-weight: 600;
+    line-height: 1.32;
+    color: var(--heading);
     break-after: avoid;
     page-break-after: avoid;
   }
   .sub-code {
-    font-size: 9pt;
-    font-weight: 500;
-    color: var(--muted);
+    color: var(--brass);
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
-  }
-  .sub-title {
-    font-size: 10.8pt;
-    font-weight: 500;
-    color: var(--ink);
-    line-height: 1.3;
-  }
-
-  /* STEP LIST — Quiet aligned numbers, zero boxed square badges */
-  .step-list {
-    list-style: none;
-    counter-reset: poastep;
-    margin: 0 0 4.2mm 0;
-    padding: 0;
-  }
-  .step-list li {
-    counter-increment: poastep;
-    position: relative;
-    padding-left: 6.5mm;
-    margin-bottom: 2.2mm;
-    break-inside: avoid;
-  }
-  .step-list li::before {
-    content: counter(poastep) ".";
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 5mm;
-    color: var(--muted);
-    font-size: 8.5pt;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* CALLOUT NOTES — Quiet neutral surface, 1.5pt hairline left, zero outer box borders */
-  .meridian-note {
-    margin: 4mm 0 4.6mm 0;
-    padding: 3.2mm 4.2mm;
-    background: var(--surface);
-    border-left: 1.6pt solid var(--hairline-strong);
-    font-size: 8.3pt;
-    line-height: 1.54;
-    color: var(--secondary);
-    break-inside: avoid;
-  }
-  .meridian-note.is-warn {
-    background: var(--surface);
-    border-left-color: var(--accent);
-  }
-  .meridian-note p:last-child {
-    margin-bottom: 0;
-  }
-  .mn-title {
-    font-size: 8.4pt;
-    font-weight: 500;
-    color: var(--ink);
-    margin-bottom: 1.2mm;
-  }
-  .meridian-note.is-warn .mn-title {
-    color: var(--ink);
-  }
-
-  /* BOOKTABS TABLES — Quiet, airy, zero heavy chrome */
-  .table-block {
-    margin: 4.2mm 0 5.2mm 0;
-    break-inside: avoid;
-  }
-  .tbl-cap {
-    font-size: 7.9pt;
-    font-weight: 400;
-    color: var(--secondary);
-    margin-bottom: 2mm;
-    break-after: avoid;
-  }
-  .tbl-code {
-    font-weight: 500;
-    color: var(--ink);
     margin-right: 1.8mm;
   }
-  .tbl-code::after {
-    content: "—";
-    margin-left: 1.8mm;
-    color: var(--muted);
-    font-weight: 400;
+
+  /* STEP LIST — Clean numbered list */
+  .step-list {
+    margin: 0 0 4.5mm 0;
+    padding-left: 5.5mm;
+  }
+  .step-list li {
+    margin-bottom: 2mm;
+    padding-left: 1mm;
+    break-inside: avoid;
+  }
+  .step-list li::marker {
+    color: var(--brass);
+    font-weight: 600;
+  }
+
+  /* QUIET NOTE BOX — Single subtle accent left border, generous padding */
+  .note-box {
+    margin: 4.5mm 0 5mm 0;
+    padding: 3.4mm 4.5mm;
+    background: var(--soft-bg);
+    border-left: 2pt solid var(--navy);
+    font-size: 8.9pt;
+    line-height: 1.58;
+    color: #334155;
+    break-inside: avoid;
+  }
+  .note-box.is-warn {
+    border-left-color: var(--brass);
+  }
+  .note-box p {
+    margin: 0;
+  }
+
+  /* OPEN-SIDED BOOKTABS TABLES — Distinct from PATRA (solid green) & Nakhoda (solid charcoal) */
+  .table-block {
+    margin: 5mm 0 6mm 0;
+    break-inside: avoid;
   }
   .ed-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 8pt;
-    line-height: 1.46;
-    border-top: 1pt solid var(--ink);
-    border-bottom: 1pt solid var(--ink);
+    font-size: 8.5pt;
+    line-height: 1.5;
+    border-top: 1.2pt solid var(--navy);
+    border-bottom: 1.2pt solid var(--navy);
   }
   .ed-table thead { display: table-header-group; }
   .ed-table thead th {
-    background: var(--surface);
-    color: var(--ink);
-    font-weight: 500;
-    font-size: 7.8pt;
+    background: var(--tint);
+    color: var(--navy);
+    font-weight: 600;
+    font-size: 8.3pt;
     text-align: left;
-    padding: 1.9mm 2.2mm;
-    border-bottom: 0.6pt solid var(--ink);
+    padding: 2.4mm 2.8mm;
+    border-bottom: 0.7pt solid var(--navy);
   }
   .ed-table tbody td {
-    padding: 1.75mm 2.2mm;
-    border-bottom: 0.45pt solid var(--hairline);
+    padding: 2.2mm 2.8mm;
+    border-bottom: 0.45pt solid var(--line);
     vertical-align: top;
-    color: var(--body);
+    color: var(--ink);
     font-variant-numeric: tabular-nums;
   }
   .ed-table tbody tr { break-inside: avoid; }
   .ed-table tbody tr:last-child td { border-bottom: none; }
-  .t-ctr { text-align: center !important; font-weight: 500; }
+  .t-ctr { text-align: center !important; }
 
-  /* FIGURES & DIAGRAMS — Hairline frame, zero drop shadow */
+  .tbl-cap {
+    margin-top: 2.2mm;
+    text-align: center;
+    font-size: 8.2pt;
+    font-style: italic;
+    color: var(--muted);
+  }
+  .tbl-code {
+    font-style: normal;
+    font-weight: 700;
+    color: var(--brass);
+    margin-right: 1mm;
+  }
+
+  /* CRISP FULL-WIDTH SCREENSHOTS — Zero padding mat, zero drop shadow */
   .figure-block {
-    margin: 3.6mm 0 4.8mm 0;
+    margin: 5mm 0 6mm 0;
     break-inside: avoid;
     page-break-inside: avoid;
   }
-  .fig-frame {
-    background: #FFFFFF;
-    border: 0.6pt solid var(--hairline);
-    border-radius: 4px;
-    padding: 1.5mm;
-  }
-  .fig-frame img {
+  .shot {
     display: block;
     width: 100%;
-    max-height: 92mm;
+    max-height: 112mm;
     object-fit: contain;
     margin: 0 auto;
-    border-radius: 2px;
-  }
-  .fig-frame.is-narrow {
-    max-width: 112mm;
-    margin: 0 auto;
-  }
-  .fig-frame.is-narrow img {
-    max-height: 82mm;
-  }
-  .fig-frame.is-popover {
-    max-width: 78mm;
-    margin: 0 auto;
-  }
-  .fig-frame.is-popover img {
-    max-height: 64mm;
-  }
-  .diagram-card {
+    border: 0.65pt solid var(--line);
+    border-radius: 5px;
     background: #FFFFFF;
-    border: 0.6pt solid var(--hairline);
-    border-radius: 4px;
-    padding: 2.5mm;
   }
-  .diagram-card svg {
-    display: block;
-    width: 100%;
-    height: auto;
+  .shot.is-popover {
+    width: auto;
+    max-width: 78mm;
+    max-height: 70mm;
   }
-  .fig-cap {
-    margin-top: 1.8mm;
-    font-size: 7.7pt;
-    line-height: 1.42;
-    color: var(--secondary);
+  .shot.is-portrait {
+    width: auto;
+    max-width: 100mm;
+    max-height: 98mm;
   }
-  .fig-code {
-    font-weight: 500;
-    color: var(--ink);
-    margin-right: 1.6mm;
-  }
-  .fig-code::after {
-    content: "—";
-    margin-left: 1.6mm;
-    color: var(--muted);
-    font-weight: 400;
-  }
-
   .fig-pair {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 4.5mm;
+    gap: 5mm;
     align-items: start;
-    margin: 3.6mm 0 4.8mm 0;
-    break-inside: avoid;
-    page-break-inside: avoid;
   }
-  .fig-pair .figure-block { margin: 0; }
-  .fig-pair .fig-frame img {
-    max-height: 84mm;
+  .fig-pair .shot {
     width: auto;
     max-width: 100%;
+    max-height: 96mm;
   }
 
-  /* CONTACT CARD — Quiet table-like key/value block */
+  .fig-cap {
+    margin-top: 2.4mm;
+    text-align: center;
+    font-size: 8.2pt;
+    font-style: italic;
+    color: var(--muted);
+  }
+  .fig-code {
+    font-style: normal;
+    font-weight: 700;
+    color: var(--brass);
+    margin-right: 1mm;
+  }
+
+  /* CONTACT CARD (clean single left bar like PATRA/Nakhoda) */
   .contact-card {
-    margin: 3.2mm 0 4.5mm 0;
-    border-top: 1pt solid var(--ink);
-    border-bottom: 1pt solid var(--ink);
-    padding: 2mm 0;
+    margin: 4mm 0 5.5mm 0;
+    background: var(--soft-bg);
+    border-left: 2.2pt solid var(--brass);
+    padding: 3.5mm 4.8mm;
     break-inside: avoid;
   }
   .cc-row {
     display: grid;
     grid-template-columns: 32mm 1fr;
     gap: 3mm;
-    padding: 1.2mm 2mm;
-    border-bottom: 0.4pt solid var(--hairline);
-    font-size: 8.1pt;
+    padding: 1.3mm 0;
+    font-size: 8.8pt;
+    line-height: 1.48;
   }
-  .cc-row:last-child { border-bottom: none; }
-  .cc-k { font-weight: 500; color: var(--secondary); }
+  .cc-k { font-weight: 600; color: var(--heading); }
   .cc-v { color: var(--ink); }
 
-  /* Bab 11 balanced fit on 1 page (zero orphan Tabel 6 spill) */
-  .chapter-ch_11 .chapter-opener { margin-bottom: 2.5mm; }
-  .chapter-ch_11 .ch-rule { margin-bottom: 2.5mm; }
-  .chapter-ch_11 .sub-h3 { margin: 2.8mm 0 1.4mm 0; }
-  .chapter-ch_11 p { margin-bottom: 1.6mm; font-size: 8pt; line-height: 1.45; }
-  .chapter-ch_11 .table-block { margin: 1.6mm 0 2.4mm 0; }
-  .chapter-ch_11 .tbl-cap { margin-bottom: 1.2mm; font-size: 7.5pt; }
-  .chapter-ch_11 .ed-table { font-size: 7.35pt; line-height: 1.32; }
-  .chapter-ch_11 .ed-table thead th { padding: 1.15mm 1.8mm; font-size: 7.25pt; }
-  .chapter-ch_11 .ed-table tbody td { padding: 0.95mm 1.8mm; }
-  .chapter-ch_11 .contact-card { margin: 1.6mm 0 2.2mm 0; padding: 0.8mm 0; }
-  .chapter-ch_11 .cc-row { padding: 0.65mm 1.8mm; font-size: 7.5pt; }
-
-  /* BACK COVER — Calm Admiralty + single vertical brass line, zero radar/grid noise */
-  .backcover-sheet {
+  /* BACK COVER — Centered Deep Admiralty + Full-Height Left Vertical Brass Line */
+  .backcover {
     page: backcover;
     page-break-before: always;
     break-before: page;
     position: relative;
     width: 210mm;
     height: 297mm;
-    background: var(--dark-brand);
-    color: #F8FAFC;
+    background: var(--navy);
+    color: #FFFFFF;
     overflow: hidden;
   }
-  .bc-line {
+  .bc-vline {
     position: absolute;
-    left: 18mm;
+    left: 16mm;
     top: 0;
     bottom: 0;
-    width: 2.2pt;
-    background: var(--accent);
+    width: 3pt;
+    background: var(--brass);
   }
-  .bc-content {
+  .bc-inner {
     height: 297mm;
-    padding: 24mm 24mm 22mm 34mm;
+    padding: 24mm 24mm 20mm 32mm;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    text-align: center;
+  }
+  .bc-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
   }
   .bc-crest {
-    width: 15mm;
-    height: 17mm;
+    width: 18mm;
+    height: 20.4mm;
     object-fit: contain;
-    display: block;
+    margin-bottom: 6mm;
   }
   .bc-brand {
-    font-size: 24pt;
-    font-weight: 600;
-    letter-spacing: -0.025em;
-    line-height: 1.05;
+    font-size: 27pt;
+    font-weight: 800;
+    letter-spacing: -0.02em;
     color: #FFFFFF;
+    line-height: 1.05;
   }
   .bc-sub {
-    font-size: 10.5pt;
+    font-size: 11pt;
     font-weight: 400;
-    color: var(--accent-on-dark);
-    margin: 2mm 0 5.5mm 0;
-  }
-  .bc-summary {
-    max-width: 126mm;
-    font-size: 8.8pt;
-    line-height: 1.68;
     color: #CBD5E1;
+    margin-top: 2.5mm;
+  }
+  .bc-dash {
+    width: 30mm;
+    height: 1.8pt;
+    background: var(--brass);
+    margin: 6.5mm auto;
+  }
+  .bc-desc {
+    max-width: 116mm;
+    font-size: 8.8pt;
+    line-height: 1.65;
+    color: #94A3B8;
     margin: 0;
   }
-  .bc-rule {
-    height: 0.6pt;
-    background: rgba(255, 255, 255, 0.16);
-    margin-bottom: 4.5mm;
+  .bc-foot {
+    border-top: 0.5pt solid rgba(255, 255, 255, 0.16);
+    padding-top: 4.5mm;
   }
-  .bc-unit {
-    font-size: 9pt;
-    font-weight: 500;
+  .bc-foot-unit {
+    font-size: 8.8pt;
+    font-weight: 600;
     color: #FFFFFF;
-    margin-bottom: 1mm;
+    margin-bottom: 1.2mm;
   }
-  .bc-eselon {
-    font-size: 8pt;
-    color: #CBD5E1;
-    margin-bottom: 2.2mm;
-  }
-  .bc-addr {
-    font-size: 7.5pt;
+  .bc-foot-addr {
+    font-size: 7.8pt;
     color: #94A3B8;
-    line-height: 1.55;
-  }
-  .bc-ver {
-    margin-top: 4mm;
-    font-size: 7.4pt;
-    color: var(--accent-on-dark);
   }
 </style>
 </head>
@@ -1467,10 +1194,11 @@ async function renderHtmlToPdf(browser, html, destPath) {
 }
 
 (async () => {
-  console.log('[BUILD] Mempersiapkan aset & naskah Radar POA v1.0 (unslop)...');
+  console.log('[BUILD] Mempersiapkan buku panduan Radar POA v1.0...');
   const crestUri = extractPsdkpCrestDataUri();
   const rawPhotoUri = extractAuthPhotoDataUri();
-  const heroUiUri = imgDataUri('08_overview_map_fleet.png');
+  const backShotUri = imgDataUri('03_overview_top.png');
+  const frontShotUri = imgDataUri('08_overview_map_fleet.png');
 
   const { processed, tocChapters, tablesList, figuresList } = prepareSections(sections);
   console.log(`[BUILD] Terindeks: ${tocChapters.length} Bab, ${tablesList.length} Tabel, ${figuresList.length} Gambar.`);
@@ -1484,10 +1212,8 @@ async function renderHtmlToPdf(browser, html, destPath) {
   const tmpBodyPass2 = path.join(MANUAL_DIR, '.tmp_body_pass2.pdf');
 
   try {
-    console.log('[BUILD] Pre-baking foto personel PSDKP (flat RGB JPEG)...');
     const bakedPhotoUri = await prebakeCoverPhoto(browser, rawPhotoUri);
 
-    console.log('[BUILD] Pass 1: Mengukur nomor halaman eksak seluruh bab, subbab, tabel, & gambar...');
     const pass1Html = buildBodyAndBackCoverHtml(crestUri, processed, true);
     await renderHtmlToPdf(browser, pass1Html, tmpBodyPass1);
     const { map: pageMap, totalPages: bodyPages } = extractAnchorPages(tmpBodyPass1);
@@ -1495,19 +1221,16 @@ async function renderHtmlToPdf(browser, html, destPath) {
     const unresolved = [];
     for (const ch of tocChapters) {
       if (!pageMap[ch.anchor]) unresolved.push(ch.anchor);
-      for (const s of ch.subs) {
-        if (!pageMap[s.anchor]) unresolved.push(s.anchor);
-      }
+      for (const s of ch.subs) if (!pageMap[s.anchor]) unresolved.push(s.anchor);
     }
     for (const t of tablesList) if (!pageMap[t.anchor]) unresolved.push(t.anchor);
     for (const f of figuresList) if (!pageMap[f.anchor]) unresolved.push(f.anchor);
     if (unresolved.length > 0) {
-      throw new Error('Terdapat anchor halaman tidak terdeteksi di Pass 1: ' + unresolved.join(', '));
+      throw new Error('Anchor tidak ditemukan di Pass 1: ' + unresolved.join(', '));
     }
     console.log(`[BUILD] Pass 1 selesai: ${bodyPages} halaman isi, 0 anchor hilang.`);
 
-    console.log('[BUILD] Pass 2: Merender Cover, Pendahuluan, Isi, dan Sampul Belakang...');
-    const coverHtml = buildCoverHtml(crestUri, bakedPhotoUri, heroUiUri);
+    const coverHtml = buildCoverHtml(crestUri, bakedPhotoUri, backShotUri, frontShotUri);
     const frontHtml = buildFrontMatterHtml(tocChapters, tablesList, figuresList, pageMap);
     const pass2Html = buildBodyAndBackCoverHtml(crestUri, processed, false);
 
@@ -1529,9 +1252,7 @@ async function renderHtmlToPdf(browser, html, destPath) {
 
     console.log(`[DONE] ${OUT_PDF}`);
     console.log(`[STATS] Total halaman: ${finalPages} | Ukuran: ${(stat.size / (1024 * 1024)).toFixed(2)} MB | Anchor: ${hasUnresolvedMarkers ? 'ERR' : '0'} | ?? : ${hasDoubleQuestion ? 'ERR' : '0'} | &amp; : ${hasAmp ? 'ERR' : '0'}`);
-    if (hasUnresolvedMarkers) {
-      throw new Error('Anchor @@ masih muncul pada PDF final!');
-    }
+    if (hasUnresolvedMarkers) throw new Error('Anchor @@ masih muncul pada PDF final!');
   } finally {
     await browser.close();
     for (const f of [tmpCover, tmpFront, tmpBodyPass1, tmpBodyPass2]) {
