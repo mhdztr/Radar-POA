@@ -221,7 +221,6 @@ function createFullRadarSandbox() {
     'services/DashboardService.js',
     'services/EvidenceService.js',
     'services/KegiatanDirektoratService.js',
-    'services/LookerMartService.js',
     'services/RiwayatService.js',
     'services/AdminService.js',
     'Code.js'

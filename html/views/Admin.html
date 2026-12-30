@@ -60,11 +60,11 @@
     </div>
   </div>
 
-  <!-- TAB 4 — KONEKTOR SATELIT & DATA MART -->
+  <!-- TAB 4 — KONEKTOR SATELIT -->
   <div id="adn-panel-satelit" hidden>
     <div class="content-section">
       <div class="sec-hd-bar">
-        <div class="content-section-hd sec-hd-flush">Koneksi Sumber Data Unit &amp; Data Mart</div>
+        <div class="content-section-hd sec-hd-flush">Koneksi Sumber Data Unit</div>
         <div class="ctl-row ctl-md">
           <button type="button" class="btn-primary" id="btn-adn-sat-save" onclick="_adnSaveSatellites()">Simpan Konfigurasi</button>
         </div>
@@ -76,19 +76,7 @@
       <div class="sec-table-card" id="adn-sat-wrap">
         <div class="n-pad-muted">Memuat status koneksi sumber data unit&hellip;</div>
       </div>
-      <div class="n-card adn-looker-card">
-        <div class="adn-rem-row">
-          <div>
-            <div class="adn-rem-title">Sinkronisasi Data Mart Looker Studio</div>
-            <div id="adn-looker-status" class="adn-rem-sub">Memuat&hellip;</div>
-          </div>
-          <div class="ctl-row ctl-md">
-            <button type="button" class="btn-outline" id="btn-adn-looker-sync" onclick="_adnSyncLookerMart()">Sinkronkan Data Mart</button>
-            <button type="button" class="btn-outline" id="btn-adn-looker-toggle" onclick="_adnToggleLookerTrigger()">Aktifkan Jadwal Harian</button>
-          </div>
-        </div>
-      </div>
-      <div class="n-card adn-looker-card">
+      <div class="n-card adn-util-card">
         <div class="adn-rem-row">
           <div>
             <div class="adn-rem-title">Pre-Warmer Cache Otomatis</div>

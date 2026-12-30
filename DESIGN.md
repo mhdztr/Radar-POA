@@ -181,7 +181,7 @@ Setiap dari **34 Kapal Pengawas Besar** di peta diwakili oleh **ikon SVG siluet 
    - Kanan `35%`: Panel **Postur Awak Kapal (Nakhoda)** — daftar bar horizontal terukur 4 kategori baku (`PNS`, `P3K`, `P3K Paruh`, `PJLP`: POA vs keseluruhan) + ringkasan laik sijil & sertifikat kedaluwarsa.
 5. **Tabel Monitoring Eksekutif Lintas Satelit (Full-Width):**
    - Menggantikan **6 kartu divisi 50/50 duplikatif** dengan **1 Tabel Publikasi Terpadu (`executiveGrid`)** berkolom: `Unit Kerja`, `Satelit Sumber`, `Indikator Utama`, `Capaian / Postur`, `Status & Disparitas`.
-   - Satelit yang belum aktif (`Sistik`, `Siaga`, `Operasi & Pantau`) diringkas tenang sebagai baris tabel berstatus `Menunggu Integrasi`.
+   - Satelit yang belum aktif (`Sistik`, `Siaga`, `Operasi`) diringkas tenang sebagai baris tabel berstatus `Menunggu Integrasi`.
 
 ---
 

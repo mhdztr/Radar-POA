@@ -10,8 +10,7 @@ Transformasi dari sistem Nautika monolitik melahirkan **Radar POA** sebagai pusa
 RADAR POA (REKAPITULASI DATA STRATEGIS DIT. POA)
 ├── [Modul Eksklusif] Input, Pencarian, & Feed Kronologis Kegiatan Direktorat
 ├── [Aggregator Engine] Federasi Data 4+ Satelit & Cache 15 Menit
-├── [Dasbor Strategis Pimpinan] 4 Top KPI, Peta Taktis 34 Kapal (Kelas I–V), Analitik 65/35, & Tabel Lintas Satelit
-└── [Reporting Pipeline] Data Mart Konsolidasi Looker Studio
+└── [Dasbor Strategis Pimpinan] 4 Top KPI, Peta Taktis 34 Kapal (Kelas I–V), Analitik 65/35, & Tabel Lintas Satelit
 ```
 
 ---
@@ -60,10 +59,7 @@ RADAR POA (REKAPITULASI DATA STRATEGIS DIT. POA)
 5. **Evaluasi Kinerja Triwulan (`Kapal Terbaik`) & `Profil Kapal`:**
    - Podium Top 3 khusus kapal berstatus siap/operasional (kapal berstatus `GALANGAN` tidak ditempatkan sebagai Juara Podium, tetap masuk tabel peringkat 34 kapal), filter triwulan selalu sinkron dengan headline temuan, serta halaman `Profil Kapal` berfokus pada identitas kapal, awak Sijil (Nakhoda), dan BMN melekat (SIKAP).
 
-### 3.4 Pipeline Pelaporan Looker Studio
-- Penjadwalan ETL berkala yang menghasilkan tabel flat bersih di spreadsheet `RadarPOA_Looker_Mart` (bebas dari baris `SUPERSEDED` dan `VOID`) untuk konsumsi dashboard Looker Studio pimpinan.
-
-### 3.5 Rincian Data Pimpinan (Fase 8) & Cetak Naskah Dinas Resmi (Fase 9)
+### 3.4 Rincian Data Pimpinan (Fase 8) & Cetak Naskah Dinas Resmi (Fase 9)
 - **Halaman Penuh Rincian Data (`#rincian`, Fase 8):** Memberikan akses eksklusif `SUPERADMIN`, `DIREKTUR`, dan `KADIV` untuk menelusuri 7 domain strategis (`Anggaran`, `Pengadaan`, `Aset BMN`, `Awak Kapal`, `Armada`, `Kegiatan`, `Kepatuhan Lapor`) lengkap dengan **Temuan Kunci**, grafik analitik, pencarian, filter, sortir, ekspor CSV, dan modal detail baris.
 - **Sistem Cetak Naskah Dinas Resmi (Fase 9 — Permen KP No. 13 Tahun 2025):** Seluruh 7 titik cetak (`Ikhtisar`, `Rincian Data`, `Kapal Terbaik`, `Profil Kapal`, `Kegiatan Direktorat`, `Riwayat`, dan Modal Detail) mencetak Naskah Dinas resmi Direktorat Pengendalian Operasi Armada (`DJPSDKP.3`), Ditjen PSDKP, KKP RI dalam bentuk **Nota Dinas** maupun **Laporan Kedinasan**, terpisah dari antarmuka dasbor web, lengkap dengan Kop resmi, penomoran otomatis berbasis bulan Romawi, lampiran lanskap otomatis untuk tabel lebar, snapshot grafik, serta dukungan TTE SRIKANDI (`${ttd_pengirim}`).
 
@@ -76,7 +72,7 @@ RADAR POA (REKAPITULASI DATA STRATEGIS DIT. POA)
 
 ## 4. RBAC & Autentikasi Sistem
 - **Peran Baku:**
-  - `SUPERADMIN`: Konfigurasi master data, manajemen pengguna, konektor satelit, data mart Looker Studio, input kegiatan direktorat, dan monitoring menyeluruh.
+  - `SUPERADMIN`: Konfigurasi master data, manajemen pengguna, konektor satelit, input kegiatan direktorat, dan monitoring menyeluruh.
   - `DIREKTUR`: Akses penuh seluruh visualisasi eksekutif, input/revisi/anulir kegiatan direktorat, persetujuan staf/kadiv sesuai scope, dan pemicu sinkronisasi.
   - `KADIV` (Kepala Divisi): Akses monitoring eksekutif dan input/revisi/anulir kegiatan direktorat.
   - `STAF`: Akses baca terbatas sesuai otorisasi.

@@ -314,7 +314,7 @@ function admin_getAuditLog(token, params) {
 }
 
 // ===========================================================================
-// KONFIGURASI KONEKTOR SATELIT & DATA MART (Fase 7 — SUPERADMIN ONLY)
+// KONFIGURASI KONEKTOR SATELIT (Fase 7 — SUPERADMIN ONLY)
 // ===========================================================================
 
 function _adnSatelliteDefs() {
@@ -323,9 +323,8 @@ function _adnSatelliteDefs() {
     { key: PROP_KEY.NAKHODA_SS_ID, fallbackKey: PROP_KEY.AWAK_SS_ID, label: 'Nakhoda — Pengawakan & Sijil', category: 'SATELLITE' },
     { key: PROP_KEY.SISTIK_SS_ID, fallbackKey: null, label: 'Sistik — Logistik & BBM', category: 'SATELLITE' },
     { key: PROP_KEY.SIAGA_SS_ID, fallbackKey: null, label: 'Siaga — Pemeliharaan & Galangan', category: 'SATELLITE' },
-    { key: PROP_KEY.OPERASI_SS_ID, fallbackKey: null, label: 'Operasi & Pemantauan Armada', category: 'SATELLITE' },
-    { key: PROP_KEY.IKU_SS_ID, fallbackKey: null, label: 'Capaian Kinerja (IKU) — Level 2', category: 'SATELLITE' },
-    { key: PROP_KEY.LOOKER_MART_SS_ID, fallbackKey: null, label: 'Looker Studio — Data Mart Nasional', category: 'MART' }
+    { key: PROP_KEY.OPERASI_SS_ID, fallbackKey: null, label: 'Subdit Operasi Kapal Pengawas dan Pesawat Patroli', category: 'SATELLITE' },
+    { key: PROP_KEY.IKU_SS_ID, fallbackKey: null, label: 'Capaian Kinerja (IKU) — Level 2', category: 'SATELLITE' }
   ];
 }
 
@@ -407,18 +406,6 @@ function _adnBuildSatelliteStatus(props) {
   });
 }
 
-function _adnGetLookerStateSnapshot(props) {
-  if (typeof _lookerTriggerState === 'function') {
-    return _lookerTriggerState();
-  }
-  return {
-    aktif: !!props.getProperty(PROP_KEY.LOOKER_TRIGGER_ID),
-    jadwal: 'Setiap hari 06:00 WIB',
-    lookerMartId: props.getProperty(PROP_KEY.LOOKER_MART_SS_ID) || null,
-    lastSyncedAt: props.getProperty(PROP_KEY.LOOKER_MART_LAST_SYNC) || null
-  };
-}
-
 function _adnGetWarmStateSnapshot() {
   if (typeof _aggWarmTriggerState === 'function') {
     return _aggWarmTriggerState();
@@ -432,7 +419,7 @@ function _adnGetWarmStateSnapshot() {
 }
 
 /**
- * Ambil konfigurasi & status konektivitas 5 satelit + Data Mart Looker Studio.
+ * Ambil konfigurasi & status konektivitas sumber data unit (satelit).
  * Hanya SUPERADMIN.
  *
  * @param {string} token
@@ -449,7 +436,6 @@ function admin_getSatelliteConfig(token) {
       data: {
         pusatId: ids.pusatId || '',
         items: _adnBuildSatelliteStatus(props),
-        lookerTrigger: _adnGetLookerStateSnapshot(props),
         warmCacheTrigger: _adnGetWarmStateSnapshot()
       }
     };
@@ -460,7 +446,7 @@ function admin_getSatelliteConfig(token) {
 }
 
 /**
- * Simpan pembaruan Script Properties konektor satelit & Data Mart Looker Studio.
+ * Simpan pembaruan Script Properties konektor satelit.
  * Hanya SUPERADMIN. Invalidasi cache aggregator bila ada perubahan.
  *
  * @param {string} token
@@ -538,7 +524,6 @@ function admin_saveSatelliteConfig(token, params) {
           changed: updatedKeys.length > 0,
           updatedKeys: updatedKeys,
           items: _adnBuildSatelliteStatus(props),
-          lookerTrigger: _adnGetLookerStateSnapshot(props),
           warmCacheTrigger: _adnGetWarmStateSnapshot()
         }
       };

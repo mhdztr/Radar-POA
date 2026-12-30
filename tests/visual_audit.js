@@ -128,7 +128,7 @@ function buildBackendFixture() {
         NAKHODA: { label: 'Nakhoda (Awak)', connected: true },
         SISTIK: { label: 'Sistik (Logistik)', connected: false, error: 'Menunggu integrasi' },
         SIAGA: { label: 'Siaga (Harwat)', connected: false, error: 'Menunggu integrasi' },
-        OPERASI: { label: 'Operasi & Pantau', connected: true, error: null }
+        OPERASI: { label: 'Subdit Operasi Kapal Pengawas dan Pesawat Patroli', connected: true, error: null }
       },
       sikap: {
         connected: true,
@@ -715,33 +715,16 @@ function buildMockInitScript(fixtures) {
                 { key: 'NAKHODA_SS_ID', label: 'Nakhoda — Pengawakan & Sijil', category: 'SATELLITE', ssId: '1XyZ_NAKHODA_DEMO_SS_ID_2026', connected: true, spreadsheetName: 'RadarPOA_Nakhoda_DB', error: null },
                 { key: 'SISTIK_SS_ID', label: 'Sistik — Logistik & BBM', category: 'SATELLITE', ssId: '', connected: false, spreadsheetName: '', error: 'Belum dikonfigurasi' },
                 { key: 'SIAGA_SS_ID', label: 'Siaga — Pemeliharaan & Galangan', category: 'SATELLITE', ssId: '', connected: false, spreadsheetName: '', error: 'Belum dikonfigurasi' },
-                { key: 'OPERASI_SS_ID', label: 'Operasi & Pemantauan Armada', category: 'SATELLITE', ssId: '', connected: false, spreadsheetName: '', error: 'Belum dikonfigurasi' },
-                { key: 'LOOKER_MART_SS_ID', label: 'Looker Studio — Data Mart Nasional', category: 'MART', ssId: '1LmN_LOOKER_MART_SS_ID_2026', connected: true, spreadsheetName: 'RadarPOA_Looker_Mart', error: null }
-              ])),
-              lookerTrigger: (this._lookerTrig || (this._lookerTrig = {
-                aktif: true,
-                jadwal: 'Setiap hari 06:00 WIB',
-                lookerMartId: '1LmN_LOOKER_MART_SS_ID_2026',
-                lastSyncedAt: '2026-06-15T06:00:00Z'
-              }))
+                { key: 'OPERASI_SS_ID', label: 'Subdit Operasi Kapal Pengawas dan Pesawat Patroli', category: 'SATELLITE', ssId: '', connected: false, spreadsheetName: '', error: 'Belum dikonfigurasi' }
+              ]))
             }
           });
         },
         admin_saveSatelliteConfig(token, params) {
           respond(this, {
             success: true,
-            data: { changed: true, updatedKeys: Object.keys(params || {}), items: this._satItems || [], lookerTrigger: this._lookerTrig || {} }
+            data: { changed: true, updatedKeys: Object.keys(params || {}), items: this._satItems || [] }
           });
-        },
-        looker_syncMart() {
-          respond(this, {
-            success: true,
-            data: { periode: '2026-06-W02', action: 'UPDATED', totalRows: 1 }
-          });
-        },
-        looker_setTriggerAktif(token, aktif) {
-          this._lookerTrig = Object.assign({}, this._lookerTrig || {}, { aktif: !!aktif });
-          respond(this, { success: true, data: this._lookerTrig });
         }
       });
       window.google = { script: { run: runObj } };
@@ -870,7 +853,18 @@ async function inspectPage(page, name) {
   const port = server.address().port;
   const url = `http://127.0.0.1:${port}/`;
 
-  const browser = await chromium.launch({ headless: true });
+  let execPath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined;
+  if (!execPath && !fs.existsSync(chromium.executablePath())) {
+    const cacheDir = path.join(require('os').homedir(), '.cache', 'ms-playwright');
+    if (fs.existsSync(cacheDir)) {
+      const dirs = fs.readdirSync(cacheDir).filter((d) => d.startsWith('chromium_headless_shell-')).sort().reverse();
+      for (const d of dirs) {
+        const cand = path.join(cacheDir, d, 'chrome-headless-shell-linux64', 'chrome-headless-shell');
+        if (fs.existsSync(cand)) { execPath = cand; break; }
+      }
+    }
+  }
+  const browser = await chromium.launch({ headless: true, executablePath: execPath });
   const consoleErrors = [];
   const pageErrors = [];
   const reports = {};
@@ -1332,7 +1326,7 @@ async function inspectPage(page, name) {
     await page.waitForTimeout(250);
     reports['admin-satelit'] = await inspectPage(page, 'admin-satelit');
     await page.screenshot({ path: path.join(OUT_DIR, '09b-admin-satelit-desktop.png'), fullPage: true });
-    await page.click('#btn-adn-looker-sync');
+    await page.click('#btn-adn-sat-save');
     await page.waitForSelector('#adn-sat-msg.show', { timeout: 5000 });
     const satMsgText = await page.evaluate(() => (document.getElementById('adn-sat-msg') || {}).textContent || '');
     await page.evaluate(() => {
@@ -1856,7 +1850,7 @@ async function inspectPage(page, name) {
     if (!ntfState.summaryText.includes('3 belum dibaca') || ntfState.kpiGridCount !== 0 || ntfState.dots < 1 || ntfState.rows !== 5) {
       failures.push('ntfState=' + JSON.stringify(ntfState));
     }
-    if (adminState.approvalRows !== 2 || adminState.visibleTabs.length !== 4 || hasReminderTab || adminAuditText.includes('USR-') || !satMsgText.includes('Data Mart Looker Studio')) {
+    if (adminState.approvalRows !== 2 || adminState.visibleTabs.length !== 4 || hasReminderTab || adminAuditText.includes('USR-') || !satMsgText.includes('Konfigurasi sumber data unit disimpan')) {
       failures.push('adminState=' + JSON.stringify(Object.assign({}, adminState, { hasReminderTab, satMsgText })));
     }
     if (mdState.summaryCells < 3 || mdState.hulls < 10 || mdState.hasPrd || mdState.rawToken || hasOpsiTab) {

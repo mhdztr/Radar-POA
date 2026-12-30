@@ -1022,14 +1022,6 @@ function formatFormalSheets() {
     openMasterSheet(SHEET_MASTER.KAPAL)
   ];
 
-  var ids = getSpreadsheetIds();
-  if (ids.lookerMartId) {
-    try {
-      var martSs = _openSsCached(ids.lookerMartId);
-      if (martSs) targets.push(martSs.getSheetByName(SHEET_MART.IKHTISAR_NASIONAL));
-    } catch (eMart) {}
-  }
-
   targets.forEach(function (sh) {
     if (!sh) return;
     applyFormalSheetFormatting(sh);

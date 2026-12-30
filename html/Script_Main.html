@@ -5192,7 +5192,7 @@
       var badge = item.connected
         ? '<span class="badge badge-ok">Terhubung</span>'
         : (item.ssId ? '<span class="badge badge-warn">Perlu Verifikasi</span>' : '<span class="badge badge-neutral">Belum Terhubung</span>');
-      var desc = item.spreadsheetName || item.error || (item.category === 'MART' ? 'Otomatis dibuat saat pembaruan Data Mart' : 'Siap dihubungkan');
+      var desc = item.spreadsheetName || item.error || 'Siap dihubungkan';
       return '<tr>' +
         '<td><strong>' + _esc(item.label || '') + '</strong>' +
         '<span class="td-sub">' + _esc(desc) + '</span></td>' +
@@ -5205,23 +5205,7 @@
       '<th>Sumber Data &amp; Berkas</th><th>Status</th><th>Alamat (URL) / ID Google Sheets</th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table></div>';
 
-    _adnRenderLookerState(data.lookerTrigger || {});
     _adnRenderWarmState(data.warmCacheTrigger || {});
-  }
-
-  function _adnRenderLookerState(trig) {
-    var statusEl = document.getElementById('adn-looker-status');
-    var btnToggle = document.getElementById('btn-adn-looker-toggle');
-    var lastText = trig && trig.lastSyncedAt ? _fmtDateTimeId(trig.lastSyncedAt) : 'Belum pernah dijalankan';
-    if (statusEl) {
-      statusEl.textContent = (trig && trig.aktif)
-        ? 'Jadwal otomatis aktif (' + (trig.jadwal || 'Setiap hari 06:00 WIB') + ') \u00b7 Sinkron terakhir: ' + lastText
-        : 'Jadwal otomatis nonaktif (' + (trig && trig.jadwal ? trig.jadwal : 'Setiap hari 06:00 WIB') + ') \u00b7 Sinkron terakhir: ' + lastText;
-    }
-    if (btnToggle) {
-      btnToggle.textContent = (trig && trig.aktif) ? 'Matikan Jadwal Harian' : 'Aktifkan Jadwal Harian';
-      btnToggle._aktif = !!(trig && trig.aktif);
-    }
   }
 
   function _adnSaveSatellites() {
@@ -5253,52 +5237,6 @@
         _msg('adn-sat-msg', 'error', _failOrLogout(err) || 'Terjadi kesalahan. Coba lagi.');
       })
       .admin_saveSatelliteConfig(APP.token, payload);
-  }
-
-  function _adnSyncLookerMart() {
-    var btn = document.getElementById('btn-adn-looker-sync');
-    _setLoading(btn, true);
-    _msg('adn-sat-msg', null);
-
-    google.script.run
-      .withSuccessHandler(function (res) {
-        _setLoading(btn, false);
-        if (!res || !res.success) {
-          _msg('adn-sat-msg', 'error', (res && res.error) || 'Gagal menyinkronkan Data Mart.');
-          return;
-        }
-        var d = res.data || {};
-        _msg('adn-sat-msg', 'success', 'Data Mart Looker Studio disinkronkan untuk periode ' + (d.periode || 'berjalan') + '.');
-        _adnLoadSatellites(true);
-      })
-      .withFailureHandler(function (err) {
-        _setLoading(btn, false);
-        _msg('adn-sat-msg', 'error', _failOrLogout(err) || 'Terjadi kesalahan. Coba lagi.');
-      })
-      .looker_syncMart(APP.token, APP.filter);
-  }
-
-  function _adnToggleLookerTrigger() {
-    var btn = document.getElementById('btn-adn-looker-toggle');
-    var next = !(btn && btn._aktif);
-    _setLoading(btn, true);
-    _msg('adn-sat-msg', null);
-
-    google.script.run
-      .withSuccessHandler(function (res) {
-        _setLoading(btn, false);
-        if (!res || !res.success) {
-          _msg('adn-sat-msg', 'error', (res && res.error) || 'Gagal mengubah jadwal otomatis.');
-          return;
-        }
-        _adnRenderLookerState(res.data || {});
-        _msg('adn-sat-msg', 'success', next ? 'Jadwal sinkronisasi harian diaktifkan.' : 'Jadwal sinkronisasi harian dimatikan.');
-      })
-      .withFailureHandler(function (err) {
-        _setLoading(btn, false);
-        _msg('adn-sat-msg', 'error', _failOrLogout(err) || 'Terjadi kesalahan. Coba lagi.');
-      })
-      .looker_setTriggerAktif(APP.token, next);
   }
 
   function _adnRenderWarmState(trig) {

@@ -61,8 +61,8 @@ module.exports = {
                 <td>Postur awak kapal (PNS, PPPK, PPPK Paruh Waktu, PJLP), papan sijil 34 kapal pengawas, dan sertifikat STCW-F.</td>
               </tr>
               <tr>
-                <td><strong>Operasi &amp; Pemantauan</strong></td>
-                <td>Subdit Operasi &amp; Pemantauan</td>
+                <td><strong>Operasi</strong></td>
+                <td>Subdit Operasi Kapal Pengawas dan Pesawat Patroli</td>
                 <td>Titik penindakan kapal ikan (KII dan KIA), penertiban rumpon/ponton, dan jadwal operasi armada.</td>
               </tr>
               <tr>
@@ -73,7 +73,7 @@ module.exports = {
               <tr>
                 <td><strong>Pusat (Radar POA)</strong></td>
                 <td>Direktorat POA</td>
-                <td>Kegiatan Direktorat lintas unit, Target dan Realisasi IKU multi-tahun, Data Acuan kapal, serta Looker Studio Mart.</td>
+                <td>Kegiatan Direktorat lintas unit, Target dan Realisasi IKU multi-tahun, serta Data Acuan kapal.</td>
               </tr>
             </tbody>
           </table>
@@ -660,8 +660,8 @@ module.exports = {
     {
       id: 'pengaturan-akses',
       num: '10',
-      tocTitle: 'Pengaturan dan Akses (Akun, Sumber Unit, dan Looker Mart)',
-      heading: 'Pengaturan dan Akses (Akun, Sumber Unit, dan Looker Mart)',
+      tocTitle: 'Pengaturan dan Akses (Akun & Sumber Data Unit)',
+      heading: 'Pengaturan dan Akses (Akun & Sumber Data Unit)',
       pageBreakBefore: true,
       body: `
         <h3 id="sec-10-1" data-toc-code="10.1" data-toc-title="Persetujuan Registrasi, Manajemen Pengguna, dan Jejak Audit">Persetujuan Registrasi, Manajemen Pengguna, dan Jejak Audit</h3>
@@ -672,17 +672,16 @@ module.exports = {
           <div class="fig-cap"><span class="fig-code">Gambar 27.</span> Halaman Pengaturan dan Akses — Tab Manajemen Pengguna</div>
         </div>
 
-        <h3 id="sec-10-2" data-toc-code="10.2" data-toc-title="Sumber Data Unit, Looker Studio Mart, dan Pre-Warmer Cache">Sumber Data Unit, Looker Studio Mart, dan Pre-Warmer Cache</h3>
-        <p>Pada tab <strong>Sumber Data Unit</strong>, Super Administrator cukup menempelkan alamat (URL) Google Sheets masing-masing aplikasi unit (SIKAP, Nakhoda, Operasi, Sistik, Siaga, atau Looker Mart) lalu menekan <strong>Simpan Konfigurasi</strong>.</p>
+        <h3 id="sec-10-2" data-toc-code="10.2" data-toc-title="Sumber Data Unit dan Pre-Warmer Cache">Sumber Data Unit dan Pre-Warmer Cache</h3>
+        <p>Pada tab <strong>Sumber Data Unit</strong>, Super Administrator cukup menempelkan alamat (URL) Google Sheets masing-masing aplikasi unit (SIKAP, Nakhoda, Operasi, Sistik, Siaga, atau Capaian Kinerja IKU) lalu menekan <strong>Simpan Konfigurasi</strong>.</p>
 
         <ol class="step-list">
-          <li><strong>Looker Studio Mart:</strong> Klik <strong>Sinkronkan Data Mart</strong> untuk memperbarui tabel datar bersih (bebas baris direvisi/dibatalkan), atau aktifkan jadwal otomatis harian pukul 06.00 WIB.</li>
           <li><strong>Pre-Warmer Cache:</strong> Aktifkan jadwal otomatis setiap 15 menit (atau klik <strong>Hangatkan Cache</strong>) agar waktu muat dasbor pimpinan tetap instan.</li>
         </ol>
 
-        <div class="figure-block" data-figure-title="Tab Sumber Data Unit, Looker Studio Mart, dan Pre-Warmer Cache">
-          <img class="shot" src="screenshots/26_admin_sumber_looker.png" alt="Tab Sumber Data Unit dan Looker Studio">
-          <div class="fig-cap"><span class="fig-code">Gambar 28.</span> Tab Sumber Data Unit, Looker Studio Mart, dan Pre-Warmer Cache</div>
+        <div class="figure-block" data-figure-title="Tab Sumber Data Unit dan Pre-Warmer Cache">
+          <img class="shot" src="screenshots/26_admin_sumber_unit.png" alt="Tab Sumber Data Unit dan Pre-Warmer Cache">
+          <div class="fig-cap"><span class="fig-code">Gambar 28.</span> Tab Sumber Data Unit dan Pre-Warmer Cache</div>
         </div>
       `
     },

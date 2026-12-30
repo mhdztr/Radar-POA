@@ -290,7 +290,7 @@ function buildBackendFixture() {
         NAKHODA: { label: 'Nakhoda (Awak)', connected: true },
         SISTIK: { label: 'Sistik (Logistik)', connected: false, error: 'Menunggu integrasi' },
         SIAGA: { label: 'Siaga (Harwat)', connected: false, error: 'Menunggu integrasi' },
-        OPERASI: { label: 'Operasi & Pantau', connected: true, error: null }
+        OPERASI: { label: 'Subdit Operasi Kapal Pengawas dan Pesawat Patroli', connected: true, error: null }
       },
       sikap: {
         connected: true,
@@ -546,8 +546,7 @@ function buildMockInitScript(fixtures) {
         { notifId: 'NTF-01', jenis: 'APPROVAL_REQUEST', pesan: 'Capt. Ahmad Fauzi (Timja Pengawakan) mengajukan aktivasi akun pengguna baru.', isRead: false, createdAt: '2026-06-15T09:10:00+07:00' },
         { notifId: 'NTF-02', jenis: 'APPROVAL_REQUEST', pesan: 'Rina Kusuma, S.Kom. (Sub Bagian Tata Usaha) menunggu persetujuan akun.', isRead: false, createdAt: '2026-06-15T08:15:00+07:00' },
         { notifId: 'NTF-03', jenis: 'DATA_VOIDED', pesan: 'Kegiatan Direktorat (Rapat Teknis Pengisian BBM Darurat Zona Timur) dibatalkan oleh Ir. Haryo Prakoso, M.Si.', isRead: false, createdAt: '2026-06-14T17:05:00+07:00' },
-        { notifId: 'NTF-04', jenis: 'SYNC_SUCCESS', pesan: 'Pembaruan data unit SIKAP, Nakhoda, dan Operasi selesai diverifikasi untuk periode Minggu 2 Juni 2026.', isRead: true, createdAt: '2026-06-12T16:00:00+07:00' },
-        { notifId: 'NTF-05', jenis: 'LOOKER_SYNC', pesan: 'Sinkronisasi Data Mart Looker Studio selesai (1 baris ikhtisar nasional diperbarui).', isRead: true, createdAt: '2026-06-08T11:30:00+07:00' }
+        { notifId: 'NTF-04', jenis: 'SYNC_SUCCESS', pesan: 'Pembaruan data unit SIKAP, Nakhoda, dan Operasi selesai diverifikasi untuk periode Minggu 2 Juni 2026.', isRead: true, createdAt: '2026-06-12T16:00:00+07:00' }
       ];
       const ADMIN_USERS = [
         { userId: 'USR-DIR-01', nama: 'Ir. Haryo Prakoso, M.Si.', email: 'direktur.poa@kkp.go.id', nip: '197204111998031002', role: 'DIREKTUR', divisiId: '', namaDivisi: 'Direktorat POA', status: 'APPROVED', registeredAt: '2026-01-05T08:00:00+07:00' },
@@ -643,13 +642,11 @@ function buildMockInitScript(fixtures) {
               items: [
                 { key: 'SIKAP_SS_ID', label: 'SIKAP — Tata Usaha & BMN', category: 'SATELLITE', ssId: '1AbC_SIKAP_DEMO_SS_ID_2026', connected: true, spreadsheetName: 'RadarPOA_SIKAP_DB', error: null },
                 { key: 'NAKHODA_SS_ID', label: 'Nakhoda — Pengawakan & Sijil', category: 'SATELLITE', ssId: '1XyZ_NAKHODA_DEMO_SS_ID_2026', connected: true, spreadsheetName: 'RadarPOA_Nakhoda_DB', error: null },
-                { key: 'OPERASI_SS_ID', label: 'Operasi & Pemantauan Armada', category: 'SATELLITE', ssId: '1OpS_OPERASI_DEMO_SS_ID_2026', connected: true, spreadsheetName: 'RadarPOA_Operasi_DB', error: null },
+                { key: 'OPERASI_SS_ID', label: 'Subdit Operasi Kapal Pengawas dan Pesawat Patroli', category: 'SATELLITE', ssId: '1OpS_OPERASI_DEMO_SS_ID_2026', connected: true, spreadsheetName: 'RadarPOA_Operasi_DB', error: null },
                 { key: 'SISTIK_SS_ID', label: 'Sistik — Logistik & BBM', category: 'SATELLITE', ssId: '', connected: false, spreadsheetName: '', error: 'Menunggu integrasi' },
-                { key: 'SIAGA_SS_ID', label: 'Siaga — Pemeliharaan & Galangan', category: 'SATELLITE', ssId: '', connected: false, spreadsheetName: '', error: 'Menunggu integrasi' },
-                { key: 'LOOKER_MART_SS_ID', label: 'Looker Studio — Data Mart Nasional', category: 'MART', ssId: '1LmN_LOOKER_MART_SS_ID_2026', connected: true, spreadsheetName: 'RadarPOA_Looker_Mart', error: null }
+                { key: 'SIAGA_SS_ID', label: 'Siaga — Pemeliharaan & Galangan', category: 'SATELLITE', ssId: '', connected: false, spreadsheetName: '', error: 'Menunggu integrasi' }
               ],
-              lookerTrigger: { aktif: true, jadwal: 'Setiap hari 06:00 WIB', lookerMartId: '1LmN_LOOKER_MART_SS_ID_2026', lastSyncedAt: '2026-06-15T06:00:00Z' },
-              warmTrigger: { aktif: true, jadwal: 'Setiap 15 menit', lastWarmedAt: '2026-06-15T09:15:00Z' }
+              warmCacheTrigger: { aktif: true, jadwal: 'Setiap 15 menit', lastRunAt: '2026-06-15T09:15:00Z' }
             }
           });
         }
@@ -966,10 +963,10 @@ function resolveChromiumPath() {
     await page.waitForSelector('#adn-users-wrap .n-table', { timeout: 10000 });
     await shot(page, '25_admin_users.png', { waitMs: 450 });
 
-    // 26. Pengaturan & Akses — Sumber Data Unit, Looker Mart & Pre-Warmer Cache
+    // 26. Pengaturan & Akses — Sumber Data Unit & Pre-Warmer Cache
     await page.click('#adn-tab-satelit');
     await page.waitForSelector('#adn-sat-wrap .n-table', { timeout: 10000 });
-    await shot(page, '26_admin_sumber_looker.png', { waitMs: 450 });
+    await shot(page, '26_admin_sumber_unit.png', { waitMs: 450 });
 
     console.log('[DONE] All Radar POA 2x Retina screenshots captured to:', OUT_DIR);
   } finally {

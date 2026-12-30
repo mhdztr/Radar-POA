@@ -2316,7 +2316,7 @@ function _rcOperasi(ctx) {
   if (!kapalRes.connected && !kapalRes.ssId) {
     return {
       title: 'Rincian Operasi & Penindakan',
-      source: { label: 'Operasi & Pantau', tone: 'radar', connected: false, note: '' },
+      source: { label: 'Subdit Operasi Kapal Pengawas dan Pesawat Patroli', tone: 'radar', connected: false, note: '' },
       summary: [], findings: [], charts: [], sections: [], matrix: null
     };
   }
@@ -2607,7 +2607,7 @@ function _rcOperasi(ctx) {
 
   return {
     title: 'Rincian Operasi & Penindakan',
-    source: { label: 'Operasi & Pantau', tone: 'radar', connected: true, note: srcNote },
+    source: { label: 'Subdit Operasi Kapal Pengawas dan Pesawat Patroli', tone: 'radar', connected: true, note: srcNote },
     summary: [
       { label: 'Kapal Ditindak', value: kapalRowsOut.length, fmt: 'num', sub: kiiCount + ' KII \u00B7 ' + kiaCount + ' KIA', tone: 'primary' },
       { label: 'Kapal Ikan Asing', value: kiaCount, fmt: 'num', sub: _dashFmtDecId(_rcPct(kiaCount, kapalRowsOut.length, 1), 1) + '% dari total penindakan', tone: kiaCount > 0 ? 'crit' : 'ok' },
@@ -2930,7 +2930,7 @@ function _rcKepatuhan(ctx) {
     { label: 'Tata Usaha', satelit: 'SIKAP', connected: sikapConn, rows: tuRes.rows || [] },
     { label: 'Operasi', satelit: 'Operasi', connected: opConn, rows: opRows },
     { label: 'Intelijen', satelit: 'Intelijen', connected: false, rows: [] },
-    { label: 'Pemantauan', satelit: 'Pemantauan', connected: false, rows: [] },
+    { label: 'Pelayanan SPKP', satelit: 'SPKP', connected: false, rows: [] },
     { label: 'Perawatan', satelit: 'Siaga', connected: false, rows: [] },
     { label: 'Logistik', satelit: 'Sistik', connected: false, rows: [] },
     { label: 'Pengawakan', satelit: 'Nakhoda', connected: nakhodaConn, rows: nakhodaRows }

@@ -8,12 +8,11 @@
 - **Runtime:** Google Apps Script (HTML Service + V8 JavaScript Engine)
 - **Database Utama (Pusat & Auto-Seed):** Google Spreadsheet `RadarPOA_Pusat_DB` (`PUSAT_SS_ID`; otomatis dibuat & disinkronkan ke `MASTER_SS_ID` / `LOG_SS_ID` oleh `ensurePusatSpreadsheet()` bila properti belum terkonfigurasi)
 - **Database Master & Log Opsional Terpisah:** Google Spreadsheet `RadarPOA_Master_DB` (`MASTER_SS_ID`, `LOG_SS_ID`)
-- **Database Data Mart:** Google Spreadsheet `RadarPOA_Looker_Mart` (`LOOKER_MART_SS_ID`)
 - **File Storage:** Google Drive Folder `POA_Evidence_Pusat`
 - **Satelit Ingestion (Federated Cross-Spreadsheet Read-Only):**
   - **SIKAP (Aktif):** `RadarPOA_SIKAP_DB` (`SIKAP_SS_ID` / `TU_SS_ID`) — Anggaran SP2D/Akrual, Paket Pengadaan, Inventaris BMN, Direktori Pegawai POA & Disparitas SIKAP-Nakhoda.
   - **Nakhoda (Aktif):** `RadarPOA_Nakhoda_DB` (`NAKHODA_SS_ID` / `AWAK_SS_ID`) — Komposisi AKN 4 Kategori, Direktori 396+ Awak, Sertifikasi STCW-F, Papan Sijil Safe Manning, Kegiatan Pembinaan.
-  - **Satelit Berikutnya (Konektor Siap):** `RadarPOA_Sistik_DB` (`SISTIK_SS_ID`), `RadarPOA_Siaga_DB` (`SIAGA_SS_ID`), dan Subsistem Operasi/Intelijen/Pemantauan (`OPERASI_SS_ID`).
+  - **Satelit Berikutnya (Konektor Siap):** `RadarPOA_Sistik_DB` (`SISTIK_SS_ID`), `RadarPOA_Siaga_DB` (`SIAGA_SS_ID`), dan `RadarPOA_Operasi_DB` (`OPERASI_SS_ID` — Subdit Operasi Kapal Pengawas dan Pesawat Patroli).
 
 ---
 
@@ -34,7 +33,6 @@ Radar-POA/
 │   ├── DashboardService.js              # Kalkulasi Dasbor Strategis, klasifikasi Kelas I–V 34 Kapal, executiveGrid (ber-drill), Scoring Kapal Terbaik, & Profil Kapal
 │   ├── RincianService.js                # Drill-down pimpinan 7 domain (rincian_get), temuan otomatis, humanisasi enum, & cache berpotongan (Fase 8)
 │   ├── KegiatanDirektoratService.js     # CRUD eksklusif Kegiatan Direktorat (SUPERADMIN, DIREKTUR, KADIV)
-│   ├── LookerMartService.js             # Batch ETL sinkronisasi tabel flat bersih ke RadarPOA_Looker_Mart (Fase 6)
 │   ├── RiwayatService.js                # Feed riwayat transaksi terfederasi (Pusat + SIKAP + Nakhoda)
 │   ├── EvidenceService.js               # Multi-file upload lampiran ke Google Drive POA_Evidence_Pusat
 │   ├── MasterDataService.js             # Pengelolaan Master 34 Kapal Besar, WPPNRI, Kawasan Konservasi, & Opsi
@@ -73,7 +71,6 @@ Radar-POA/
 - `dashboard_getTacticalFleet(token)` & `dashboard_getScoringKapalTerbaik(token, filter)`: Mengembalikan disposisi geospasial 34 kapal berkelas `I–V` dan peringkat kinerja triwulanan (mengecualikan kapal berstatus `GALANGAN` dari podium Top 3).
 - `dashboard_profilKapal(token, params)`: Menggabungkan identitas master kapal (`Master_Kapal` / fallback `FLEET_34_TACTICAL_SEED` dengan kelas & panjang kapal) beserta kru Sijil aktif dari **Nakhoda** dan aset BMN kapal dari **SIKAP**.
 - `kegiatanDirektorat_getKPI`, `kegiatanDirektorat_getHistory`, `kegiatanDirektorat_submit`, `kegiatanDirektorat_revisi`, `kegiatanDirektorat_anulir`: Siklus hidup lengkap pencatatan Kegiatan Direktorat.
-- `looker_syncMart(token)` & `looker_scheduledSyncMart()` *(Fase 6)*: Eksekusi batch ETL menulis tabel flat bersih `Mart_Ikhtisar_Nasional` ke `RadarPOA_Looker_Mart`.
 - `admin_getSatelliteConfig(token)` & `admin_saveSatelliteConfig(token, params)` *(Fase 7)*: Konfigurasi ID spreadsheet satelit oleh Superadmin.
 - `rincian_get(token, domain, filter)` *(Fase 8)*: Endpoint terpadu drill-down 7 domain (`anggaran`, `pengadaan`, `bmn`, `awak`, `armada`, `kegiatan`, `kepatuhan`) eksklusif untuk `SUPERADMIN`, `DIREKTUR`, dan `KADIV` dengan payload generik (`summary`, `findings`, `charts`, `sections`, `matrix`), konversi tanggal string `yyyy-MM-dd`, humanisasi enum server-side, pembatasan 2.000 baris per seksi, serta penyaringan penuh kolom pribadi (`NIP`, `NomorIdentitas`, `UkuranBaju`, `UkuranSepatu`).
 

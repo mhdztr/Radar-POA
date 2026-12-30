@@ -10,7 +10,6 @@
 var SS_NAME = {
   MASTER: 'RadarPOA_Master_DB',
   PUSAT: 'RadarPOA_Pusat_DB',
-  LOOKER_MART: 'RadarPOA_Looker_Mart',
   SIKAP: 'RadarPOA_SIKAP_DB',
   NAKHODA: 'RadarPOA_Nakhoda_DB',
   SISTIK: 'RadarPOA_Sistik_DB',
@@ -92,10 +91,6 @@ var SHEET_LOG = {
   APPROVAL_QUEUE: 'Approval_Queue',
   AUDIT_LOG: 'Audit_Log',
   NOTIFICATIONS: 'Notifications'
-};
-
-var SHEET_MART = {
-  IKHTISAR_NASIONAL: 'Mart_Ikhtisar_Nasional'
 };
 
 // ===========================================================================
@@ -262,9 +257,6 @@ var PROP_KEY = {
   MASTER_SS_ID: 'MASTER_SS_ID',
   PUSAT_SS_ID: 'PUSAT_SS_ID',
   LOG_SS_ID: 'LOG_SS_ID',
-  LOOKER_MART_SS_ID: 'LOOKER_MART_SS_ID',
-  LOOKER_TRIGGER_ID: 'LOOKER_TRIGGER_ID',
-  LOOKER_MART_LAST_SYNC: 'LOOKER_MART_LAST_SYNC',
   SIKAP_SS_ID: 'SIKAP_SS_ID',
   TU_SS_ID: 'TU_SS_ID',
   NAKHODA_SS_ID: 'NAKHODA_SS_ID',
@@ -303,7 +295,6 @@ function getSpreadsheetIds() {
     pusatId: resolvedPusat,
     transaksiId: resolvedPusat,
     logId: logId || resolvedMaster || null,
-    lookerMartId: props.getProperty(PROP_KEY.LOOKER_MART_SS_ID) || null,
     sikapId: props.getProperty(PROP_KEY.SIKAP_SS_ID) || props.getProperty(PROP_KEY.TU_SS_ID) || null,
     nakhodaId: props.getProperty(PROP_KEY.NAKHODA_SS_ID) || props.getProperty(PROP_KEY.AWAK_SS_ID) || null,
     sistikId: props.getProperty(PROP_KEY.SISTIK_SS_ID) || null,

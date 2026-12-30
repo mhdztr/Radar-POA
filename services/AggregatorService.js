@@ -10,7 +10,7 @@
  * Sumber data masa depan (degradasi aman jika belum dikonfigurasi):
  *   4. SISTIK  (SISTIK_SS_ID)
  *   5. SIAGA   (SIAGA_SS_ID)
- *   6. OPERASI / INTELIJEN / PEMANTAUAN (OPERASI_SS_ID / INTEL_SS_ID / PANTAU_SS_ID)
+ *   6. SUBDIT OPERASI KAPAL PENGAWAS DAN PESAWAT PATROLI (OPERASI_SS_ID)
  *
  * Cache: CacheService.getScriptCache() TTL 900 detik (15 menit), dapat di-invalidate
  * paksa melalui radar_triggerSyncNow(token).
@@ -356,7 +356,7 @@ function agg_collectAll(filter, forceRefresh) {
       NAKHODA: { label: 'Nakhoda (Awak)',   connected: nakhoda.connected, error: nakhoda.error },
       SISTIK:  { label: 'Sistik (Logistik)',connected: !!sistikId,  error: sistikId ? null : 'Belum terhubung' },
       SIAGA:   { label: 'Siaga (Harwat)',   connected: !!siagaId,   error: siagaId ? null : 'Belum terhubung' },
-      OPERASI: { label: 'Operasi & Pantau', connected: operasi.connected, error: operasi.error }
+      OPERASI: { label: 'Subdit Operasi Kapal Pengawas dan Pesawat Patroli', connected: operasi.connected, error: operasi.error }
     },
     sikap:   sikap,
     nakhoda: nakhoda,
@@ -888,7 +888,7 @@ function _aggIngestPusat(range, ytdRange) {
 }
 
 // ===========================================================================
-// INGESTOR 4: OPERASI & PEMANTAUAN (DATA_KAPAL, DATA_RUMPON, JADWAL_OPERASI)
+// INGESTOR 4: SUBDIT OPERASI KAPAL PENGAWAS & PESAWAT PATROLI (DATA_KAPAL, DATA_RUMPON, JADWAL_OPERASI)
 // ===========================================================================
 
 function _aggIngestOperasi(range, ytdRange, weekRange, months) {

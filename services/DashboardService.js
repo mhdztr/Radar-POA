@@ -243,7 +243,7 @@ function dashboard_getOverview(token, filter) {
         metrics: [
           { lbl: 'Sistik (Logistik)', val: agg.satellites.SISTIK.connected ? 'Terhubung' : 'Menunggu Integrasi', unit: '', prog: false },
           { lbl: 'Siaga (Pemeliharaan)',    val: agg.satellites.SIAGA.connected ? 'Terhubung' : 'Menunggu Integrasi',  unit: '', prog: false },
-          { lbl: 'Operasi & Pantau',  val: agg.satellites.OPERASI.connected ? 'Terhubung' : 'Menunggu Integrasi', unit: '', prog: false }
+          { lbl: 'Subdit Operasi Kapal Pengawas dan Pesawat Patroli', val: agg.satellites.OPERASI.connected ? 'Terhubung' : 'Menunggu Integrasi', unit: '', prog: false }
         ],
         stack: null,
         viz: null
@@ -959,7 +959,7 @@ function _dashMelaporDetailFromAgg(agg) {
     { label: 'Tata Usaha', divisiId: DIVISI_ID.TU,     melapor: !!(agg && agg.sikap && agg.sikap.melaporMingguIni) },
     { label: 'Operasi',    divisiId: DIVISI_ID.OPS,    melapor: !!(agg && agg.operasi && agg.operasi.melaporMingguIni) },
     { label: 'Intelijen',  divisiId: DIVISI_ID.INTEL,  melapor: false },
-    { label: 'Pemantauan', divisiId: DIVISI_ID.PANTAU, melapor: false },
+    { label: 'Pelayanan SPKP', divisiId: DIVISI_ID.PANTAU, melapor: false },
     { label: 'Perawatan',  divisiId: DIVISI_ID.RAWAT,  melapor: false },
     { label: 'Logistik',   divisiId: DIVISI_ID.LOG,    melapor: false },
     { label: 'Pengawakan', divisiId: DIVISI_ID.AWAK,   melapor: !!(agg && agg.nakhoda && agg.nakhoda.melaporMingguIni) }

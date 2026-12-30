@@ -98,8 +98,7 @@ test('2. Halaman 1 BERSIH hanya pengantar laporan + TTD; seluruh isi laporan ada
   }, {
     docType: 'nota_dinas',
     tanggal: '2026-11-30',
-    yth: 'Direktur Jenderal Pengawasan Sumber Daya Kelautan dan Perikanan',
-    dari: 'Direktur Pengendalian Operasi Armada',
+    dari: 'Sub Bagian Tata Usaha',
     hal: 'Laporan Realisasi Anggaran Periode 2026-W24',
     ttdJabatan: 'Direktur Pengendalian Operasi Armada',
     ttdNama: 'Haryo Prakoso'
@@ -110,6 +109,8 @@ test('2. Halaman 1 BERSIH hanya pengantar laporan + TTD; seluruh isi laporan ada
   // Halaman 1: Nota Dinas pengantar + TTD saja, TANPA isi laporan
   assert.ok(mainPage.includes('>NOTA DINAS<'));
   assert.ok(mainPage.includes('>Yth.<'));
+  assert.ok(mainPage.includes('Direktur Pengendalian Operasi Armada, Teuku Elvitrasyah, S.H., M.M.'), 'Tujuan default laporan harus Direktur POA, Teuku Elvitrasyah, S.H., M.M.');
+  assert.ok(!mainPage.includes('Direktur Jenderal Pengawasan Sumber Daya Kelautan dan Perikanan'), 'Tujuan default laporan tidak boleh ke Dirjen');
   assert.ok(mainPage.includes('>Dari<'));
   assert.ok(mainPage.includes('>Lampiran<'));
   assert.ok(mainPage.includes('1 (satu) berkas'));
