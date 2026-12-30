@@ -146,80 +146,133 @@ async function prebakeCoverPhoto(browser, rawPhotoDataUri) {
 
 /**
  * Pre-bake pola naval minimalis khusus halaman isi (berbeda dari cover):
- * kisi rhumb-diamond 45°/135° & titik sounding halus di pojok kiri atas (52 mm x 52 mm),
- * memudar mulus secara radial ke putih murni (#FFFFFF) dengan opasitas sangat rendah.
+ * Kuadran busur derajat navigasi (0°–90° azimuth protractor) dengan garis haluan,
+ * tanda derajat 5°/15°, serta pola ombak/gelombang geometris naval minimalis di pojok
+ * kiri atas (96 mm x 96 mm), memudar mulus secara radial ke putih murni (#FFFFFF).
  */
 async function prebakeInteriorCornerPattern(browser) {
-  const page = await browser.newPage({ viewport: { width: 640, height: 640 } });
+  const page = await browser.newPage({ viewport: { width: 1000, height: 1000 } });
   try {
     return await page.evaluate(() => {
-      const S = 620; // ~303 DPI untuk area 52mm x 52mm
+      const S = 1000; // ~265 DPI untuk area 96mm x 96mm
       const canvas = document.createElement('canvas');
       canvas.width = S;
       canvas.height = S;
       const ctx = canvas.getContext('2d');
 
-      // Render pattern onto an offscreen canvas first, then apply silky radial fade over #FFFFFF
       const pat = document.createElement('canvas');
       pat.width = S;
       pat.height = S;
       const pctx = pat.getContext('2d');
 
-      // 1. Fine 45-degree nautical rhumb / bearing lines (distinct from cover's wave/compass)
-      const step = 44; // ~3.7mm
-      pctx.strokeStyle = 'rgba(11, 34, 57, 0.13)';
-      pctx.lineWidth = 1.1;
-      for (let d = -S; d <= S * 2; d += step) {
+      // 1. Minimalist stylized naval wave-crest lines (crisp nautical parallel arcs / sea ripples)
+      const waveSpacing = 56;
+      pctx.strokeStyle = 'rgba(11, 34, 57, 0.14)';
+      pctx.lineWidth = 1.6;
+      for (let row = 0; row < 16; row++) {
+        const yBase = row * waveSpacing + 18;
         pctx.beginPath();
-        pctx.moveTo(0, d);
-        pctx.lineTo(d, 0);
-        pctx.stroke();
-      }
-
-      // 2. Wider orthogonal 135-degree rhumb diagonals forming clean minimalist naval diamonds
-      const step2 = step * 2;
-      pctx.strokeStyle = 'rgba(11, 34, 57, 0.085)';
-      pctx.lineWidth = 1.0;
-      for (let d = -S; d <= S; d += step2) {
-        pctx.beginPath();
-        pctx.moveTo(0, d);
-        pctx.lineTo(S, d + S);
-        pctx.stroke();
-      }
-
-      // 3. Minimalist nautical sounding dots & subtle brass cardinal accent at rhumb intersections
-      for (let k1 = 0; k1 <= 16; k1++) {
-        for (let k2 = -8; k2 <= 8; k2++) {
-          const s1 = k1 * step;
-          const s2 = k2 * step2;
-          const x = (s1 - s2) / 2;
-          const y = (s1 + s2) / 2;
-          if (x < 6 || y < 6 || x > S - 6 || y > S - 6) continue;
-          const isBrass = (k1 % 4 === 2 && Math.abs(k2) % 2 === 0);
-          pctx.beginPath();
-          pctx.arc(x, y, isBrass ? 2.5 : 1.7, 0, Math.PI * 2);
-          pctx.fillStyle = isBrass ? 'rgba(180, 118, 31, 0.28)' : 'rgba(11, 34, 57, 0.17)';
-          pctx.fill();
+        for (let x = -40; x <= S + 40; x += 10) {
+          // Crisp minimalist naval wave (gentle asymmetric swell)
+          const phase = (x / 112) * Math.PI * 2 + (row % 2) * Math.PI;
+          const y = yBase + Math.sin(phase) * 9.5 - Math.cos(phase * 2) * 1.8;
+          if (x === -40) pctx.moveTo(x, y);
+          else pctx.lineTo(x, y);
         }
+        pctx.stroke();
       }
 
-      // 4. Apply smooth radial alpha mask (fades to 0 well before 52mm edges -> zero hard border)
+      // 2. Naval Azimuth / Compass Bearing Quadrant radiating from top-left (0, 0)
+      const radii = [165, 290, 420, 560, 710, 860];
+      radii.forEach((r, idx) => {
+        pctx.beginPath();
+        pctx.arc(0, 0, r, 0, Math.PI / 2);
+        pctx.strokeStyle = idx === 2 || idx === 4
+          ? 'rgba(11, 34, 57, 0.22)'
+          : 'rgba(11, 34, 57, 0.12)';
+        pctx.lineWidth = idx === 2 ? 2.0 : 1.3;
+        if (idx === 1 || idx === 3) pctx.setLineDash([7, 10]);
+        else pctx.setLineDash([]);
+        pctx.stroke();
+      });
+      pctx.setLineDash([]);
+
+      // 3. Precision 5-degree & 15-degree naval azimuth bearing ticks on two protractor rings
+      for (let deg = 0; deg <= 90; deg += 5) {
+        const rad = (deg * Math.PI) / 180;
+        const isMajor = deg % 15 === 0;
+        const isMid45 = deg === 45;
+
+        // Inner azimuth ring ticks (r = 420)
+        const rIn1 = isMajor ? 396 : 408;
+        const rOut1 = 420;
+        pctx.beginPath();
+        pctx.moveTo(Math.cos(rad) * rIn1, Math.sin(rad) * rIn1);
+        pctx.lineTo(Math.cos(rad) * rOut1, Math.sin(rad) * rOut1);
+        pctx.strokeStyle = isMid45 ? 'rgba(180, 118, 31, 0.42)' : (isMajor ? 'rgba(11, 34, 57, 0.24)' : 'rgba(11, 34, 57, 0.14)');
+        pctx.lineWidth = isMajor ? 1.8 : 1.1;
+        pctx.stroke();
+
+        // Outer azimuth ring ticks (r = 710)
+        const rIn2 = isMajor ? 684 : 696;
+        const rOut2 = 710;
+        pctx.beginPath();
+        pctx.moveTo(Math.cos(rad) * rIn2, Math.sin(rad) * rIn2);
+        pctx.lineTo(Math.cos(rad) * rOut2, Math.sin(rad) * rOut2);
+        pctx.strokeStyle = isMid45 ? 'rgba(180, 118, 31, 0.34)' : (isMajor ? 'rgba(11, 34, 57, 0.20)' : 'rgba(11, 34, 57, 0.12)');
+        pctx.lineWidth = isMajor ? 1.6 : 1.0;
+        pctx.stroke();
+      }
+
+      // 4. Clean naval bearing rays (15°, 30°, 45°, 60°, 75°) + minimalist compass pointer along 45°
+      [15, 30, 45, 60, 75].forEach((deg) => {
+        const rad = (deg * Math.PI) / 180;
+        const isCourse = deg === 45;
+        pctx.beginPath();
+        pctx.moveTo(Math.cos(rad) * 110, Math.sin(rad) * 110);
+        pctx.lineTo(Math.cos(rad) * 860, Math.sin(rad) * 860);
+        pctx.strokeStyle = isCourse ? 'rgba(180, 118, 31, 0.30)' : 'rgba(11, 34, 57, 0.11)';
+        pctx.lineWidth = isCourse ? 1.8 : 1.1;
+        pctx.stroke();
+      });
+
+      // Subtle naval compass diamond marker at 45° on r=290 & r=560
+      [290, 560].forEach((r, idx) => {
+        const rad = Math.PI / 4;
+        const cx = Math.cos(rad) * r;
+        const cy = Math.sin(rad) * r;
+        const sz = idx === 0 ? 11 : 8;
+        pctx.save();
+        pctx.translate(cx, cy);
+        pctx.rotate(rad);
+        pctx.beginPath();
+        pctx.moveTo(sz * 1.4, 0);
+        pctx.lineTo(0, sz * 0.65);
+        pctx.lineTo(-sz * 1.4, 0);
+        pctx.lineTo(0, -sz * 0.65);
+        pctx.closePath();
+        pctx.fillStyle = idx === 0 ? 'rgba(180, 118, 31, 0.32)' : 'rgba(11, 34, 57, 0.22)';
+        pctx.fill();
+        pctx.restore();
+      });
+
+      // 5. Silky radial fade so opacity stays low and dissolves seamlessly into pure white #FFFFFF
       pctx.globalCompositeOperation = 'destination-in';
-      const mask = pctx.createRadialGradient(0, 0, 18, 0, 0, S * 0.88);
-      mask.addColorStop(0.0, 'rgba(0, 0, 0, 0.92)');
-      mask.addColorStop(0.32, 'rgba(0, 0, 0, 0.65)');
-      mask.addColorStop(0.62, 'rgba(0, 0, 0, 0.24)');
-      mask.addColorStop(0.84, 'rgba(0, 0, 0, 0.04)');
+      const mask = pctx.createRadialGradient(0, 0, 40, 0, 0, S * 0.90);
+      mask.addColorStop(0.0, 'rgba(0, 0, 0, 0.72)');
+      mask.addColorStop(0.32, 'rgba(0, 0, 0, 0.56)');
+      mask.addColorStop(0.62, 'rgba(0, 0, 0, 0.26)');
+      mask.addColorStop(0.84, 'rgba(0, 0, 0, 0.06)');
       mask.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
       pctx.fillStyle = mask;
       pctx.fillRect(0, 0, S, S);
 
-      // Composite onto opaque pure white #FFFFFF (zero alpha soft-mask artifacts in PDF)
+      // Composite onto opaque pure white #FFFFFF (zero PDF soft-mask banding)
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(0, 0, S, S);
       ctx.drawImage(pat, 0, 0);
 
-      return canvas.toDataURL('image/jpeg', 0.95);
+      return canvas.toDataURL('image/jpeg', 0.94);
     });
   } finally {
     await page.close();
@@ -698,14 +751,14 @@ function buildFrontCss(cornerPatternUri) {
     @top-left-corner {
       content: "";
       background-image: url("${cornerPatternUri}");
-      background-size: 52mm 52mm;
+      background-size: 96mm 96mm;
       background-position: 0 0;
       background-repeat: no-repeat;
     }
     @left-top {
       content: "";
       background-image: url("${cornerPatternUri}");
-      background-size: 52mm 52mm;
+      background-size: 96mm 96mm;
       background-position: 0 -22mm;
       background-repeat: no-repeat;
     }
@@ -714,24 +767,27 @@ function buildFrontCss(cornerPatternUri) {
       font-family: 'Public Sans', 'Noto Sans', sans-serif;
       font-size: 7.8pt;
       color: #94A3B8;
-      border-bottom: 0.45pt solid #E2E8F0;
-      padding-bottom: 2.5mm;
-      margin-bottom: 6mm;
+      padding-bottom: 8.5mm;
+      margin-bottom: 0;
       vertical-align: bottom;
-      background-image: url("${cornerPatternUri}");
-      background-size: 52mm 52mm;
-      background-position: -20mm 0;
-      background-repeat: no-repeat;
+      background-image:
+        linear-gradient(to bottom, transparent 15.8mm, #E2E8F0 15.8mm, #E2E8F0 16.0mm, transparent 16.0mm),
+        url("${cornerPatternUri}");
+      background-size: 100% 100%, 96mm 96mm;
+      background-position: 0 0, -20mm 0;
+      background-repeat: no-repeat, no-repeat;
     }
     @top-right {
       content: "Edisi 2026, Versi 1.0";
       font-family: 'Public Sans', 'Noto Sans', sans-serif;
       font-size: 7.8pt;
       color: #94A3B8;
-      border-bottom: 0.45pt solid #E2E8F0;
-      padding-bottom: 2.5mm;
-      margin-bottom: 6mm;
+      padding-bottom: 8.5mm;
+      margin-bottom: 0;
       vertical-align: bottom;
+      background-image: linear-gradient(to bottom, transparent 15.8mm, #E2E8F0 15.8mm, #E2E8F0 16.0mm, transparent 16.0mm);
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
     }
     @bottom-left {
       content: "Direktorat Pengendalian Operasi Armada, Ditjen PSDKP";
@@ -759,10 +815,10 @@ function buildFrontCss(cornerPatternUri) {
     position: fixed;
     top: 0;
     left: 0;
-    width: 32mm;
-    height: 30mm;
+    width: 76mm;
+    height: 74mm;
     background-image: url("${cornerPatternUri}");
-    background-size: 52mm 52mm;
+    background-size: 96mm 96mm;
     background-position: -20mm -22mm;
     background-repeat: no-repeat;
     pointer-events: none;
@@ -1034,14 +1090,14 @@ ${buildFontsHead()}
     @top-left-corner {
       content: "";
       background-image: url("${cornerPatternUri}");
-      background-size: 52mm 52mm;
+      background-size: 96mm 96mm;
       background-position: 0 0;
       background-repeat: no-repeat;
     }
     @left-top {
       content: "";
       background-image: url("${cornerPatternUri}");
-      background-size: 52mm 52mm;
+      background-size: 96mm 96mm;
       background-position: 0 -22mm;
       background-repeat: no-repeat;
     }
@@ -1050,24 +1106,27 @@ ${buildFontsHead()}
       font-family: 'Public Sans', 'Noto Sans', sans-serif;
       font-size: 7.8pt;
       color: #94A3B8;
-      border-bottom: 0.45pt solid #E2E8F0;
-      padding-bottom: 2.5mm;
-      margin-bottom: 6mm;
+      padding-bottom: 8.5mm;
+      margin-bottom: 0;
       vertical-align: bottom;
-      background-image: url("${cornerPatternUri}");
-      background-size: 52mm 52mm;
-      background-position: -20mm 0;
-      background-repeat: no-repeat;
+      background-image:
+        linear-gradient(to bottom, transparent 15.8mm, #E2E8F0 15.8mm, #E2E8F0 16.0mm, transparent 16.0mm),
+        url("${cornerPatternUri}");
+      background-size: 100% 100%, 96mm 96mm;
+      background-position: 0 0, -20mm 0;
+      background-repeat: no-repeat, no-repeat;
     }
     @top-right {
       content: "Edisi 2026, Versi 1.0";
       font-family: 'Public Sans', 'Noto Sans', sans-serif;
       font-size: 7.8pt;
       color: #94A3B8;
-      border-bottom: 0.45pt solid #E2E8F0;
-      padding-bottom: 2.5mm;
-      margin-bottom: 6mm;
+      padding-bottom: 8.5mm;
+      margin-bottom: 0;
       vertical-align: bottom;
+      background-image: linear-gradient(to bottom, transparent 15.8mm, #E2E8F0 15.8mm, #E2E8F0 16.0mm, transparent 16.0mm);
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
     }
     @bottom-left {
       content: "Direktorat Pengendalian Operasi Armada, Ditjen PSDKP";
@@ -1107,10 +1166,10 @@ ${buildFontsHead()}
     position: fixed;
     top: 0;
     left: 0;
-    width: 32mm;
-    height: 30mm;
+    width: 76mm;
+    height: 74mm;
     background-image: url("${cornerPatternUri}");
-    background-size: 52mm 52mm;
+    background-size: 96mm 96mm;
     background-position: -20mm -22mm;
     background-repeat: no-repeat;
     pointer-events: none;
