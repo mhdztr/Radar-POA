@@ -8,252 +8,237 @@
 
 const SVG_ECOSYSTEM = `
 <div class="diagram-card">
-  <svg viewBox="0 0 680 248" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagram Arsitektur Aliran Data Ekosistem Radar POA">
+  <svg viewBox="0 0 680 236" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagram aliran data ekosistem Radar POA">
     <defs>
-      <marker id="arr-navy" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#0B4F6C"/>
+      <marker id="arr-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#6B7280"/>
       </marker>
-      <marker id="arr-brass" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#B4761F"/>
+      <marker id="arr-accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#A66B1A"/>
       </marker>
     </defs>
 
-    <!-- Column headers -->
-    <text x="14" y="18" font-family="Public Sans, sans-serif" font-size="8.5" font-weight="700" fill="#535D68" letter-spacing="0.8">SUMBER DATA UNIT (READ-ONLY)</text>
-    <text x="272" y="18" font-family="Public Sans, sans-serif" font-size="8.5" font-weight="700" fill="#092234" letter-spacing="0.8">PUSAT AGREGASI</text>
-    <text x="500" y="18" font-family="Public Sans, sans-serif" font-size="8.5" font-weight="700" fill="#535D68" letter-spacing="0.8">KELUARAN PIMPINAN</text>
-    <line x1="14" y1="24" x2="210" y2="24" stroke="#CBD7E1" stroke-width="0.9"/>
-    <line x1="272" y1="24" x2="438" y2="24" stroke="#092234" stroke-width="1.3"/>
-    <line x1="500" y1="24" x2="666" y2="24" stroke="#CBD7E1" stroke-width="0.9"/>
+    <!-- Quiet sentence-case column headers -->
+    <g font-family="Public Sans, Noto Sans, sans-serif">
+      <text x="16" y="18" font-size="8.5" font-weight="500" fill="#6B7280">Sumber data unit (baca-saja)</text>
+      <text x="272" y="18" font-size="8.5" font-weight="500" fill="#111827">Pusat agregasi</text>
+      <text x="502" y="18" font-size="8.5" font-weight="500" fill="#6B7280">Keluaran pimpinan</text>
+      <line x1="16" y1="25" x2="210" y2="25" stroke="#E2E7EE" stroke-width="0.8"/>
+      <line x1="272" y1="25" x2="438" y2="25" stroke="#111827" stroke-width="0.9"/>
+      <line x1="502" y1="25" x2="664" y2="25" stroke="#E2E7EE" stroke-width="0.8"/>
 
-    <!-- Left column: 5 unit sources + IKU -->
-    <g font-family="Public Sans, sans-serif">
-      <rect x="14" y="34" width="196" height="31" rx="2.5" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.1"/>
-      <rect x="14" y="34" width="4" height="31" rx="1" fill="#0F766E"/>
-      <text x="25" y="47" font-size="9" font-weight="700" fill="#14191F">SIKAP / PATRA (Tata Usaha)</text>
-      <text x="25" y="59" font-size="7.5" fill="#535D68">Pagu, SP2D, Akrual, Pengadaan, BMN</text>
+      <!-- Left column: 5 unit sources (quiet neutral surfaces, zero rainbow left-stripes) -->
+      <rect x="16" y="34" width="194" height="30" rx="4" fill="#FFFFFF" stroke="#D8DFE8" stroke-width="0.85"/>
+      <text x="26" y="47" font-size="8.6" font-weight="500" fill="#111827">SIKAP / PATRA (Tata Usaha)</text>
+      <text x="26" y="58" font-size="7.3" fill="#6B7280">Pagu, SP2D, akrual, pengadaan, BMN</text>
 
-      <rect x="14" y="72" width="196" height="31" rx="2.5" fill="#FFFFFF" stroke="#C2410C" stroke-width="1.1"/>
-      <rect x="14" y="72" width="4" height="31" rx="1" fill="#C2410C"/>
-      <text x="25" y="85" font-size="9" font-weight="700" fill="#14191F">Nakhoda (Pengawakan)</text>
-      <text x="25" y="97" font-size="7.5" fill="#535D68">Postur AKN, Sijil 34 Kapal, STCW-F</text>
+      <rect x="16" y="70" width="194" height="30" rx="4" fill="#FFFFFF" stroke="#D8DFE8" stroke-width="0.85"/>
+      <text x="26" y="83" font-size="8.6" font-weight="500" fill="#111827">Nakhoda (Pengawakan)</text>
+      <text x="26" y="94" font-size="7.3" fill="#6B7280">Postur AKN, sijil 34 kapal, STCW-F</text>
 
-      <rect x="14" y="110" width="196" height="31" rx="2.5" fill="#FFFFFF" stroke="#0B4F6C" stroke-width="1.1"/>
-      <rect x="14" y="110" width="4" height="31" rx="1" fill="#0B4F6C"/>
-      <text x="25" y="123" font-size="9" font-weight="700" fill="#14191F">Operasi &amp; Pemantauan</text>
-      <text x="25" y="135" font-size="7.5" fill="#535D68">Penindakan KII/KIA, Rumpon, Jadwal</text>
+      <rect x="16" y="106" width="194" height="30" rx="4" fill="#FFFFFF" stroke="#D8DFE8" stroke-width="0.85"/>
+      <text x="26" y="119" font-size="8.6" font-weight="500" fill="#111827">Operasi &amp; Pemantauan</text>
+      <text x="26" y="130" font-size="7.3" fill="#6B7280">Penindakan KII/KIA, rumpon, jadwal</text>
 
-      <rect x="14" y="148" width="196" height="31" rx="2.5" fill="#F4F7F9" stroke="#94A3B8" stroke-width="0.9" stroke-dasharray="3,2"/>
-      <rect x="14" y="148" width="4" height="31" rx="1" fill="#64748B"/>
-      <text x="25" y="161" font-size="9" font-weight="600" fill="#3E4752">Sistik &amp; Siaga (Siap Integrasi)</text>
-      <text x="25" y="173" font-size="7.5" fill="#535D68">Logistik BBM/Amunisi &amp; Docking Harwat</text>
+      <rect x="16" y="142" width="194" height="30" rx="4" fill="#F6F8FA" stroke="#D8DFE8" stroke-width="0.85" stroke-dasharray="3,2"/>
+      <text x="26" y="155" font-size="8.6" font-weight="500" fill="#4B5563">Sistik &amp; Siaga (siap integrasi)</text>
+      <text x="26" y="166" font-size="7.3" fill="#6B7280">Logistik BBM/amunisi &amp; docking harwat</text>
 
-      <rect x="14" y="186" width="196" height="31" rx="2.5" fill="#FFFFFF" stroke="#B4761F" stroke-width="1.1"/>
-      <rect x="14" y="186" width="4" height="31" rx="1" fill="#B4761F"/>
-      <text x="25" y="199" font-size="9" font-weight="700" fill="#14191F">Kegiatan Pusat &amp; IKU</text>
-      <text x="25" y="211" font-size="7.5" fill="#535D68">Input Eksklusif Pimpinan &amp; Target TW</text>
+      <rect x="16" y="178" width="194" height="30" rx="4" fill="#FFFFFF" stroke="#A66B1A" stroke-width="0.9"/>
+      <text x="26" y="191" font-size="8.6" font-weight="500" fill="#111827">Kegiatan Pusat &amp; IKU</text>
+      <text x="26" y="202" font-size="7.3" fill="#6B7280">Input eksklusif pimpinan &amp; target TW</text>
     </g>
 
     <!-- Connectors left -> center -->
-    <g fill="none" stroke="#0B4F6C" stroke-width="1.1" marker-end="url(#arr-navy)">
-      <path d="M 210 49 C 242 49, 240 104, 270 104"/>
-      <path d="M 210 87 C 242 87, 242 115, 270 115"/>
-      <path d="M 210 125 L 270 125"/>
-      <path d="M 210 163 C 242 163, 242 136, 270 136" stroke="#94A3B8" stroke-dasharray="3,2"/>
-      <path d="M 210 201 C 242 201, 240 148, 270 148" stroke="#B4761F" marker-end="url(#arr-brass)"/>
+    <g fill="none" stroke="#9CA3AF" stroke-width="0.95" marker-end="url(#arr-ink)">
+      <path d="M 210 49 C 242 49, 240 100, 270 100"/>
+      <path d="M 210 85 C 242 85, 242 111, 270 111"/>
+      <path d="M 210 121 L 270 121"/>
+      <path d="M 210 157 C 242 157, 242 132, 270 132" stroke="#CBD5E1" stroke-dasharray="3,2"/>
+      <path d="M 210 193 C 242 193, 240 144, 270 144" stroke="#A66B1A" marker-end="url(#arr-accent)"/>
     </g>
 
-    <!-- Center core box -->
-    <rect x="272" y="64" width="166" height="122" rx="3" fill="#092234"/>
-    <rect x="272" y="64" width="4.5" height="122" rx="1" fill="#B4761F"/>
-    <g font-family="Public Sans, sans-serif">
-      <text x="287" y="87" font-size="7.5" font-weight="700" fill="#E3B96E" letter-spacing="0.9">AGGREGATOR ENGINE</text>
-      <text x="287" y="106" font-size="13.5" font-weight="700" fill="#FFFFFF">RADAR POA</text>
-      <text x="287" y="120" font-size="8" fill="#CBD7E1">Konsolidasi Server-Side</text>
-      <line x1="287" y1="130" x2="424" y2="130" stroke="#1E4A66" stroke-width="0.9"/>
-      <text x="287" y="144" font-size="7.8" fill="#E2ECF2">&#8226; Cache Memori 15 Menit</text>
-      <text x="287" y="157" font-size="7.8" fill="#E2ECF2">&#8226; Pre-Warmer Terjadwal</text>
-      <text x="287" y="170" font-size="7.8" fill="#E2ECF2">&#8226; Hak Akses 4 Peran Baku</text>
+    <!-- Single focal core node -->
+    <rect x="272" y="64" width="166" height="114" rx="5" fill="#0D2436"/>
+    <line x1="272" y1="64" x2="272" y2="178" stroke="#A66B1A" stroke-width="2.5"/>
+    <g font-family="Public Sans, Noto Sans, sans-serif">
+      <text x="286" y="87" font-size="7.6" font-weight="500" fill="#D6A95F">Konsolidasi terpadu</text>
+      <text x="286" y="105" font-size="13" font-weight="600" fill="#FFFFFF">Radar POA</text>
+      <line x1="286" y1="115" x2="424" y2="115" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="0.8"/>
+      <text x="286" y="131" font-size="7.6" fill="#CBD5E1">Cache memori 15 menit</text>
+      <text x="286" y="145" font-size="7.6" fill="#CBD5E1">Pre-warmer terjadwal</text>
+      <text x="286" y="159" font-size="7.6" fill="#CBD5E1">Hak akses 4 peran baku</text>
     </g>
 
     <!-- Connectors center -> right -->
-    <g fill="none" stroke="#0B4F6C" stroke-width="1.15" marker-end="url(#arr-navy)">
-      <path d="M 438 96 C 468 96, 468 62, 498 62"/>
-      <path d="M 438 125 L 498 125"/>
-      <path d="M 438 154 C 468 154, 468 188, 498 188" stroke="#B4761F" marker-end="url(#arr-brass)"/>
+    <g fill="none" stroke="#9CA3AF" stroke-width="0.95" marker-end="url(#arr-ink)">
+      <path d="M 438 94 C 468 94, 468 62, 500 62"/>
+      <path d="M 438 121 L 500 121"/>
+      <path d="M 438 148 C 468 148, 468 180, 500 180"/>
     </g>
 
-    <!-- Right column: 3 outputs -->
-    <g font-family="Public Sans, sans-serif">
-      <rect x="500" y="38" width="166" height="48" rx="2.5" fill="#FFFFFF" stroke="#092234" stroke-width="1.1"/>
-      <text x="512" y="55" font-size="9" font-weight="700" fill="#092234">Dasbor, Peta &amp; Rincian</text>
-      <text x="512" y="67" font-size="7.5" fill="#535D68">Ikhtisar, IKU, Mode Presentasi,</text>
-      <text x="512" y="77" font-size="7.5" fill="#535D68">&amp; Penelusuran 8 Domain Data</text>
+    <!-- Right column: 3 outputs (uniform quiet cards) -->
+    <g font-family="Public Sans, Noto Sans, sans-serif">
+      <rect x="502" y="38" width="162" height="46" rx="4" fill="#FFFFFF" stroke="#D8DFE8" stroke-width="0.85"/>
+      <text x="513" y="54" font-size="8.6" font-weight="500" fill="#111827">Dasbor, peta &amp; rincian</text>
+      <text x="513" y="66" font-size="7.3" fill="#6B7280">Ikhtisar, IKU, mode presentasi,</text>
+      <text x="513" y="76" font-size="7.3" fill="#6B7280">dan penelusuran 8 domain</text>
 
-      <rect x="500" y="101" width="166" height="48" rx="2.5" fill="#FFFFFF" stroke="#0B4F6C" stroke-width="1.1"/>
-      <text x="512" y="118" font-size="9" font-weight="700" fill="#092234">Naskah Dinas Resmi</text>
-      <text x="512" y="130" font-size="7.5" fill="#535D68">Nota Dinas &amp; Surat Dinas KKP</text>
-      <text x="512" y="140" font-size="7.5" fill="#535D68">Permen KP 13/2025 + Lampiran</text>
+      <rect x="502" y="98" width="162" height="46" rx="4" fill="#FFFFFF" stroke="#D8DFE8" stroke-width="0.85"/>
+      <text x="513" y="114" font-size="8.6" font-weight="500" fill="#111827">Naskah dinas resmi</text>
+      <text x="513" y="126" font-size="7.3" fill="#6B7280">Nota Dinas &amp; Surat Dinas KKP</text>
+      <text x="513" y="136" font-size="7.3" fill="#6B7280">Permen KP 13/2025 + lampiran</text>
 
-      <rect x="500" y="164" width="166" height="48" rx="2.5" fill="#FFFFFF" stroke="#B4761F" stroke-width="1.1"/>
-      <text x="512" y="181" font-size="9" font-weight="700" fill="#092234">Looker Studio Mart</text>
-      <text x="512" y="193" font-size="7.5" fill="#535D68">Tabel Flat Bersih Harian</text>
-      <text x="512" y="203" font-size="7.5" fill="#535D68">(Bebas Baris Direvisi/Batal)</text>
+      <rect x="502" y="158" width="162" height="46" rx="4" fill="#FFFFFF" stroke="#D8DFE8" stroke-width="0.85"/>
+      <text x="513" y="174" font-size="8.6" font-weight="500" fill="#111827">Looker Studio Mart</text>
+      <text x="513" y="186" font-size="7.3" fill="#6B7280">Tabel datar bersih harian</text>
+      <text x="513" y="196" font-size="7.3" fill="#6B7280">(bebas baris direvisi/batal)</text>
     </g>
 
-    <text x="14" y="238" font-family="Public Sans, sans-serif" font-size="7.4" fill="#535D68">Catatan: Input operasional teknis harian tetap dicatat pada masing-masing Aplikasi Unit; Radar POA hanya menginput Kegiatan Direktorat &amp; target/realisasi IKU.</text>
+    <text x="16" y="226" font-family="Public Sans, Noto Sans, sans-serif" font-size="7.3" fill="#6B7280">Input operasional harian tetap dicatat pada aplikasi unit; Radar POA hanya menginput Kegiatan Direktorat dan target/realisasi IKU.</text>
   </svg>
 </div>`;
 
 const SVG_SHIP_CLASSES = `
 <div class="diagram-card">
-  <svg viewBox="0 0 680 184" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Legenda Siluet Resmi 5 Kelas Kapal Pengawas dan Status Taktis">
-    <g font-family="Public Sans, sans-serif">
-      <text x="14" y="17" font-size="8.5" font-weight="700" fill="#092234" letter-spacing="0.7">KLASIFIKASI SILUET KAPAL PENGAWAS (KELAS I S.D. KELAS V)</text>
-      <line x1="14" y1="23" x2="666" y2="23" stroke="#092234" stroke-width="1.2"/>
+  <svg viewBox="0 0 680 166" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Legenda siluet resmi 5 kelas kapal pengawas dan status taktis">
+    <g font-family="Public Sans, Noto Sans, sans-serif">
+      <text x="16" y="17" font-size="8.5" font-weight="500" fill="#4B5563">Klasifikasi siluet kapal pengawas (Kelas I s.d. Kelas V)</text>
+      <line x1="16" y1="24" x2="664" y2="24" stroke="#E2E7EE" stroke-width="0.8"/>
 
       <!-- Kelas I -->
-      <rect x="14" y="32" width="124" height="82" rx="2.5" fill="#F4F7F9" stroke="#CBD7E1" stroke-width="0.9"/>
-      <g transform="translate(36, 44) scale(2.1)">
-        <path d="M2.5 16.5 L30 16.5 L34.5 11.2 L23.5 11.2 L21.5 8 L17.3 8 L17.3 3.2 L15.8 3.2 L15.8 8 L13.5 8 L12.5 6.2 L11.8 6.2 L11.8 1.8 L10.4 1.8 L10.4 6.2 L9 6.2 L8 11.2 L2.5 11.2 Z" fill="#0B4F6C" stroke="#FFFFFF" stroke-width="1.1" stroke-linejoin="round" paint-order="stroke fill"/>
-        <line x1="5" y1="13" x2="29" y2="13" stroke="#F4CE88" stroke-width="1" stroke-linecap="round"/>
+      <rect x="16" y="32" width="123" height="80" rx="4" fill="#F6F8FA" stroke="#E2E7EE" stroke-width="0.8"/>
+      <g transform="translate(38, 43) scale(2.05)">
+        <path d="M2.5 16.5 L30 16.5 L34.5 11.2 L23.5 11.2 L21.5 8 L17.3 8 L17.3 3.2 L15.8 3.2 L15.8 8 L13.5 8 L12.5 6.2 L11.8 6.2 L11.8 1.8 L10.4 1.8 L10.4 6.2 L9 6.2 L8 11.2 L2.5 11.2 Z" fill="#0D2436" stroke="#FFFFFF" stroke-width="1" stroke-linejoin="round" paint-order="stroke fill"/>
+        <line x1="5" y1="13" x2="29" y2="13" stroke="#D6A95F" stroke-width="1" stroke-linecap="round"/>
       </g>
-      <text x="76" y="92" text-anchor="middle" font-size="9" font-weight="700" fill="#092234">Kelas I (&gt; 60 m)</text>
-      <text x="76" y="104" text-anchor="middle" font-size="7.4" fill="#535D68">KP. ORCA 01&#8211;06 (6 kapal)</text>
+      <text x="77.5" y="91" text-anchor="middle" font-size="8.6" font-weight="500" fill="#111827">Kelas I (&gt; 60 m)</text>
+      <text x="77.5" y="102" text-anchor="middle" font-size="7.2" fill="#6B7280">KP. ORCA 01&#8211;06 (6)</text>
 
       <!-- Kelas II -->
-      <rect x="146" y="32" width="124" height="82" rx="2.5" fill="#F4F7F9" stroke="#CBD7E1" stroke-width="0.9"/>
-      <g transform="translate(174, 48) scale(2.15)">
-        <path d="M2 13.5 L25 13.5 L28.8 9 L20 9 L18 6.4 L13.2 6.4 L13.2 2.2 L11.6 2.2 L11.6 6.4 L8.2 6.4 L7 9 L2 9 Z" fill="#0B4F6C" stroke="#FFFFFF" stroke-width="1.1" stroke-linejoin="round" paint-order="stroke fill"/>
+      <rect x="147" y="32" width="123" height="80" rx="4" fill="#F6F8FA" stroke="#E2E7EE" stroke-width="0.8"/>
+      <g transform="translate(175, 47) scale(2.1)">
+        <path d="M2 13.5 L25 13.5 L28.8 9 L20 9 L18 6.4 L13.2 6.4 L13.2 2.2 L11.6 2.2 L11.6 6.4 L8.2 6.4 L7 9 L2 9 Z" fill="#0D2436" stroke="#FFFFFF" stroke-width="1" stroke-linejoin="round" paint-order="stroke fill"/>
       </g>
-      <text x="208" y="92" text-anchor="middle" font-size="9" font-weight="700" fill="#092234">Kelas II (40&#8211;60 m)</text>
-      <text x="208" y="104" text-anchor="middle" font-size="7.4" fill="#535D68">Paus, Barakuda, Tutul, Hiu Macan</text>
+      <text x="208.5" y="91" text-anchor="middle" font-size="8.6" font-weight="500" fill="#111827">Kelas II (40&#8211;60 m)</text>
+      <text x="208.5" y="102" text-anchor="middle" font-size="7.2" fill="#6B7280">Paus, Barakuda, Tutul</text>
 
       <!-- Kelas III -->
-      <rect x="278" y="32" width="124" height="82" rx="2.5" fill="#F4F7F9" stroke="#CBD7E1" stroke-width="0.9"/>
-      <g transform="translate(312, 50) scale(2.1)">
-        <path d="M2 12.5 L21.5 12.5 L24.5 8.5 L16 8.5 L13.8 5.2 L9.5 5.2 L9.5 2.5 L8.2 2.5 L8.2 5.5 L6.5 8.5 L2 8.5 Z" fill="#0B4F6C" stroke="#FFFFFF" stroke-width="1.1" stroke-linejoin="round" paint-order="stroke fill"/>
+      <rect x="278" y="32" width="123" height="80" rx="4" fill="#F6F8FA" stroke="#E2E7EE" stroke-width="0.8"/>
+      <g transform="translate(312, 49) scale(2.05)">
+        <path d="M2 12.5 L21.5 12.5 L24.5 8.5 L16 8.5 L13.8 5.2 L9.5 5.2 L9.5 2.5 L8.2 2.5 L8.2 5.5 L6.5 8.5 L2 8.5 Z" fill="#0D2436" stroke="#FFFFFF" stroke-width="1" stroke-linejoin="round" paint-order="stroke fill"/>
       </g>
-      <text x="340" y="92" text-anchor="middle" font-size="9" font-weight="700" fill="#092234">Kelas III (28&#8211;40 m)</text>
-      <text x="340" y="104" text-anchor="middle" font-size="7.4" fill="#535D68">Seri KP. HIU 01&#8211;17 (17 kapal)</text>
+      <text x="339.5" y="91" text-anchor="middle" font-size="8.6" font-weight="500" fill="#111827">Kelas III (28&#8211;40 m)</text>
+      <text x="339.5" y="102" text-anchor="middle" font-size="7.2" fill="#6B7280">Seri KP. HIU 01&#8211;17 (17)</text>
 
       <!-- Kelas IV -->
-      <rect x="410" y="32" width="124" height="82" rx="2.5" fill="#F4F7F9" stroke="#CBD7E1" stroke-width="0.9"/>
-      <g transform="translate(449, 53) scale(2.05)">
-        <path d="M1.8 11 L17.8 11 L20.8 7.4 L13.5 7.4 L11.5 4.8 L6.2 4.8 L5 7.4 L1.8 7.4 Z" fill="#0B4F6C" stroke="#FFFFFF" stroke-width="1.1" stroke-linejoin="round" paint-order="stroke fill"/>
+      <rect x="409" y="32" width="123" height="80" rx="4" fill="#F6F8FA" stroke="#E2E7EE" stroke-width="0.8"/>
+      <g transform="translate(448, 52) scale(2.0)">
+        <path d="M1.8 11 L17.8 11 L20.8 7.4 L13.5 7.4 L11.5 4.8 L6.2 4.8 L5 7.4 L1.8 7.4 Z" fill="#0D2436" stroke="#FFFFFF" stroke-width="1" stroke-linejoin="round" paint-order="stroke fill"/>
       </g>
-      <text x="472" y="92" text-anchor="middle" font-size="9" font-weight="700" fill="#092234">Kelas IV (18&#8211;28 m)</text>
-      <text x="472" y="104" text-anchor="middle" font-size="7.4" fill="#535D68">KP. AKAR BAHAR 01 (1 kapal)</text>
+      <text x="470.5" y="91" text-anchor="middle" font-size="8.6" font-weight="500" fill="#111827">Kelas IV (18&#8211;28 m)</text>
+      <text x="470.5" y="102" text-anchor="middle" font-size="7.2" fill="#6B7280">KP. AKAR BAHAR 01 (1)</text>
 
       <!-- Kelas V -->
-      <rect x="542" y="32" width="124" height="82" rx="2.5" fill="#F4F7F9" stroke="#CBD7E1" stroke-width="0.9"/>
-      <g transform="translate(585, 55) scale(2.0)">
-        <path d="M1.8 10 L16 10 L18.8 6.8 L11 6.8 L9.2 4.4 L5.2 4.4 L3.5 6.8 L1.8 6.8 Z" fill="#0B4F6C" stroke="#FFFFFF" stroke-width="1.1" stroke-linejoin="round" paint-order="stroke fill"/>
+      <rect x="540" y="32" width="124" height="80" rx="4" fill="#F6F8FA" stroke="#E2E7EE" stroke-width="0.8"/>
+      <g transform="translate(583, 54) scale(1.95)">
+        <path d="M1.8 10 L16 10 L18.8 6.8 L11 6.8 L9.2 4.4 L5.2 4.4 L3.5 6.8 L1.8 6.8 Z" fill="#0D2436" stroke="#FFFFFF" stroke-width="1" stroke-linejoin="round" paint-order="stroke fill"/>
       </g>
-      <text x="604" y="92" text-anchor="middle" font-size="9" font-weight="700" fill="#092234">Kelas V (&lt; 18 m)</text>
-      <text x="604" y="104" text-anchor="middle" font-size="7.4" fill="#535D68">Speedboat Pengawas (Dinamis)</text>
+      <text x="602" y="91" text-anchor="middle" font-size="8.6" font-weight="500" fill="#111827">Kelas V (&lt; 18 m)</text>
+      <text x="602" y="102" text-anchor="middle" font-size="7.2" fill="#6B7280">Speedboat pengawas</text>
 
-      <!-- Status strip -->
-      <text x="14" y="135" font-size="8.2" font-weight="700" fill="#535D68" letter-spacing="0.6">KODE WARNA STATUS TAKTIS DI PETA:</text>
-      <rect x="14" y="144" width="208" height="28" rx="2" fill="#FFFFFF" stroke="#CBD7E1" stroke-width="0.9"/>
-      <rect x="24" y="153" width="12" height="10" rx="1.5" fill="#0B4F6C"/>
-      <text x="44" y="161" font-size="8.5" font-weight="600" fill="#14191F">Operasional di Laut (Sedang Patroli)</text>
+      <!-- Quiet inline status legend (no heavy boxed pills) -->
+      <line x1="16" y1="126" x2="664" y2="126" stroke="#E2E7EE" stroke-width="0.8"/>
+      <text x="16" y="145" font-size="8" font-weight="500" fill="#6B7280">Status taktis di peta:</text>
 
-      <rect x="234" y="144" width="208" height="28" rx="2" fill="#FFFFFF" stroke="#CBD7E1" stroke-width="0.9"/>
-      <rect x="244" y="153" width="12" height="10" rx="1.5" fill="#15803D"/>
-      <text x="264" y="161" font-size="8.5" font-weight="600" fill="#14191F">Siap di Pangkalan (Siaga Operasi)</text>
+      <circle cx="136" cy="142" r="4" fill="#0B4F6C"/>
+      <text x="146" y="145" font-size="8.2" fill="#1F2937">Operasional di laut (patroli)</text>
 
-      <rect x="454" y="144" width="212" height="28" rx="2" fill="#FFFFFF" stroke="#CBD7E1" stroke-width="0.9"/>
-      <rect x="464" y="153" width="12" height="10" rx="1.5" fill="#B45309"/>
-      <text x="484" y="161" font-size="8.5" font-weight="600" fill="#14191F">Pemeliharaan Galangan (Docking)</text>
+      <circle cx="316" cy="142" r="4" fill="#15803D"/>
+      <text x="326" y="145" font-size="8.2" fill="#1F2937">Siap di pangkalan (siaga)</text>
+
+      <circle cx="486" cy="142" r="4" fill="#B45309"/>
+      <text x="496" y="145" font-size="8.2" fill="#1F2937">Pemeliharaan galangan (docking)</text>
     </g>
   </svg>
 </div>`;
 
 const SVG_NDPRINT_ANATOMY = `
 <div class="diagram-card">
-  <svg viewBox="0 0 680 218" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Anatomi 2-Lapis Cetak Naskah Dinas Resmi Permen KP 13/2025">
+  <svg viewBox="0 0 680 208" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Anatomi dua lapis cetak Naskah Dinas Permen KP 13/2025">
     <defs>
-      <marker id="arr-p" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-        <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#B4761F"/>
+      <marker id="arr-p" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+        <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#A66B1A"/>
       </marker>
     </defs>
-    <g font-family="Public Sans, sans-serif">
+    <g font-family="Public Sans, Noto Sans, sans-serif">
       <!-- Page 1 Sheet -->
-      <rect x="16" y="14" width="186" height="190" rx="2" fill="#FFFFFF" stroke="#092234" stroke-width="1.2"/>
-      <rect x="16" y="14" width="186" height="20" fill="#092234"/>
-      <text x="109" y="27" text-anchor="middle" font-size="8" font-weight="700" fill="#FFFFFF" letter-spacing="0.5">HALAMAN 1 &#183; PENGANTAR</text>
+      <rect x="16" y="14" width="188" height="180" rx="4" fill="#FFFFFF" stroke="#D1D9E4" stroke-width="0.9"/>
+      <line x1="16" y1="36" x2="204" y2="36" stroke="#E2E7EE" stroke-width="0.8"/>
+      <text x="28" y="29" font-size="8" font-weight="600" fill="#111827">Halaman 1 · Surat pengantar</text>
 
-      <!-- Mini kop -->
-      <rect x="28" y="42" width="162" height="22" fill="#F4F7F9" stroke="#CBD7E1" stroke-width="0.7"/>
-      <text x="109" y="52" text-anchor="middle" font-size="7" font-weight="700" fill="#092234">Kop Surat Resmi (Aturan SIKAP)</text>
-      <text x="109" y="60" text-anchor="middle" font-size="6.4" fill="#535D68">Nota Dinas: Hitam, Tanpa Logo &#183; Surat: Logo KKP</text>
-      <line x1="28" y1="67" x2="190" y2="67" stroke="#14191F" stroke-width="1.6"/>
+      <rect x="28" y="44" width="164" height="22" rx="2.5" fill="#F6F8FA" stroke="#E2E7EE" stroke-width="0.7"/>
+      <text x="110" y="54" text-anchor="middle" font-size="7" font-weight="500" fill="#111827">Kop surat resmi (aturan SIKAP)</text>
+      <text x="110" y="62" text-anchor="middle" font-size="6.2" fill="#6B7280">Nota Dinas tanpa logo · Surat Dinas logo KKP</text>
 
-      <!-- Meta -->
-      <text x="28" y="79" font-size="7" font-weight="600" fill="#14191F">Kepala Naskah:</text>
-      <text x="28" y="89" font-size="6.6" fill="#535D68">Yth. / Dari / Lampiran / Hal / Tanggal</text>
-      <line x1="28" y1="94" x2="190" y2="94" stroke="#94A3B8" stroke-width="0.7"/>
+      <text x="28" y="79" font-size="6.8" font-weight="500" fill="#4B5563">Kepala naskah: Yth. / Dari / Lampiran / Hal</text>
+      <line x1="28" y1="84" x2="192" y2="84" stroke="#E2E7EE" stroke-width="0.7"/>
 
-      <!-- Clean body -->
-      <rect x="28" y="100" width="162" height="38" rx="1.5" fill="#EEF5F8" stroke="#0B4F6C" stroke-width="0.7"/>
-      <text x="35" y="112" font-size="7" font-weight="700" fill="#0B4F6C">Hanya 2 Paragraf Pengantar</text>
-      <text x="35" y="122" font-size="6.5" fill="#3E4752">Menyampaikan laporan terlampir.</text>
-      <text x="35" y="131" font-size="6.5" fill="#3E4752">Nol tabel, grafik, atau daftar angka.</text>
+      <rect x="28" y="90" width="164" height="36" rx="2.5" fill="#F6F8FA" stroke="#D1D9E4" stroke-width="0.7"/>
+      <text x="36" y="103" font-size="7" font-weight="500" fill="#111827">Hanya 2 paragraf pengantar</text>
+      <text x="36" y="113" font-size="6.4" fill="#4B5563">Menyampaikan laporan terlampir.</text>
+      <text x="36" y="122" font-size="6.4" fill="#4B5563">Nol tabel, grafik, atau daftar angka.</text>
 
-      <!-- TTD 1 -->
-      <rect x="92" y="146" width="98" height="36" rx="1.5" fill="#FFFBEB" stroke="#B4761F" stroke-width="0.9"/>
-      <text x="141" y="159" text-anchor="middle" font-size="6.8" font-weight="700" fill="#92400E">Blok TTD #1 (44%/56%)</text>
-      <text x="141" y="169" text-anchor="middle" font-size="6.0" fill="#535D68">Basah 22mm / TTE SRIKANDI</text>
-      <text x="141" y="178" text-anchor="middle" font-size="6.0" fill="#535D68">Nama Regular Tanpa Gelar</text>
-      <text x="28" y="196" font-size="6.5" fill="#535D68">Tembusan (opsional, 12pt)</text>
+      <rect x="92" y="134" width="100" height="36" rx="2.5" fill="#FFFFFF" stroke="#A66B1A" stroke-width="0.85"/>
+      <text x="142" y="147" text-anchor="middle" font-size="6.8" font-weight="500" fill="#111827">Blok TTD #1 (44%/56%)</text>
+      <text x="142" y="156" text-anchor="middle" font-size="6.1" fill="#6B7280">Basah 22 mm / TTE SRIKANDI</text>
+      <text x="142" y="165" text-anchor="middle" font-size="6.1" fill="#6B7280">Nama reguler tanpa gelar</text>
+      <text x="28" y="184" font-size="6.4" fill="#6B7280">Tembusan (opsional, 12 pt)</text>
 
       <!-- Arrow 1 -> 2 -->
-      <line x1="204" y1="109" x2="238" y2="109" stroke="#B4761F" stroke-width="1.8" marker-end="url(#arr-p)"/>
+      <line x1="206" y1="104" x2="238" y2="104" stroke="#A66B1A" stroke-width="1.2" marker-end="url(#arr-p)"/>
 
       <!-- Page 2 Sheet: Lampiran I -->
-      <rect x="244" y="14" width="186" height="190" rx="2" fill="#FFFFFF" stroke="#0B4F6C" stroke-width="1.2"/>
-      <rect x="244" y="14" width="186" height="20" fill="#0B4F6C"/>
-      <text x="337" y="27" text-anchor="middle" font-size="8" font-weight="700" fill="#FFFFFF" letter-spacing="0.5">HALAMAN 2 &#183; LAMPIRAN I</text>
+      <rect x="242" y="14" width="188" height="180" rx="4" fill="#FFFFFF" stroke="#D1D9E4" stroke-width="0.9"/>
+      <line x1="242" y1="36" x2="430" y2="36" stroke="#E2E7EE" stroke-width="0.8"/>
+      <text x="254" y="29" font-size="8" font-weight="600" fill="#111827">Halaman 2 · Lampiran I</text>
 
-      <rect x="330" y="40" width="88" height="22" fill="#F4F7F9" stroke="#CBD7E1" stroke-width="0.7"/>
-      <text x="336" y="50" font-size="6.8" font-weight="600" fill="#14191F">Lampiran I Nota/Surat</text>
-      <text x="336" y="58" font-size="6.3" fill="#535D68">Nomor &amp; Tanggal (44%/56%)</text>
+      <rect x="326" y="44" width="92" height="22" rx="2.5" fill="#F6F8FA" stroke="#E2E7EE" stroke-width="0.7"/>
+      <text x="333" y="54" font-size="6.6" font-weight="500" fill="#111827">Lampiran I Nota/Surat</text>
+      <text x="333" y="62" font-size="6.1" fill="#6B7280">Nomor &amp; tanggal (44%/56%)</text>
 
-      <text x="337" y="75" text-anchor="middle" font-size="7.4" font-weight="700" fill="#092234">ISI LAPORAN SEBENARNYA</text>
-      <rect x="256" y="82" width="162" height="58" rx="1.5" fill="#F4F7F9" stroke="#CBD7E1" stroke-width="0.8"/>
-      <text x="263" y="95" font-size="6.8" fill="#14191F">&#8226; Ringkasan Capaian / Format A&#8211;D</text>
-      <text x="263" y="106" font-size="6.8" fill="#14191F">&#8226; Catatan Pelaksanaan &amp; Temuan</text>
-      <text x="263" y="117" font-size="6.8" fill="#14191F">&#8226; Snapshot Grafik Visual</text>
-      <text x="263" y="128" font-size="6.8" fill="#14191F">&#8226; Tabel Rincian + Baris JUMLAH</text>
+      <text x="254" y="79" font-size="7.2" font-weight="500" fill="#111827">Isi laporan sebenarnya</text>
+      <rect x="254" y="85" width="164" height="54" rx="2.5" fill="#F6F8FA" stroke="#E2E7EE" stroke-width="0.7"/>
+      <text x="262" y="98" font-size="6.6" fill="#374151">• Ringkasan capaian / format A–D</text>
+      <text x="262" y="109" font-size="6.6" fill="#374151">• Catatan pelaksanaan &amp; temuan</text>
+      <text x="262" y="120" font-size="6.6" fill="#374151">• Snapshot grafik visual</text>
+      <text x="262" y="131" font-size="6.6" fill="#374151">• Tabel rincian + baris JUMLAH</text>
 
-      <!-- TTD 2 -->
-      <rect x="330" y="148" width="88" height="36" rx="1.5" fill="#FFFBEB" stroke="#B4761F" stroke-width="0.9"/>
-      <text x="374" y="161" text-anchor="middle" font-size="7" font-weight="700" fill="#92400E">Blok TTD #2 (Wajib)</text>
-      <text x="374" y="171" text-anchor="middle" font-size="6.4" fill="#535D68">Pejabat Penandatangan</text>
-      <text x="374" y="180" text-anchor="middle" font-size="6.4" fill="#535D68">Identik Halaman 1</text>
+      <rect x="326" y="146" width="92" height="36" rx="2.5" fill="#FFFFFF" stroke="#A66B1A" stroke-width="0.85"/>
+      <text x="372" y="159" text-anchor="middle" font-size="6.8" font-weight="500" fill="#111827">Blok TTD #2 (wajib)</text>
+      <text x="372" y="168" text-anchor="middle" font-size="6.1" fill="#6B7280">Pejabat penandatangan</text>
+      <text x="372" y="177" text-anchor="middle" font-size="6.1" fill="#6B7280">identik Halaman 1</text>
 
       <!-- Arrow 2 -> 3 -->
-      <line x1="432" y1="109" x2="466" y2="109" stroke="#B4761F" stroke-width="1.8" marker-end="url(#arr-p)"/>
+      <line x1="432" y1="104" x2="464" y2="104" stroke="#A66B1A" stroke-width="1.2" marker-end="url(#arr-p)"/>
 
       <!-- Page 3 Sheet: Lampiran II+ Landscape -->
-      <rect x="472" y="34" width="192" height="150" rx="2" fill="#FFFFFF" stroke="#535D68" stroke-width="1.1"/>
-      <rect x="472" y="34" width="192" height="20" fill="#3E4752"/>
-      <text x="568" y="47" text-anchor="middle" font-size="7.8" font-weight="700" fill="#FFFFFF" letter-spacing="0.4">LAMPIRAN II+ &#183; LANSKAP OTOMATIS</text>
+      <rect x="468" y="34" width="196" height="142" rx="4" fill="#FFFFFF" stroke="#D1D9E4" stroke-width="0.9"/>
+      <line x1="468" y1="56" x2="664" y2="56" stroke="#E2E7EE" stroke-width="0.8"/>
+      <text x="480" y="49" font-size="8" font-weight="600" fill="#111827">Lampiran II+ · Lanskap otomatis</text>
 
-      <rect x="572" y="60" width="82" height="20" fill="#F4F7F9" stroke="#CBD7E1" stroke-width="0.7"/>
-      <text x="577" y="69" font-size="6.5" font-weight="600" fill="#14191F">Lampiran II (62%/38%)</text>
-      <text x="577" y="77" font-size="6.1" fill="#535D68">Nomor &amp; Tanggal</text>
+      <rect x="568" y="62" width="84" height="20" rx="2.5" fill="#F6F8FA" stroke="#E2E7EE" stroke-width="0.7"/>
+      <text x="574" y="71" font-size="6.4" font-weight="500" fill="#111827">Lampiran II (62%/38%)</text>
+      <text x="574" y="79" font-size="6.0" fill="#6B7280">Nomor &amp; tanggal</text>
 
-      <rect x="484" y="86" width="170" height="46" rx="1.5" fill="#F4F7F9" stroke="#CBD7E1" stroke-width="0.8"/>
-      <text x="492" y="99" font-size="6.8" font-weight="700" fill="#092234">Tabel Lebar (&gt;= 7 Kolom / &gt; 15 Baris)</text>
-      <text x="492" y="110" font-size="6.5" fill="#3E4752">Otomatis A4/F4 Lanskap, kolom No.,</text>
-      <text x="492" y="120" font-size="6.5" fill="#3E4752">thead berulang tiap halaman, &amp; JUMLAH.</text>
+      <rect x="480" y="88" width="172" height="44" rx="2.5" fill="#F6F8FA" stroke="#E2E7EE" stroke-width="0.7"/>
+      <text x="488" y="101" font-size="6.8" font-weight="500" fill="#111827">Tabel lebar (&gt;= 7 kolom / &gt; 15 baris)</text>
+      <text x="488" y="112" font-size="6.4" fill="#4B5563">Otomatis A4/F4 lanskap, kolom No.,</text>
+      <text x="488" y="122" font-size="6.4" fill="#4B5563">header tabel berulang, dan JUMLAH.</text>
 
-      <rect x="572" y="139" width="82" height="34" rx="1.5" fill="#FFFBEB" stroke="#B4761F" stroke-width="0.9"/>
-      <text x="613" y="152" text-anchor="middle" font-size="6.8" font-weight="700" fill="#92400E">Blok TTD Lagi</text>
-      <text x="613" y="162" text-anchor="middle" font-size="6.2" fill="#535D68">Ditutup TTD di setiap</text>
-      <text x="613" y="170" text-anchor="middle" font-size="6.2" fill="#535D68">berkas lampiran</text>
+      <rect x="568" y="138" width="84" height="30" rx="2.5" fill="#FFFFFF" stroke="#A66B1A" stroke-width="0.85"/>
+      <text x="610" y="150" text-anchor="middle" font-size="6.7" font-weight="500" fill="#111827">Blok TTD lagi</text>
+      <text x="610" y="160" text-anchor="middle" font-size="6.0" fill="#6B7280">Ditutup TTD tiap lampiran</text>
     </g>
   </svg>
 </div>`;
