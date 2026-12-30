@@ -144,6 +144,88 @@ async function prebakeCoverPhoto(browser, rawPhotoDataUri) {
   }
 }
 
+/**
+ * Pre-bake pola naval minimalis khusus halaman isi (berbeda dari cover):
+ * kisi rhumb-diamond 45°/135° & titik sounding halus di pojok kiri atas (52 mm x 52 mm),
+ * memudar mulus secara radial ke putih murni (#FFFFFF) dengan opasitas sangat rendah.
+ */
+async function prebakeInteriorCornerPattern(browser) {
+  const page = await browser.newPage({ viewport: { width: 640, height: 640 } });
+  try {
+    return await page.evaluate(() => {
+      const S = 620; // ~303 DPI untuk area 52mm x 52mm
+      const canvas = document.createElement('canvas');
+      canvas.width = S;
+      canvas.height = S;
+      const ctx = canvas.getContext('2d');
+
+      // Render pattern onto an offscreen canvas first, then apply silky radial fade over #FFFFFF
+      const pat = document.createElement('canvas');
+      pat.width = S;
+      pat.height = S;
+      const pctx = pat.getContext('2d');
+
+      // 1. Fine 45-degree nautical rhumb / bearing lines (distinct from cover's wave/compass)
+      const step = 44; // ~3.7mm
+      pctx.strokeStyle = 'rgba(11, 34, 57, 0.13)';
+      pctx.lineWidth = 1.1;
+      for (let d = -S; d <= S * 2; d += step) {
+        pctx.beginPath();
+        pctx.moveTo(0, d);
+        pctx.lineTo(d, 0);
+        pctx.stroke();
+      }
+
+      // 2. Wider orthogonal 135-degree rhumb diagonals forming clean minimalist naval diamonds
+      const step2 = step * 2;
+      pctx.strokeStyle = 'rgba(11, 34, 57, 0.085)';
+      pctx.lineWidth = 1.0;
+      for (let d = -S; d <= S; d += step2) {
+        pctx.beginPath();
+        pctx.moveTo(0, d);
+        pctx.lineTo(S, d + S);
+        pctx.stroke();
+      }
+
+      // 3. Minimalist nautical sounding dots & subtle brass cardinal accent at rhumb intersections
+      for (let k1 = 0; k1 <= 16; k1++) {
+        for (let k2 = -8; k2 <= 8; k2++) {
+          const s1 = k1 * step;
+          const s2 = k2 * step2;
+          const x = (s1 - s2) / 2;
+          const y = (s1 + s2) / 2;
+          if (x < 6 || y < 6 || x > S - 6 || y > S - 6) continue;
+          const isBrass = (k1 % 4 === 2 && Math.abs(k2) % 2 === 0);
+          pctx.beginPath();
+          pctx.arc(x, y, isBrass ? 2.5 : 1.7, 0, Math.PI * 2);
+          pctx.fillStyle = isBrass ? 'rgba(180, 118, 31, 0.28)' : 'rgba(11, 34, 57, 0.17)';
+          pctx.fill();
+        }
+      }
+
+      // 4. Apply smooth radial alpha mask (fades to 0 well before 52mm edges -> zero hard border)
+      pctx.globalCompositeOperation = 'destination-in';
+      const mask = pctx.createRadialGradient(0, 0, 18, 0, 0, S * 0.88);
+      mask.addColorStop(0.0, 'rgba(0, 0, 0, 0.92)');
+      mask.addColorStop(0.32, 'rgba(0, 0, 0, 0.65)');
+      mask.addColorStop(0.62, 'rgba(0, 0, 0, 0.24)');
+      mask.addColorStop(0.84, 'rgba(0, 0, 0, 0.04)');
+      mask.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+      pctx.fillStyle = mask;
+      pctx.fillRect(0, 0, S, S);
+
+      // Composite onto opaque pure white #FFFFFF (zero alpha soft-mask artifacts in PDF)
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, S, S);
+      ctx.drawImage(pat, 0, 0);
+
+      return canvas.toDataURL('image/jpeg', 0.95);
+    });
+  } finally {
+    await page.close();
+  }
+}
+
 function prepareSections(rawSections) {
   const tocChapters = [];
   const tablesList = [];
@@ -607,11 +689,26 @@ ${buildFontsHead()}
 // =============================================================================
 // 2. FRONT MATTER CSS & HTML — 3 Spacious Pages (i Daftar Isi, ii Daftar Tabel, iii Daftar Gambar)
 // =============================================================================
-const FRONT_CSS = `
+function buildFrontCss(cornerPatternUri) {
+  return `
   ${SHARED_CSS}
   @page {
     size: A4 portrait;
     margin: 22mm 20mm 22mm 20mm;
+    @top-left-corner {
+      content: "";
+      background-image: url("${cornerPatternUri}");
+      background-size: 52mm 52mm;
+      background-position: 0 0;
+      background-repeat: no-repeat;
+    }
+    @left-top {
+      content: "";
+      background-image: url("${cornerPatternUri}");
+      background-size: 52mm 52mm;
+      background-position: 0 -22mm;
+      background-repeat: no-repeat;
+    }
     @top-left {
       content: "Buku Panduan Pengguna Radar POA";
       font-family: 'Public Sans', 'Noto Sans', sans-serif;
@@ -621,6 +718,10 @@ const FRONT_CSS = `
       padding-bottom: 2.5mm;
       margin-bottom: 6mm;
       vertical-align: bottom;
+      background-image: url("${cornerPatternUri}");
+      background-size: 52mm 52mm;
+      background-position: -20mm 0;
+      background-repeat: no-repeat;
     }
     @top-right {
       content: "Edisi 2026, Versi 1.0";
@@ -653,6 +754,19 @@ const FRONT_CSS = `
       min-width: 14mm;
       text-align: right;
     }
+  }
+  .page-corner-feather {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 32mm;
+    height: 30mm;
+    background-image: url("${cornerPatternUri}");
+    background-size: 52mm 52mm;
+    background-position: -20mm -22mm;
+    background-repeat: no-repeat;
+    pointer-events: none;
+    z-index: -1;
   }
 
   .fm-break { page-break-before: always; break-before: page; }
@@ -778,8 +892,9 @@ const FRONT_CSS = `
     padding: 0.95mm 0;
   }
 `;
+}
 
-function buildFrontMatterHtml(tocChapters, tablesList, figuresList, pageMap) {
+function buildFrontMatterHtml(tocChapters, tablesList, figuresList, pageMap, cornerPatternUri) {
   const pg = (anchor) => (pageMap && pageMap[anchor] ? String(pageMap[anchor]) : '00');
 
   const tocHtml = tocChapters.map((ch) => {
@@ -825,9 +940,10 @@ function buildFrontMatterHtml(tocChapters, tablesList, figuresList, pageMap) {
 <head>
 <meta charset="utf-8">
 ${buildFontsHead()}
-<style>${FRONT_CSS}</style>
+<style>${buildFrontCss(cornerPatternUri)}</style>
 </head>
 <body>
+  <div class="page-corner-feather" aria-hidden="true"></div>
   <section>
     <h1 class="fm-title"><span class="fm-tick"></span>Daftar Isi</h1>
     <div class="fm-rule"></div>
@@ -852,7 +968,7 @@ ${buildFontsHead()}
 // =============================================================================
 // 3. BODY + BACK COVER CSS & HTML — Airy, Crisp, Uncluttered Monograph
 // =============================================================================
-function buildBodyAndBackCoverHtml(crestUri, processedSections, isPass1) {
+function buildBodyAndBackCoverHtml(crestUri, processedSections, isPass1, cornerPatternUri) {
   const chaptersHtml = processedSections.map((sec) => `
     <article class="chapter ${sec.pageBreakBefore ? 'ch-break' : ''}" id="ch-${sec.id}">
       <h2 class="ch-heading">
@@ -915,6 +1031,20 @@ ${buildFontsHead()}
   @page {
     size: A4 portrait;
     margin: 22mm 20mm 22mm 20mm;
+    @top-left-corner {
+      content: "";
+      background-image: url("${cornerPatternUri}");
+      background-size: 52mm 52mm;
+      background-position: 0 0;
+      background-repeat: no-repeat;
+    }
+    @left-top {
+      content: "";
+      background-image: url("${cornerPatternUri}");
+      background-size: 52mm 52mm;
+      background-position: 0 -22mm;
+      background-repeat: no-repeat;
+    }
     @top-left {
       content: "Buku Panduan Pengguna Radar POA";
       font-family: 'Public Sans', 'Noto Sans', sans-serif;
@@ -924,6 +1054,10 @@ ${buildFontsHead()}
       padding-bottom: 2.5mm;
       margin-bottom: 6mm;
       vertical-align: bottom;
+      background-image: url("${cornerPatternUri}");
+      background-size: 52mm 52mm;
+      background-position: -20mm 0;
+      background-repeat: no-repeat;
     }
     @top-right {
       content: "Edisi 2026, Versi 1.0";
@@ -961,10 +1095,26 @@ ${buildFontsHead()}
   @page backcover {
     size: A4 portrait;
     margin: 0;
-    @top-left { content: none; border: none; }
+    @top-left-corner { content: none; background: none; }
+    @left-top { content: none; background: none; }
+    @top-left { content: none; border: none; background: none; }
     @top-right { content: none; border: none; }
     @bottom-left { content: none; border: none; }
     @bottom-right { content: none; border: none; }
+  }
+
+  .page-corner-feather {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 32mm;
+    height: 30mm;
+    background-image: url("${cornerPatternUri}");
+    background-size: 52mm 52mm;
+    background-position: -20mm -22mm;
+    background-repeat: no-repeat;
+    pointer-events: none;
+    z-index: -1;
   }
 
   body {
@@ -1208,6 +1358,7 @@ ${buildFontsHead()}
     page-break-before: always;
     break-before: page;
     position: relative;
+    z-index: 10;
     width: 210mm;
     height: 297mm;
     background: var(--navy);
@@ -1295,6 +1446,7 @@ ${buildFontsHead()}
 </style>
 </head>
 <body>
+  <div class="page-corner-feather" aria-hidden="true"></div>
   ${chaptersHtml}
   ${backCoverHtml}
 </body>
@@ -1341,8 +1493,9 @@ async function renderHtmlToPdf(browser, html, destPath) {
 
   try {
     const bakedPhotoUri = await prebakeCoverPhoto(browser, rawPhotoUri);
+    const cornerPatternUri = await prebakeInteriorCornerPattern(browser);
 
-    const pass1Html = buildBodyAndBackCoverHtml(crestUri, processed, true);
+    const pass1Html = buildBodyAndBackCoverHtml(crestUri, processed, true, cornerPatternUri);
     await renderHtmlToPdf(browser, pass1Html, tmpBodyPass1);
     const { map: pageMap, totalPages: bodyPages } = extractAnchorPages(tmpBodyPass1);
 
@@ -1359,8 +1512,8 @@ async function renderHtmlToPdf(browser, html, destPath) {
     console.log(`[BUILD] Pass 1 selesai: ${bodyPages} halaman isi, 0 anchor hilang.`);
 
     const coverHtml = buildCoverHtml(crestUri, bakedPhotoUri, backShotUri, frontShotUri);
-    const frontHtml = buildFrontMatterHtml(tocChapters, tablesList, figuresList, pageMap);
-    const pass2Html = buildBodyAndBackCoverHtml(crestUri, processed, false);
+    const frontHtml = buildFrontMatterHtml(tocChapters, tablesList, figuresList, pageMap, cornerPatternUri);
+    const pass2Html = buildBodyAndBackCoverHtml(crestUri, processed, false, cornerPatternUri);
 
     await renderHtmlToPdf(browser, coverHtml, tmpCover);
     await renderHtmlToPdf(browser, frontHtml, tmpFront);
