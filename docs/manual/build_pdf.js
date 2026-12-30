@@ -289,6 +289,7 @@ ${buildFontsHead()}
 
   /* Left dark panel: 88mm Deep Admiralty #0B2239 */
   .cover-left {
+    position: relative;
     width: 88mm;
     height: 297mm;
     background: var(--navy);
@@ -298,6 +299,19 @@ ${buildFontsHead()}
     flex-direction: column;
     justify-content: space-between;
     flex-shrink: 0;
+    overflow: hidden;
+  }
+  .naval-pattern {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .cover-left > *:not(.naval-pattern) {
+    position: relative;
+    z-index: 2;
   }
 
   .cover-inst {
@@ -457,6 +471,92 @@ ${buildFontsHead()}
 <body>
   <div class="cover">
     <aside class="cover-left">
+      <!-- Minimalist naval hydrographic chart & compass-arc pattern -->
+      <svg class="naval-pattern" viewBox="0 0 332 1122" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <!-- Repeating fine nautical chart crosshair & rhumb-line tile -->
+          <pattern id="naval-chart-tile" width="56" height="56" patternUnits="userSpaceOnUse">
+            <path d="M 28 24.5 L 28 31.5 M 24.5 28 L 31.5 28" stroke="#FFFFFF" stroke-opacity="0.085" stroke-width="0.7"/>
+            <path d="M 0 56 L 56 0" stroke="#FFFFFF" stroke-opacity="0.028" stroke-width="0.6"/>
+            <circle cx="0" cy="0" r="0.9" fill="#FFFFFF" fill-opacity="0.08"/>
+            <circle cx="56" cy="0" r="0.9" fill="#FFFFFF" fill-opacity="0.08"/>
+            <circle cx="0" cy="56" r="0.9" fill="#FFFFFF" fill-opacity="0.08"/>
+            <circle cx="56" cy="56" r="0.9" fill="#FFFFFF" fill-opacity="0.08"/>
+          </pattern>
+        </defs>
+
+        <!-- Base minimalist naval coordinate field -->
+        <rect x="0" y="0" width="332" height="1122" fill="url(#naval-chart-tile)"/>
+
+        <!-- Precision meridian bearing ticks along the right edge beside the vertical brass line -->
+        <g stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="0.75">
+          <line x1="322" y1="80" x2="332" y2="80"/>
+          <line x1="326" y1="120" x2="332" y2="120"/>
+          <line x1="322" y1="160" x2="332" y2="160"/>
+          <line x1="326" y1="200" x2="332" y2="200"/>
+          <line x1="322" y1="240" x2="332" y2="240"/>
+          <line x1="326" y1="280" x2="332" y2="280"/>
+          <line x1="322" y1="320" x2="332" y2="320"/>
+          <line x1="326" y1="360" x2="332" y2="360"/>
+          <line x1="322" y1="400" x2="332" y2="400"/>
+          <line x1="326" y1="440" x2="332" y2="440"/>
+          <line x1="322" y1="480" x2="332" y2="480"/>
+          <line x1="326" y1="520" x2="332" y2="520"/>
+          <line x1="322" y1="560" x2="332" y2="560"/>
+          <line x1="326" y1="600" x2="332" y2="600"/>
+          <line x1="322" y1="640" x2="332" y2="640"/>
+          <line x1="326" y1="680" x2="332" y2="680"/>
+          <line x1="322" y1="720" x2="332" y2="720"/>
+          <line x1="326" y1="760" x2="332" y2="760"/>
+          <line x1="322" y1="800" x2="332" y2="800"/>
+          <line x1="326" y1="840" x2="332" y2="840"/>
+          <line x1="322" y1="880" x2="332" y2="880"/>
+          <line x1="326" y1="920" x2="332" y2="920"/>
+          <line x1="322" y1="960" x2="332" y2="960"/>
+          <line x1="326" y1="1000" x2="332" y2="1000"/>
+          <line x1="322" y1="1040" x2="332" y2="1040"/>
+        </g>
+
+        <!-- Minimalist naval compass-rose arc geometry anchored at bottom-left -->
+        <g fill="none" stroke="#FFFFFF">
+          <circle cx="24" cy="905" r="142" stroke-opacity="0.09" stroke-width="0.9"/>
+          <circle cx="24" cy="905" r="196" stroke-opacity="0.075" stroke-width="0.85" stroke-dasharray="3,6"/>
+          <circle cx="24" cy="905" r="252" stroke-opacity="0.06" stroke-width="0.8"/>
+          <!-- Clean cardinal bearing rays -->
+          <line x1="24" y1="709" x2="24" y2="1101" stroke-opacity="0.08" stroke-width="0.7"/>
+          <line x1="-20" y1="905" x2="276" y2="905" stroke-opacity="0.08" stroke-width="0.7"/>
+          <line x1="24" y1="905" x2="202" y2="727" stroke-opacity="0.065" stroke-width="0.7"/>
+          <line x1="24" y1="905" x2="202" y2="1083" stroke-opacity="0.065" stroke-width="0.7"/>
+          <!-- Fine 15-degree tick marks on compass ring r=142 -->
+          <g stroke-opacity="0.16" stroke-width="0.8">
+            <line x1="24" y1="758" x2="24" y2="768"/>
+            <line x1="60.7" y1="767.8" x2="58.1" y2="777.5"/>
+            <line x1="95" y1="782" x2="90" y2="790.7"/>
+            <line x1="124.4" y1="804.6" x2="117.3" y2="811.7"/>
+            <line x1="147" y1="834" x2="138.3" y2="839"/>
+            <line x1="161.2" y1="868.3" x2="151.5" y2="870.9"/>
+            <line x1="166" y1="905" x2="156" y2="905"/>
+            <line x1="161.2" y1="941.7" x2="151.5" y2="939.1"/>
+            <line x1="147" y1="976" x2="138.3" y2="971"/>
+            <line x1="124.4" y1="1005.4" x2="117.3" y2="998.3"/>
+          </g>
+        </g>
+
+        <!-- Minimalist hydrographic wave-contour lines sweeping calmly across upper-mid zone -->
+        <g fill="none" stroke="#FFFFFF" stroke-opacity="0.065" stroke-width="0.85">
+          <path d="M -20 228 C 72 204, 152 252, 238 228 C 280 216, 310 212, 344 222"/>
+          <path d="M -20 250 C 72 226, 152 274, 238 250 C 280 238, 310 234, 344 244"/>
+          <path d="M -20 272 C 72 248, 152 296, 238 272 C 280 260, 310 256, 344 266"/>
+        </g>
+
+        <!-- Quiet Maritime Brass micro-reticle accents (2 subtle nautical waypoints) -->
+        <g stroke="#DFAD5C" stroke-opacity="0.34" stroke-width="0.85" fill="none">
+          <circle cx="24" cy="905" r="4"/>
+          <circle cx="166" cy="905" r="2.2" fill="#DFAD5C" fill-opacity="0.34"/>
+          <path d="M 275 232 L 285 232 M 280 227 L 280 237"/>
+        </g>
+      </svg>
+
       <div class="cover-inst">
         <img class="cover-crest" src="${crestUri}" alt="Logo Ditjen PSDKP">
         <div class="cover-inst-txt">
@@ -769,6 +869,23 @@ function buildBodyAndBackCoverHtml(crestUri, processedSections, isPass1) {
 
   const backCoverHtml = isPass1 ? '' : `
     <section class="backcover">
+      <svg class="bc-pattern" viewBox="0 0 794 1122" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <pattern id="bc-naval-tile" width="64" height="64" patternUnits="userSpaceOnUse">
+            <path d="M 32 28.5 L 32 35.5 M 28.5 32 L 35.5 32" stroke="#FFFFFF" stroke-opacity="0.065" stroke-width="0.7"/>
+          </pattern>
+        </defs>
+        <rect x="0" y="0" width="794" height="1122" fill="url(#bc-naval-tile)"/>
+        <g fill="none" stroke="#FFFFFF">
+          <circle cx="715" cy="960" r="190" stroke-opacity="0.07" stroke-width="0.9"/>
+          <circle cx="715" cy="960" r="270" stroke-opacity="0.055" stroke-width="0.85" stroke-dasharray="3,6"/>
+          <circle cx="715" cy="960" r="350" stroke-opacity="0.045" stroke-width="0.8"/>
+        </g>
+        <g fill="none" stroke="#FFFFFF" stroke-opacity="0.055" stroke-width="0.85">
+          <path d="M 60 220 C 240 190, 420 250, 600 220 C 680 206, 745 204, 810 218"/>
+          <path d="M 60 244 C 240 214, 420 274, 600 244 C 680 230, 745 228, 810 242"/>
+        </g>
+      </svg>
       <div class="bc-vline" aria-hidden="true"></div>
       <div class="bc-inner">
         <div></div>
@@ -1104,8 +1221,19 @@ ${buildFontsHead()}
     bottom: 0;
     width: 3pt;
     background: var(--brass);
+    z-index: 3;
+  }
+  .bc-pattern {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
   }
   .bc-inner {
+    position: relative;
+    z-index: 2;
     height: 297mm;
     padding: 24mm 24mm 20mm 32mm;
     display: flex;
