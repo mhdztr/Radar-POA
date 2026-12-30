@@ -26,6 +26,7 @@ assets/**
 skills/**
 
 # Pengujian Unit Lokal & Script Linter Node.js
+docs/**
 tests/**
 *.test.js
 **/*.test.js
