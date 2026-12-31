@@ -903,7 +903,7 @@ async function inspectPage(page, name) {
 
     // ── 3. Authenticated Desktop Overview (1440x900) ──
     await page.fill('#login-email', 'direktur.poa@kkp.go.id');
-    await page.fill('#login-password', 'RadarPOA2026!');
+    await page.fill('#login-password', 'demo-fixture-input');
     await page.click('#btn-login');
     await page.waitForSelector('#app-wrapper:not(.n-hidden)', { timeout: 10000 });
     await page.waitForSelector('#ov-exec-body tr', { timeout: 10000 }).catch(() => { });
@@ -1033,7 +1033,7 @@ async function inspectPage(page, name) {
 
     // ── 4. Authenticated Mobile Overview + Dock Overflow Sheet ──
     await mPage.fill('#login-email', 'direktur.poa@kkp.go.id');
-    await mPage.fill('#login-password', 'RadarPOA2026!');
+    await mPage.fill('#login-password', 'demo-fixture-input');
     await mPage.click('#btn-login');
     await mPage.waitForSelector('#app-wrapper:not(.n-hidden)', { timeout: 10000 });
     await mPage.waitForSelector('#ov-exec-body tr', { timeout: 10000 }).catch(() => { });

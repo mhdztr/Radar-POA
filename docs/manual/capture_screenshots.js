@@ -740,7 +740,7 @@ function resolveChromiumPath() {
     });
     await page.waitForSelector('#login-email', { timeout: 6000 });
     await page.fill('#login-email', 'direktur.poa@kkp.go.id');
-    await page.fill('#login-password', 'RadarPOA2026!');
+    await page.fill('#login-password', 'demo-fixture-input');
     await page.click('#btn-login');
     await page.waitForSelector('#app-wrapper:not(.n-hidden)', { timeout: 10000 });
     await page.waitForSelector('#ov-map .ship-svg-wrap', { timeout: 10000 });
@@ -804,7 +804,7 @@ function resolveChromiumPath() {
     await mPage.goto(url, { waitUntil: 'domcontentloaded' });
     await mPage.waitForSelector('#login-email', { timeout: 10000 });
     await mPage.fill('#login-email', 'direktur.poa@kkp.go.id');
-    await mPage.fill('#login-password', 'RadarPOA2026!');
+    await mPage.fill('#login-password', 'demo-fixture-input');
     await mPage.click('#btn-login');
     await mPage.waitForSelector('#app-wrapper:not(.n-hidden)', { timeout: 10000 });
     await mPage.waitForSelector('#ov-map .ship-svg-wrap', { timeout: 10000 });

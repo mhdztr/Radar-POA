@@ -1,7 +1,7 @@
 /**
  * tests/iku_external.test.js
  * Verifikasi Integrasi Multi-Tahun Read-Write Google Sheet IKU Level 2
- * `RadarPOA — Capaian Kinerja IKU` (`1xftrRTAxTiWCPXMGKkYk-PMFhamoih9BV6Mued9Sf-o`)
+ * `RadarPOA — Capaian Kinerja IKU` (`TEST_IKU_SS_ID_001`)
  * serta fallback baca-saja file .xlsx (`capaian_kinerja_2026_latest.xlsx`):
  *   1. Native Google Sheet read-write (`IKU 2026`), 17 IKU, auto TW3, tercapaiCount (7,10,7,0), nol Date
  *   2. Tambah & edit IKU baru untuk 2027 (auto-create tab `IKU 2027`, target opsional TW I–IV) + input realisasi langsung ke sheet
@@ -19,8 +19,8 @@ const { execFileSync } = require('node:child_process');
 const { chromium } = require('/home/pinefeast/node_modules/playwright');
 
 const ROOT = path.resolve(__dirname, '..');
-const LATEST_IKU_XLSX = '/home/pinefeast/.gemini/antigravity/brain/1845d250-7e3f-43ed-8390-3176cb518add/scratch/capaian_kinerja_2026_latest.xlsx';
-const CLEAN_IKU_SS_ID = '1xftrRTAxTiWCPXMGKkYk-PMFhamoih9BV6Mued9Sf-o';
+const LATEST_IKU_XLSX = process.env.TEST_IKU_XLSX || '';
+const CLEAN_IKU_SS_ID = 'TEST_IKU_SS_ID_001';
 const CLEAN_IKU_GID = 202602;
 const CLEAN_IKU_TITLE = 'RadarPOA — Capaian Kinerja IKU';
 
@@ -509,8 +509,10 @@ test('4. AdminService satellite status IKU_SS_ID, NDPrint bebas raw token, & aut
   assert.equal(/\b[A-Z]{2,}_[A-Z0-9_]+\b/.test(htmlOut.replace(/style="[^"]*"/g, '')), false);
 
   // Auto-migration from legacy ID
-  const LEGACY_ID = '1eC4pYxFfACznqNEsyGT9Br63SnrGrrYp';
+  const LEGACY_ID = 'TEST_LEGACY_IKU_SS_ID_001';
   const sbMig = createExternalIkuSandbox({ mode: 'gsheet' });
+  sbMig.vm.DEFAULT_IKU_SS_ID = CLEAN_IKU_SS_ID;
+  sbMig.vm.LEGACY_IKU_SS_IDS = [LEGACY_ID];
   sbMig.propsStore.set('IKU_SS_ID', LEGACY_ID);
   sbMig.cacheStore.set('IKU_EXT_V1_' + LEGACY_ID, JSON.stringify({ fileId: LEGACY_ID, rows: [] }));
   const resMig = sbMig.vm.iku_getDashboard('TOK-DIR', { tahun: 2026 });

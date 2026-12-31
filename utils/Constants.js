@@ -17,11 +17,12 @@ var SS_NAME = {
   OPERASI: 'RadarPOA_Operasi_DB'
 };
 
-var DEFAULT_OPERASI_SS_ID = '1CNpDiiOxG-56Tf6hzU3LiOI-oSoOoDvgV4UW06ilApM';
-var DEFAULT_IKU_SS_ID = '1xftrRTAxTiWCPXMGKkYk-PMFhamoih9BV6Mued9Sf-o';
+// Dikonfigurasi melalui Script Properties (OPERASI_SS_ID & IKU_SS_ID) atau Admin -> Sumber Data Unit
+var DEFAULT_OPERASI_SS_ID = '';
+var DEFAULT_IKU_SS_ID = '';
 var DEFAULT_IKU_SHEET_NAME = 'IKU 2026';
 var DEFAULT_IKU_GID = '202602';
-var LEGACY_IKU_SS_IDS = ['1eC4pYxFfACznqNEsyGT9Br63SnrGrrYp'];
+var LEGACY_IKU_SS_IDS = [];
 
 var SHEET_OPERASI = {
   DATA_KAPAL: 'DATA_KAPAL',

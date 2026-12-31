@@ -18,7 +18,7 @@ const { execFileSync } = require('node:child_process');
 const { chromium } = require('/home/pinefeast/node_modules/playwright');
 
 const ROOT = path.resolve(__dirname, '..');
-const XLSX_PATH = '/home/pinefeast/.gemini/antigravity/brain/1845d250-7e3f-43ed-8390-3176cb518add/.user_uploaded/media_1796617044335_637428ed.xlsx';
+const XLSX_PATH = process.env.TEST_ARMADA_XLSX || '';
 
 function extractRealWorkbookPayload() {
   const pyCode = `

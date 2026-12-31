@@ -12,9 +12,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
+const TEST_PWD = 'fixture-' + crypto.randomBytes(6).toString('hex');
 
 function createGasSandbox() {
-  const propsStore = new Map();
+  const propsStore = new Map([['INIT_DEFAULT_PASSWORD', TEST_PWD]]);
   const cacheStore = new Map();
   const spreadsheets = new Map();
   const logs = [];
@@ -221,7 +222,7 @@ function login(sb, email, password) {
 test('applyFormalSheetFormatting formats headers, zebra rows, row heights, & column formats across 4 core sheets', () => {
   const sb = createGasSandbox();
   sb.setup_seedSuperadmin();
-  const tokSA = login(sb, 'superadmin@radarpoa.go.id', 'SuperAdmin2026!');
+  const tokSA = login(sb, 'superadmin@radarpoa.go.id', TEST_PWD);
 
   sb.kegiatanDirektorat_submit(tokSA, {
     judul: 'Rakor Format Sheet Formal', tanggal: '2026-06-14', deskripsi: 'Cek styling 4 sheet inti.'

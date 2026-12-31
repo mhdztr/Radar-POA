@@ -57,7 +57,7 @@ Konsekuensi desain ini: tidak ada form input operasional teknis di Radar POA. Sa
 
 | Item | Nilai |
 | --- | --- |
-| Script ID (Google Apps Script) | `1qLwCu-2tmCuA8_ICOI8SpystzSP25rGyVftvEPKwFS65K-bnBareyFY4` |
+| Script ID (Google Apps Script) | Dikonfigurasi di `.clasp.json` lokal (tidak di-commit) |
 | Repositori | https://github.com/mhdztr/Radar-POA |
 | Spreadsheet basis data | `RadarPOA_Pusat_DB` (dibuat otomatis via `ensurePusatSpreadsheet()` / `setup_seedSuperadmin()`) |
 | Folder bukti (Drive) | `POA_Evidence_Pusat` |

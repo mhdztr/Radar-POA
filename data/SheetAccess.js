@@ -280,6 +280,19 @@ function _autoCreateMasterSheet(ss, sheetName) {
  * @param {GoogleAppsScript.Spreadsheet.Sheet} usersSheet
  * @param {boolean} [forceResetDefault=false]
  */
+function _resolveBootstrapPassword(propKey) {
+  try {
+    if (typeof PropertiesService !== 'undefined') {
+      var props = PropertiesService.getScriptProperties();
+      var val = String(props.getProperty(propKey) || props.getProperty('INIT_DEFAULT_PASSWORD') || '').trim();
+      if (val) return val;
+    }
+  } catch (e) {}
+  return (typeof Utilities !== 'undefined' && typeof Utilities.getUuid === 'function')
+    ? ('Init-' + Utilities.getUuid().slice(0, 12))
+    : ('Init-' + Math.random().toString(36).slice(2, 14));
+}
+
 function _ensureSuperadminSeeded(usersSheet, forceResetDefault) {
   try {
     if (!usersSheet) return;
@@ -334,7 +347,7 @@ function _ensureSuperadminSeeded(usersSheet, forceResetDefault) {
         usersSheet.getRange(superadminRowIdx, statusIdx + 1).setValue(USER_STATUS.APPROVED);
       }
       if ((!currPwd || forceResetDefault) && pwdIdx !== -1) {
-        usersSheet.getRange(superadminRowIdx, pwdIdx + 1).setValue(hashPassword('SuperAdmin2026!'));
+        usersSheet.getRange(superadminRowIdx, pwdIdx + 1).setValue(hashPassword(_resolveBootstrapPassword('INIT_SUPERADMIN_PASSWORD')));
       }
     }
 
@@ -345,7 +358,7 @@ function _ensureSuperadminSeeded(usersSheet, forceResetDefault) {
         'Nama': 'Super Administrator Radar POA',
         'Email': 'superadmin@radarpoa.go.id',
         'NIP': '198501012010011001',
-        'PasswordHash': hashPassword('SuperAdmin2026!'),
+        'PasswordHash': hashPassword(_resolveBootstrapPassword('INIT_SUPERADMIN_PASSWORD')),
         'DivisiID': '',
         'Role': ROLE.SUPERADMIN,
         'Status': USER_STATUS.APPROVED,
@@ -358,7 +371,7 @@ function _ensureSuperadminSeeded(usersSheet, forceResetDefault) {
         'Nama': 'Direktur Pengendalian Operasi Armada',
         'Email': 'direktur.poa@kkp.go.id',
         'NIP': '197504102000031001',
-        'PasswordHash': hashPassword('DirekturPOA2026!'),
+        'PasswordHash': hashPassword(_resolveBootstrapPassword('INIT_DIREKTUR_PASSWORD')),
         'DivisiID': '',
         'Role': ROLE.DIREKTUR,
         'Status': USER_STATUS.APPROVED,
@@ -371,7 +384,7 @@ function _ensureSuperadminSeeded(usersSheet, forceResetDefault) {
         'Nama': 'Kepala Divisi Operasi Armada',
         'Email': 'kadiv.poa@kkp.go.id',
         'NIP': '198005122005011002',
-        'PasswordHash': hashPassword('KadivPOA2026!'),
+        'PasswordHash': hashPassword(_resolveBootstrapPassword('INIT_KADIV_PASSWORD')),
         'DivisiID': 'DIV-OPS',
         'Role': ROLE.KADIV,
         'Status': USER_STATUS.APPROVED,
@@ -384,7 +397,7 @@ function _ensureSuperadminSeeded(usersSheet, forceResetDefault) {
         'Nama': 'Staf Pelaksana POA',
         'Email': 'staf.poa@kkp.go.id',
         'NIP': '199203152018021003',
-        'PasswordHash': hashPassword('StafPOA2026!'),
+        'PasswordHash': hashPassword(_resolveBootstrapPassword('INIT_STAF_PASSWORD')),
         'DivisiID': 'DIV-OPS',
         'Role': ROLE.STAF,
         'Status': USER_STATUS.APPROVED,

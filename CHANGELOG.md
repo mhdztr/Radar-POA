@@ -4,7 +4,7 @@
 **Status:** Selesai
 
 **Pencapaian:**
-- Menghubungkan spreadsheet sumber Operasi (`OPERASI_SS_ID` dengan ID bawaan `1CNpDiiOxG-56Tf6hzU3LiOI-oSoOoDvgV4UW06ilApM`, fallback Drive auto-discovery, & kontrol tautan/putus di `AdminService`) pada `utils/Constants.js` (`SHEET_OPERASI`) dan `data/SheetAccess.js`.
+- Menghubungkan spreadsheet sumber Operasi (`OPERASI_SS_ID` via Script Properties, fallback Drive auto-discovery, & kontrol tautan/putus di `AdminService`) pada `utils/Constants.js` (`SHEET_OPERASI`) dan `data/SheetAccess.js`.
 - Menambahkan ingestor `_aggIngestOperasi()` di `services/AggregatorService.js`, metrik WPP & baris `executiveGrid` (`Operasi` -> drill `#rincian` `operasi`) di `services/DashboardService.js`, serta log entri `DATA_KAPAL`, `DATA_RUMPON`, dan `JADWAL_OPERASI` di `services/RiwayatService.js`.
 - Membangun domain penuh ke-8 di `services/RincianService.js` (`_rcOperasi`) & `html/Script_Rincian.html` (`Rincian -> Operasi`) lengkap dengan peta GIS sebaran koordinat (`#rc-ops-map`), grafik penindakan per WPP & kategori pelanggaran, 4 tabel lengkap (`Pemeriksaan & Penindakan Kapal Ikan`, `Pemantauan Rumpon & Objek Pengawasan`, `Jadwal Operasi Kapal Pengawas`, `Rekap Kualitas Data Operasi`), integrasi matriks kepatuhan `Operasi`, serta dukungan cetak Nota Dinas resmi + Lampiran (`Script_Print.html`).
 - Menambahkan fixture, 2 unit/integration test baru di `tests/rincian.test.js` & `tests/radar_poa.test.js` (total 31 test), serta skenario & gerbang audit Playwright untuk `Rincian -> Operasi` di `tests/visual_audit.js`.
@@ -82,6 +82,6 @@
 **Status:** Selesai
 
 **Pencapaian:**
-- Inisialisasi repositori terpisah untuk Radar POA (`1qLwCu-2tmCuA8_ICOI8SpystzSP25rGyVftvEPKwFS65K-bnBareyFY4`).
+- Inisialisasi repositori terpisah untuk Radar POA (Script ID dikonfigurasi di `.clasp.json` lokal).
 - Migrasi 51 design & engineering skills ke `.agents/skills/` dan penghapusan 20 file form input operasional satelit warisan Nautika.
 - Pembaruan `AGENTS.md` dengan aturan non-negotiable aggregator-only dan format commit single-line bahasa Inggris.

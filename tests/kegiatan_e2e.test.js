@@ -14,9 +14,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
+const TEST_PWD = 'fixture-' + crypto.randomBytes(6).toString('hex');
 
 function createGasSandbox() {
-  const propsStore = new Map();
+  const propsStore = new Map([['INIT_DEFAULT_PASSWORD', TEST_PWD]]);
   const cacheStore = new Map();
   const spreadsheets = new Map();
   const driveFiles = new Map();
@@ -326,7 +327,7 @@ test('Fase 5 E2E: RBAC matrix & unauthenticated access on Kegiatan Direktorat + 
     Nama: 'Kepala Subbagian Tata Usaha',
     Email: 'kadiv.tu@kkp.go.id',
     NIP: '198207142008011005',
-    PasswordHash: sb.hashPassword('KadivTU2026!'),
+    PasswordHash: sb.hashPassword(TEST_PWD),
     DivisiID: 'DIV-TU',
     Role: sb.ROLE.KADIV,
     Status: sb.USER_STATUS.APPROVED,
@@ -335,11 +336,11 @@ test('Fase 5 E2E: RBAC matrix & unauthenticated access on Kegiatan Direktorat + 
     ApprovedAt: new Date()
   });
 
-  const tokSA = loginAs(sb, 'superadmin@radarpoa.go.id', 'SuperAdmin2026!');
-  const tokDir = loginAs(sb, 'direktur.poa@kkp.go.id', 'DirekturPOA2026!');
-  const tokKadivOps = loginAs(sb, 'kadiv.poa@kkp.go.id', 'KadivPOA2026!');
-  const tokKadivTu = loginAs(sb, 'kadiv.tu@kkp.go.id', 'KadivTU2026!');
-  const tokStaf = loginAs(sb, 'staf.poa@kkp.go.id', 'StafPOA2026!');
+  const tokSA = loginAs(sb, 'superadmin@radarpoa.go.id', TEST_PWD);
+  const tokDir = loginAs(sb, 'direktur.poa@kkp.go.id', TEST_PWD);
+  const tokKadivOps = loginAs(sb, 'kadiv.poa@kkp.go.id', TEST_PWD);
+  const tokKadivTu = loginAs(sb, 'kadiv.tu@kkp.go.id', TEST_PWD);
+  const tokStaf = loginAs(sb, 'staf.poa@kkp.go.id', TEST_PWD);
 
   // Unauthenticated blocked
   const noTokRes = sb.kegiatanDirektorat_getKPI('', { mode: 'monthly', month: 6, year: 2026 });
@@ -404,7 +405,7 @@ test('Fase 5 E2E: Submit -> Multi-Evidence Drive -> Revisi (SUPERSEDED + idempot
     Nama: 'Kepala Subbagian Tata Usaha',
     Email: 'kadiv.tu@kkp.go.id',
     NIP: '198207142008011005',
-    PasswordHash: sb.hashPassword('KadivTU2026!'),
+    PasswordHash: sb.hashPassword(TEST_PWD),
     DivisiID: 'DIV-TU',
     Role: sb.ROLE.KADIV,
     Status: sb.USER_STATUS.APPROVED,
@@ -413,10 +414,10 @@ test('Fase 5 E2E: Submit -> Multi-Evidence Drive -> Revisi (SUPERSEDED + idempot
     ApprovedAt: new Date()
   });
 
-  const tokSA = loginAs(sb, 'superadmin@radarpoa.go.id', 'SuperAdmin2026!');
-  const tokDir = loginAs(sb, 'direktur.poa@kkp.go.id', 'DirekturPOA2026!');
-  const tokKadivOps = loginAs(sb, 'kadiv.poa@kkp.go.id', 'KadivPOA2026!');
-  const tokKadivTu = loginAs(sb, 'kadiv.tu@kkp.go.id', 'KadivTU2026!');
+  const tokSA = loginAs(sb, 'superadmin@radarpoa.go.id', TEST_PWD);
+  const tokDir = loginAs(sb, 'direktur.poa@kkp.go.id', TEST_PWD);
+  const tokKadivOps = loginAs(sb, 'kadiv.poa@kkp.go.id', TEST_PWD);
+  const tokKadivTu = loginAs(sb, 'kadiv.tu@kkp.go.id', TEST_PWD);
 
   // 1. SUPERADMIN submits Kegiatan Direktorat (DivisiID defaults to PUSAT)
   const submitRes = sb.kegiatanDirektorat_submit(tokSA, {
@@ -613,7 +614,7 @@ test('Fase 5 E2E: Submit -> Multi-Evidence Drive -> Revisi (SUPERSEDED + idempot
 test('Fase 5 E2E: Filter range & monthly boundary parity for YYYY-MM-DD local dates', () => {
   const sb = createGasSandbox();
   sb.setup_seedSuperadmin();
-  const tokSA = loginAs(sb, 'superadmin@radarpoa.go.id', 'SuperAdmin2026!');
+  const tokSA = loginAs(sb, 'superadmin@radarpoa.go.id', TEST_PWD);
 
   const rStart = sb.kegiatanDirektorat_submit(tokSA, {
     judul: 'Pembukaan Bulan Juni',

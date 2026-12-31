@@ -17,9 +17,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
+const TEST_PWD = 'fixture-' + crypto.randomBytes(6).toString('hex');
 
 function createFullRadarSandbox() {
-  const propsStore = new Map();
+  const propsStore = new Map([['INIT_DEFAULT_PASSWORD', TEST_PWD]]);
   const cacheStore = new Map();
   const spreadsheets = new Map();
   const triggers = [];
@@ -270,7 +271,7 @@ test('AuthService: auto-seed, Email/NIP/Alias login, session info, logout, and 5
   assert.equal(seed.totalUsers, 4);
 
   // Login via normalized NIP with spaces & hyphens
-  const nipLogin = sb.auth_login({ identifier: '19750410 200003 1001', password: 'DirekturPOA2026!' });
+  const nipLogin = sb.auth_login({ identifier: '19750410 200003 1001', password: TEST_PWD });
   assert.equal(nipLogin.success, true);
   assert.equal(nipLogin.data.user.role, 'DIREKTUR');
 
@@ -282,7 +283,7 @@ test('AuthService: auto-seed, Email/NIP/Alias login, session info, logout, and 5
   assert.equal(sb.auth_getSessionInfo(nipLogin.data.token).success, false);
 
   // Alias login
-  const aliasLogin = sb.auth_login({ identifier: 'kadiv', password: 'KadivPOA2026!' });
+  const aliasLogin = sb.auth_login({ identifier: 'kadiv', password: TEST_PWD });
   assert.equal(aliasLogin.success, true);
   assert.equal(aliasLogin.data.user.role, 'KADIV');
 
@@ -291,7 +292,7 @@ test('AuthService: auto-seed, Email/NIP/Alias login, session info, logout, and 5
     const bad = sb.auth_login({ identifier: 'staf.poa@kkp.go.id', password: 'WrongPassword!' });
     assert.equal(bad.success, false);
   }
-  const locked = sb.auth_login({ identifier: 'staf.poa@kkp.go.id', password: 'StafPOA2026!' });
+  const locked = sb.auth_login({ identifier: 'staf.poa@kkp.go.id', password: TEST_PWD });
   assert.equal(locked.success, false);
   assert.match(locked.error, /dikunci sementara/i);
 });
@@ -301,7 +302,7 @@ test('AggregatorService & DashboardService: 15m cache, radar_triggerSyncNow, 34 
   sb.setup_seedSuperadmin();
   seedSatellites(sb);
 
-  const dirTok = sb.auth_login({ identifier: 'direktur.poa@kkp.go.id', password: 'DirekturPOA2026!' }).data.token;
+  const dirTok = sb.auth_login({ identifier: 'direktur.poa@kkp.go.id', password: TEST_PWD }).data.token;
   const f = { mode: 'range', dateFrom: '2026-06-01', dateTo: '2026-12-31' };
 
   // First call caches result; second call returns fromCache: true
@@ -351,8 +352,8 @@ test('RiwayatService: federated timeline & RBAC scope (DIREKTUR vs STAF)', () =>
   sb.setup_seedSuperadmin();
   seedSatellites(sb);
 
-  const dirTok = sb.auth_login({ identifier: 'direktur.poa@kkp.go.id', password: 'DirekturPOA2026!' }).data.token;
-  const stafTok = sb.auth_login({ identifier: 'staf.poa@kkp.go.id', password: 'StafPOA2026!' }).data.token;
+  const dirTok = sb.auth_login({ identifier: 'direktur.poa@kkp.go.id', password: TEST_PWD }).data.token;
+  const stafTok = sb.auth_login({ identifier: 'staf.poa@kkp.go.id', password: TEST_PWD }).data.token;
 
   sb.kegiatanDirektorat_submit(dirTok, {
     judul: 'Rakor Lintas Unit', tanggal: '2026-06-14', deskripsi: 'Agenda pusat.'
@@ -377,8 +378,8 @@ test('AdminService Satellite Config: SUPERADMIN CRUD, URL ID parsing, cache bump
   sb.setup_seedSuperadmin();
   const { sikapId } = seedSatellites(sb);
 
-  const saTok = sb.auth_login({ identifier: 'superadmin@radarpoa.go.id', password: 'SuperAdmin2026!' }).data.token;
-  const dirTok = sb.auth_login({ identifier: 'direktur.poa@kkp.go.id', password: 'DirekturPOA2026!' }).data.token;
+  const saTok = sb.auth_login({ identifier: 'superadmin@radarpoa.go.id', password: TEST_PWD }).data.token;
+  const dirTok = sb.auth_login({ identifier: 'direktur.poa@kkp.go.id', password: TEST_PWD }).data.token;
 
   // Non-SUPERADMIN rejected
   assert.match(sb.admin_getSatelliteConfig(dirTok).error, /FORBIDDEN/);
@@ -412,7 +413,7 @@ test('AdminService Satellite Config: SUPERADMIN CRUD, URL ID parsing, cache bump
 test('AggregatorService & DashboardService: monthly split Reguler/ABT, Drive auto-discovery, & Terputus status badges', () => {
   const sb = createFullRadarSandbox();
   sb.setup_seedSuperadmin();
-  const dirTok = sb.auth_login({ identifier: 'direktur.poa@kkp.go.id', password: 'DirekturPOA2026!' }).data.token;
+  const dirTok = sb.auth_login({ identifier: 'direktur.poa@kkp.go.id', password: TEST_PWD }).data.token;
 
   // 1. Disconnected state: Tata Usaha, BMN & Pengadaan, Pengawakan MUST show Terputus (warn), never Terkendali/Sinkron
   const discOv = sb.dashboard_getOverview(dirTok, { mode: 'monthly', month: 6, year: 2026 });
@@ -473,7 +474,7 @@ test('Operasi Spreadsheet Integration: AggregatorService, DashboardService, & Ri
   ]]);
   dr.appendRow(['RMP-001', '2026-06-11', 3, 'PONTON TIMAH', -2.074, 105.081, 'WPPNRI 711', 'PERIODE VI-B', '', '', 'TIDAK', '']);
 
-  const dirTok = sb.auth_login({ identifier: 'direktur.poa@kkp.go.id', password: 'DirekturPOA2026!' }).data.token;
+  const dirTok = sb.auth_login({ identifier: 'direktur.poa@kkp.go.id', password: TEST_PWD }).data.token;
   const f = { mode: 'monthly', month: 6, year: 2026 };
   const agg = sb.agg_collectAll(f, true);
   assert.equal(agg.satellites.OPERASI.connected, true);
